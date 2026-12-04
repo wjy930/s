@@ -59,7 +59,7 @@ function qrBlock(label: string, src: string): string {
   return `<div class="qr-card"><div class="qr-label">${label}</div>${body}</div>`
 }
 
-const DONATE_AMOUNTS = [5, 10, 20, 50]
+const DONATE_AMOUNTS = [1, 2, 3, 4, 5]
 
 function donateHint(amount: number): string {
   return amount > 0
@@ -80,7 +80,7 @@ export function openDonateModal(): void {
       <div class="amount-row" role="group" aria-label="打赏金额">
         ${DONATE_AMOUNTS.map(
           (n) =>
-            `<button type="button" class="amount-btn${n === 10 ? ' selected' : ''}" data-amount="${n}">¥${n}</button>`,
+            `<button type="button" class="amount-btn${n === 1 ? ' selected' : ''}" data-amount="${n}">¥${n}</button>`,
         ).join('')}
         <button type="button" class="amount-btn" data-amount="0">随心意</button>
       </div>
@@ -88,7 +88,7 @@ export function openDonateModal(): void {
         ${qrBlock('微信', DONATE_WECHAT_QR)}
         ${qrBlock('支付宝', DONATE_ALIPAY_QR)}
       </div>
-      <p class="modal-note" id="donateHint">${donateHint(10)}</p>
+      <p class="modal-note" id="donateHint">${donateHint(1)}</p>
     </div>
   `
   overlay
