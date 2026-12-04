@@ -9,6 +9,7 @@ import { mountUsage } from './tabs/usage'
 import { mountDex } from './tabs/dex'
 import { mountCalculator } from './tabs/calculator'
 import { mountReference } from './tabs/reference'
+import { mountFeedback } from './tabs/feedback'
 
 type TabId = 'teams' | 'usage' | 'dex' | 'calculator' | 'reference'
 
@@ -51,13 +52,10 @@ if (!app) throw new Error('#app element missing')
 app.innerHTML = `
   <header class="topbar">
     <div class="topbar-inner">
-      <h1 class="brand">宝冠军<span>绘卷</span></h1>
       <nav class="topnav" aria-label="主导航"></nav>
-      <button class="more-btn" id="moreBtn" type="button" aria-haspopup="true">更多</button>
     </div>
   </header>
   <main id="view" class="view"></main>
-  <nav class="tabbar" aria-label="主导航"></nav>
   <footer class="footer">
     非官方粉丝工具，与 Nintendo / Creatures Inc. / GAME FREAK inc. 无关。
     Pokémon © Nintendo / Creatures Inc. / GAME FREAK inc. 数据仅供学习参考。
@@ -66,23 +64,26 @@ app.innerHTML = `
 
 const view = document.getElementById('view') as HTMLElement
 const topnav = app.querySelector('.topnav') as HTMLElement
-const tabbar = app.querySelector('.tabbar') as HTMLElement
-const moreBtn = document.getElementById('moreBtn') as HTMLButtonElement
-moreBtn.addEventListener('click', openMoreSheet)
 
 for (const tab of TABS) {
   const topLink = document.createElement('a')
   topLink.href = tab.hash
+  topLink.className = 'topnav-link'
   topLink.innerHTML = `${tab.icon}<span>${tab.label}</span>`
   topLink.dataset.tab = tab.id
   topnav.appendChild(topLink)
-
-  const bottomLink = document.createElement('a')
-  bottomLink.href = tab.hash
-  bottomLink.innerHTML = `${tab.icon}<span>${tab.label}</span>`
-  bottomLink.dataset.tab = tab.id
-  tabbar.appendChild(bottomLink)
 }
+
+// “更多”与五个页签放进同一个顶部胶囊导航（与空间一致，全部放顶上）。
+const moreBtn = document.createElement('button')
+moreBtn.className = 'topnav-link topnav-more'
+moreBtn.id = 'moreBtn'
+moreBtn.type = 'button'
+moreBtn.setAttribute('aria-haspopup', 'true')
+moreBtn.innerHTML =
+  '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg><span>更多</span>'
+moreBtn.addEventListener('click', openMoreSheet)
+topnav.appendChild(moreBtn)
 
 function tabFromHash(): TabId {
   const hash = window.location.hash.replace(/^#\/?/, '')
@@ -91,14 +92,25 @@ function tabFromHash(): TabId {
 }
 
 function render(): void {
+  // 切页时关掉可能还开着的浮层（菜单/弹窗挂在 body 下，不属于 #view）。
+  document.querySelectorAll('.sheet-overlay').forEach((el) => el.remove())
   const hash = window.location.hash.replace(/^#\/?/, '')
-  // 关于页不是五个主 Tab 之一：单独渲染，不动最近页签。
+  // 关于页与留言板不是五个主 Tab 之一：单独渲染，不动最近页签。
   if (hash === 'about') {
     document
       .querySelectorAll<HTMLElement>('[data-tab]')
       .forEach((el) => el.classList.remove('active'))
     view.innerHTML = ''
     mountAbout(view)
+    window.scrollTo({ top: 0 })
+    return
+  }
+  if (hash === 'feedback') {
+    document
+      .querySelectorAll<HTMLElement>('[data-tab]')
+      .forEach((el) => el.classList.remove('active'))
+    view.innerHTML = ''
+    mountFeedback(view)
     window.scrollTo({ top: 0 })
     return
   }

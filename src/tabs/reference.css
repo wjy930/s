@@ -49,14 +49,13 @@
   border-color: var(--gold);
 }
 
-.ref-type-pick .ref-type-icon {
-  width: 26px;
-  height: 26px;
+/* 选择格文字：未选中为次要灰，选中为正文色（与空间一致）。 */
+.ref-type-pick .ref-type-label {
+  color: var(--muted);
 }
 
-.ref-type-pick .ref-type-icon img {
-  width: 26px;
-  height: 26px;
+.ref-type-pick.selected .ref-type-label {
+  color: var(--text);
 }
 
 .ref-type-summary {
@@ -96,12 +95,17 @@
   color: var(--muted);
 }
 
-.ref-sum-type {
+/* 汇总组徽章（与空间一致）：属性色底 + 深色字，无图标。 */
+.ref-type-badge {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
-  margin: 0 8px 4px 0;
-  font-weight: 600;
+  justify-content: center;
+  border-radius: 6px;
+  padding: 2px 8px;
+  margin: 0 6px 4px 0;
+  font-size: 12px;
+  font-weight: 700;
+  color: #10131a;
 }
 
 .ref-type-chart {
@@ -178,21 +182,25 @@
   background: var(--gold-soft);
 }
 
+/* 属性图标圆底（与空间一致）：白色字形贴在属性色圆底上；
+ * 未选中为灰圆底。尺寸与底色由内联样式给，阴影走这里。 */
 .ref-type-icon {
   position: relative;
   display: inline-flex;
-  width: 16px;
-  height: 16px;
+  border-radius: 50%;
   align-items: center;
   justify-content: center;
   flex: none;
+  box-shadow: inset 0 -3px 6px rgb(0 0 0 / 0.15);
+}
+
+.ref-type-icon.on {
+  box-shadow: inset 0 -3px 6px rgb(0 0 0 / 0.22), 0 2px 6px rgb(0 0 0 / 0.25);
 }
 
 .ref-type-icon img {
-  position: absolute;
-  inset: 0;
-  width: 16px;
-  height: 16px;
+  display: block;
+  object-fit: contain;
 }
 
 .ref-type-icon .ref-type-fallback {
@@ -201,9 +209,8 @@
   inset: 0;
   align-items: center;
   justify-content: center;
-  font-size: 9px;
   font-weight: 800;
-  color: var(--text);
+  color: #fff;
 }
 
 .ref-table {

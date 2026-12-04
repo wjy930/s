@@ -43,6 +43,8 @@
   gap: 10px;
 }
 
+/* 搜索框与刷新按钮在移动端也保持同行（与空间一致，不上下堆叠）。 */
+
 .teams-search {
   flex: 1;
   min-width: 0;
@@ -54,6 +56,22 @@
   padding: 0 16px;
 }
 
+/* 计数小字（与空间一致）：标签后 12px、0.85 透明度。 */
+.teams-count {
+  font-size: 12px;
+  font-weight: 400;
+  opacity: 0.85;
+  margin-left: 4px;
+  font-variant-numeric: tabular-nums;
+}
+
+.teams-daily-date {
+  font-size: 12px;
+  color: var(--muted);
+  align-self: center;
+  white-space: nowrap;
+}
+
 .teams-upload {
   display: flex;
   align-items: center;
@@ -63,10 +81,41 @@
   padding: 8px 12px;
   border: 1.5px dashed #d4a017;
   border-radius: var(--radius-btn);
-  background: #fffbeb;
-  color: #92600a;
+  background: var(--gold-soft);
+  color: var(--text);
   font-size: 14px;
   font-weight: 700;
+}
+
+.teams-upload-text {
+  flex: 1;
+  min-width: 0;
+  text-align: left;
+}
+
+.teams-upload-title {
+  display: block;
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+.teams-upload-sub {
+  display: block;
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 1.4;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.teams-upload-chevron {
+  flex: none;
+  width: 15px;
+  height: 15px;
+  color: var(--muted);
 }
 
 .teams-upload-icon {
@@ -125,35 +174,22 @@
   color: #fff;
 }
 
-.filter-chip[data-source='favorites'].active {
+.filter-chip.fav.active {
   background: var(--gold);
-  color: #5c3d00;
+  color: #171207;
 }
 
-/* 每日推荐栏：日期 + 换一批。 */
-.teams-daily-bar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  padding: 8px 12px;
-  border-radius: var(--radius-input);
-  background: var(--brand-soft);
-  color: var(--text);
-  font-size: 13px;
-  font-weight: 600;
-}
-
+/* 换一批（与空间一致）：描边按钮，只在今日推荐开启时出现。 */
 .teams-reshuffle {
   flex: none;
-  min-height: 32px;
+  min-height: 36px;
   padding: 0 12px;
-  background: #fff;
-  color: var(--brand);
-  border: 1px solid var(--brand);
-  border-radius: 9px;
+  background: var(--card);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 10px;
   font-size: 13px;
-  font-weight: 700;
+  font-weight: 600;
 }
 
 .teams-warn {
@@ -165,14 +201,24 @@
   font-size: 14px;
 }
 
+/* 底部统计行（与空间一致）：各来源「● 友好名：N 队」+ 更新于。 */
 .teams-status {
   margin: 0;
   padding: 8px 12px;
   border-radius: var(--radius-input);
   background: var(--bg);
   color: var(--muted);
-  font-size: 12px;
+  font-size: 11px;
   line-height: 1.6;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: 12px;
+  row-gap: 4px;
+}
+
+.teams-status-item {
+  white-space: nowrap;
 }
 
 .teams-list {
@@ -502,14 +548,6 @@
 }
 
 @media (max-width: 560px) {
-  .teams-toolbar-row {
-    flex-direction: column;
-  }
-
-  .teams-upload {
-    width: 100%;
-  }
-
   .member-fields {
     grid-template-columns: 1fr;
   }

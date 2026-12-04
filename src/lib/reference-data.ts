@@ -46,6 +46,33 @@ export const TYPE_ZH: Record<string, string> = Object.fromEntries(
   TYPES.map((t) => [t.en, t.zh]),
 )
 
+/**
+ * 属性色（与空间一致的官方属性色，用于相克表图标圆底与汇总徽章）。
+ * 未选中的选择格用 TYPE_GREY（#8d99a6，半透明）。
+ */
+export const TYPE_COLORS: Record<string, string> = {
+  normal: '#A8A77A',
+  fire: '#EE8130',
+  water: '#6390F0',
+  electric: '#F7D02C',
+  grass: '#7AC74C',
+  ice: '#96D9D6',
+  fighting: '#C22E28',
+  poison: '#A33EA1',
+  ground: '#E2BF65',
+  flying: '#A98FF3',
+  psychic: '#F95587',
+  bug: '#A6B91A',
+  rock: '#B6A136',
+  ghost: '#735797',
+  dragon: '#6F35FC',
+  dark: '#705746',
+  steel: '#B7B7CE',
+  fairy: '#D685AD',
+}
+
+export const TYPE_GREY = '#8d99a6'
+
 export const TYPE_EN_LIST: string[] = TYPES.map((t) => t.en)
 
 /** 攻击方属性 → 2 倍 / 0.5 倍 / 无效的防守方属性（第九世代标准相克表）。 */

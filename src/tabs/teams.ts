@@ -31,14 +31,14 @@ const SOURCE_LABELS: Record<Exclude<SourceFilter, 'all' | 'favorites'>, string> 
   user: '玩家上传',
 }
 
+/** 来源筛选标签（与空间一致：友好名，不带计数）。 */
 const SOURCE_FILTERS: Array<{ key: SourceFilter; label: string }> = [
   { key: 'all', label: '全部' },
-  { key: 'metapulse', label: 'MetaPulse' },
-  { key: 'poch', label: 'poch.ms' },
-  { key: 'pokemonchamp', label: 'pokemonchamp.club' },
+  { key: 'metapulse', label: '胜率榜' },
+  { key: 'poch', label: '天梯·赛事' },
+  { key: 'pokemonchamp', label: '高分租借' },
   { key: 'pokefeed', label: 'PokeFeed' },
   { key: 'user', label: '玩家上传' },
-  { key: 'favorites', label: '收藏' },
 ]
 
 function escapeHtml(s: string): string {
@@ -111,7 +111,7 @@ function statsBlock(team: Team): string {
   const parts: Array<{ label: string; value: string; gold?: boolean }> = []
   if (team.winRate != null) parts.push({ label: '胜率', value: `${team.winRate}%`, gold: true })
   if (team.battles != null) parts.push({ label: '对局', value: String(team.battles) })
-  if (team.players != null) parts.push({ label: '使用人数', value: String(team.players) })
+  if (team.players != null) parts.push({ label: '玩家在用', value: String(team.players) })
   if (parts.length === 0) return ''
   return `<div class="team-stats">${parts.map((p) => `<span><span class="stat-v${p.gold ? ' gold' : ''}">${escapeHtml(p.value)}</span><span class="stat-l">${escapeHtml(p.label)}</span></span>`).join('')}</div>`
 }
@@ -235,15 +235,25 @@ export function mountTeams(el: HTMLElement): void {
     return teams
   }
 
-  /** 所有筛选共用的谓词（来源/赛制/推荐/收藏/搜索叠加）。 */
-  const applyFilters = (t: Team): boolean => {
-    if (pickFilter === 'premium' && !isPremium(t)) return false
-    if (pickFilter === 'daily' && !getDailyPicks().some((d) => d.id === t.id)) return false
+  /** 所有筛选共用的谓词（来源/赛制/推荐/收藏/搜索叠加）。
+   * 分三层（与空间的计数口径一致）：
+   *   base：来源 + 搜索 + 收藏——精品计数在这层算；
+   *   pick：精品 / 今日推荐——赛制计数在这层算；
+   *   format：赛制。 */
+  const matchesBase = (t: Team): boolean => {
     if (sourceFilter === 'favorites' && !favorites.has(t.id)) return false
     if (sourceFilter !== 'all' && sourceFilter !== 'favorites' && t.source !== sourceFilter) return false
-    if (formatFilter !== 'all' && t.format !== formatFilter) return false
     return teamMatches(t, query)
   }
+
+  const matchesPick = (t: Team): boolean => {
+    if (pickFilter === 'premium' && !isPremium(t)) return false
+    if (pickFilter === 'daily' && !getDailyPicks().some((d) => d.id === t.id)) return false
+    return true
+  }
+
+  const applyFilters = (t: Team): boolean =>
+    matchesBase(t) && matchesPick(t) && (formatFilter === 'all' || t.format === formatFilter)
 
   const computeCounts = (): Map<SourceFilter, number> => {
     const m = new Map<SourceFilter, number>()
@@ -254,20 +264,43 @@ export function mountTeams(el: HTMLElement): void {
     return m
   }
 
-  const statusText = (list: Team[]): string => {
+  /** 底部统计行（与空间一致）：各来源「● 友好名：N 队」+ 更新于最新队伍时间。
+   * 计数是全量（不受当前筛选影响）；种子加载失败时种子来源标红「拉取失败」。 */
+  const STATUS_SOURCE_LABELS: Array<{ key: SourceFilter; label: string }> = [
+    { key: 'metapulse', label: '胜率榜 · MetaPulse' },
+    { key: 'poch', label: '天梯·赛事 · poch.ms' },
+    { key: 'pokemonchamp', label: '高分租借 · 口袋训练家图鉴' },
+    { key: 'pokefeed', label: '玩家分享 · PokeFeed' },
+    { key: 'user', label: '玩家上传' },
+  ]
+
+  const statusHtml = (): string => {
     const counts = computeCounts()
     const src = (k: SourceFilter): number => counts.get(k) ?? 0
-    return `共 ${list.length} 支队伍 · MetaPulse ${src('metapulse')} · poch.ms ${src('poch')} · pokemonchamp.club ${src('pokemonchamp')} · PokeFeed ${src('pokefeed')} · 玩家上传 ${src('user')}${query ? ` · 搜索“${query}”` : ''}`
+    const items = STATUS_SOURCE_LABELS.map(({ key, label }) => {
+      const failed = !seedOk && key !== 'user'
+      const dot = failed ? '<span style="color:var(--brand)">●</span>' : '<span style="color:var(--success)">●</span>'
+      const text = failed ? '拉取失败' : `${src(key)} 队`
+      return `<span class="teams-status-item">${dot} ${escapeHtml(label)}：${text}</span>`
+    })
+    const times = allTeams
+      .map((t) => new Date(t.updatedAt).getTime())
+      .filter((n) => Number.isFinite(n) && n > 0)
+    const updated =
+      times.length > 0
+        ? `<span class="teams-status-item">更新于 ${new Date(Math.max(...times)).toLocaleString('zh-CN', { hour12: false })}</span>`
+        : ''
+    return `${items.join('')}${updated}`
   }
 
   const render = () => {
     const counts = computeCounts()
-    const premiumPool = premiumTeams(allTeams)
-    const dailyPicks = pickFilter === 'daily' ? getDailyPicks() : []
-    const filtered = allTeams.filter(applyFilters)
-
-    const doubleCount = allTeams.filter((t) => t.format === 'double').length
-    const singleCount = allTeams.filter((t) => t.format === 'single').length
+    const base = allTeams.filter(matchesBase)
+    const premiumCount = base.filter(isPremium).length
+    const baseFiltered = base.filter(matchesPick)
+    const doubleCount = baseFiltered.filter((t) => t.format === 'double').length
+    const singleCount = baseFiltered.filter((t) => t.format === 'single').length
+    const filtered = baseFiltered.filter((t) => formatFilter === 'all' || t.format === formatFilter)
     el.innerHTML = `
       <section class="card teams-toolbar">
         <div class="teams-segmented" role="group" aria-label="赛制">
@@ -275,8 +308,8 @@ export function mountTeams(el: HTMLElement): void {
             .map(
               (f) =>
                 `<button type="button" class="filter-chip ${formatFilter === f ? 'active' : ''}" data-format="${f}">${
-                  f === 'all' ? `全部对战 ${allTeams.length}` : f === 'double' ? `双打 ${doubleCount}` : `单打 ${singleCount}`
-                }</button>`,
+                  f === 'all' ? '全部对战' : f === 'double' ? '双打' : '单打'
+                }<span class="teams-count">${f === 'all' ? baseFiltered.length : f === 'double' ? doubleCount : singleCount}</span></button>`,
             )
             .join('')}
         </div>
@@ -285,25 +318,21 @@ export function mountTeams(el: HTMLElement): void {
           <button type="button" class="teams-refresh" data-refresh>↻ 刷新</button>
         </div>
         <div class="teams-filters">
-          <div class="filter-group" role="group" aria-label="来源">
+          <div class="filter-group" role="group" aria-label="数据来源筛选">
             ${SOURCE_FILTERS.map(
               (s) =>
-                `<button type="button" class="filter-chip ${sourceFilter === s.key ? 'active' : ''}" data-source="${s.key}">${s.label}${
-                  s.key === 'all'
-                    ? `（${allTeams.length}）`
-                    : `（${counts.get(s.key) ?? 0}）`
-                }</button>`,
+                `<button type="button" class="filter-chip ${sourceFilter === s.key ? 'active' : ''}" data-source="${s.key}">${s.label}</button>`,
             ).join('')}
-          </div>
-          <div class="filter-group" role="group" aria-label="推荐">
-            <button type="button" class="filter-chip ${pickFilter === 'daily' ? 'active' : ''}" data-pick="daily">今日推荐（${Math.min(20, premiumPool.length)}）</button>
-            <button type="button" class="filter-chip ${pickFilter === 'premium' ? 'active' : ''}" data-pick="premium">精品（${premiumPool.length}）</button>
+            <button type="button" class="filter-chip fav ${sourceFilter === 'favorites' ? 'active' : ''}" data-source="favorites" aria-label="只看收藏的队伍">★ 收藏<span class="teams-count">${counts.get('favorites') ?? 0}</span></button>
+            <button type="button" class="filter-chip ${pickFilter === 'premium' ? 'active' : ''}" data-pick="premium" aria-label="只看精品队伍">精品<span class="teams-count">${premiumCount}</span></button>
+            <button type="button" class="filter-chip ${pickFilter === 'daily' ? 'active' : ''}" data-pick="daily" aria-label="只看今日推荐队伍，${dailyDateLabel(dateKey)}">今日推荐</button>
+            <span class="teams-daily-date">${dailyDateLabel(dateKey)}</span>
+            ${pickFilter === 'daily' ? '<button type="button" class="teams-reshuffle" data-reshuffle aria-label="换一批今日推荐队伍">↻ 换一批</button>' : ''}
           </div>
         </div>
-        ${pickFilter === 'daily' ? `<div class="teams-daily-bar"><span>${dailyDateLabel(dateKey)} · 今日推荐 ${dailyPicks.length} 支</span><button type="button" class="teams-reshuffle" data-reshuffle>换一批</button></div>` : ''}
-        <button type="button" class="teams-upload"><span class="teams-upload-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4"/><path d="M12 4L7 9"/><path d="M12 4l5 5"/><path d="M4 20h16"/></svg></span>上传我的队伍</button>
+        <button type="button" class="teams-upload"><span class="teams-upload-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4"/><path d="M12 4L7 9"/><path d="M12 4l5 5"/><path d="M4 20h16"/></svg></span><span class="teams-upload-text"><span class="teams-upload-title">上传我的队伍</span><span class="teams-upload-sub">逐只填写或粘贴配置，公开发布</span></span><svg class="teams-upload-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
         ${!seedOk ? '<p class="teams-warn">种子数据加载失败，仅显示玩家上传的队伍。请检查网络后刷新重试。</p>' : ''}
-        <p class="teams-status">${statusText(filtered)}</p>
+        <p class="teams-status">${statusHtml()}</p>
       </section>
       <div class="teams-list">
         ${filtered.length === 0
@@ -371,15 +400,11 @@ export function mountTeams(el: HTMLElement): void {
     bindListEvents()
   }
 
-  /** 只重绘列表（搜索输入时保持输入框焦点）。 */
+  /** 只重绘列表（搜索输入时保持输入框焦点）。状态行是全量统计，与筛选无关，不用重绘。 */
   const renderListOnly = () => {
     const list = el.querySelector('.teams-list')
     if (!list) return
     const filtered = allTeams.filter(applyFilters)
-    const count = el.querySelector('.teams-status')
-    if (count) {
-      count.textContent = statusText(filtered)
-    }
     list.innerHTML =
       filtered.length === 0
         ? '<section class="card"><p>暂无符合条件的队伍。换个关键词或来源试试。</p></section>'

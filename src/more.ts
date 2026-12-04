@@ -1,5 +1,5 @@
 /**
- * “更多”入口：打赏作者 / 联系作者 / 关于本应用。
+ * “更多”入口：打赏作者 / 留言板 / 关于本应用。
  * 收款码图片与微信号等用户提供后再填进 src/config.ts 的配置位；
  * 未提供时显示“待提供”，绝不用假二维码占位。
  */
@@ -7,7 +7,6 @@ import {
   APP_VERSION,
   AUTHOR_GITHUB,
   AUTHOR_WECHAT_ID,
-  DONATE_ALIPAY_QR,
   DONATE_WECHAT_QR,
 } from './config'
 
@@ -28,14 +27,14 @@ export function makeOverlay(): HTMLElement {
   return overlay
 }
 
-/** 顶栏右侧“更多”菜单：打赏 / 联系作者 / 关于本应用。 */
+/** 顶栏“更多”菜单：打赏 / 留言板 / 关于本应用。 */
 export function openMoreSheet(): void {
   document.querySelector('.sheet-overlay')?.remove()
   const overlay = makeOverlay()
   overlay.innerHTML = `
     <div class="sheet" role="menu" aria-label="更多">
       <button type="button" class="sheet-item" data-action="donate">打赏作者</button>
-      <button type="button" class="sheet-item" data-action="contact">联系作者</button>
+      <button type="button" class="sheet-item" data-action="feedback">留言板</button>
       <button type="button" class="sheet-item" data-action="tutorial">使用教程</button>
       <button type="button" class="sheet-item" data-action="about">关于本应用</button>
     </div>
@@ -45,29 +44,14 @@ export function openMoreSheet(): void {
       overlay.remove()
       const action = btn.dataset.action
       if (action === 'donate') openDonateModal()
-      else if (action === 'contact') openContactModal()
+      else if (action === 'feedback') window.location.hash = '#/feedback'
       else if (action === 'tutorial') openTutorialModal()
       else if (action === 'about') window.location.hash = '#/about'
     })
   })
 }
 
-function qrBlock(label: string, src: string): string {
-  const body = src
-    ? `<img src="${src}" alt="${label}收款码" />`
-    : `<div class="qr-empty">收款码待作者提供</div>`
-  return `<div class="qr-card"><div class="qr-label">${label}</div>${body}</div>`
-}
-
-const DONATE_AMOUNTS = [1, 2, 3, 4, 5]
-
-function donateHint(amount: number): string {
-  return amount > 0
-    ? `已选 ¥${amount}：扫码后输入 ${amount} 元即可。`
-    : '扫码后输入任意金额，多少都行，谢谢支持！'
-}
-
-/** 打赏弹窗：先选金额，再扫微信 / 支付宝收款码。个人收款码不锁定金额，选中的数额是扫码后输入的金额。 */
+/** 打赏弹窗：只留微信赞赏码一张，扫码后在微信内选金额付款（个人收款码锁不了金额）。 */
 export function openDonateModal(): void {
   const overlay = makeOverlay()
   overlay.classList.add('sheet-overlay--modal')
@@ -77,53 +61,12 @@ export function openDonateModal(): void {
         <h2>打赏作者</h2>
         <button type="button" class="modal-close" aria-label="关闭">✕</button>
       </div>
-      <div class="amount-row" role="group" aria-label="打赏金额">
-        ${DONATE_AMOUNTS.map(
-          (n) =>
-            `<button type="button" class="amount-btn${n === 1 ? ' selected' : ''}" data-amount="${n}">¥${n}</button>`,
-        ).join('')}
-        <button type="button" class="amount-btn" data-amount="0">随心意</button>
-      </div>
-      <div class="qr-grid">
-        ${qrBlock('微信', DONATE_WECHAT_QR)}
-        ${qrBlock('支付宝', DONATE_ALIPAY_QR)}
-      </div>
-      <p class="modal-note" id="donateHint">${donateHint(1)}</p>
-    </div>
-  `
-  overlay
-    .querySelector('.modal-close')
-    ?.addEventListener('click', () => overlay.remove())
-  overlay.querySelectorAll<HTMLButtonElement>('.amount-btn').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      overlay
-        .querySelectorAll('.amount-btn')
-        .forEach((b) => b.classList.remove('selected'))
-      btn.classList.add('selected')
-      const hint = overlay.querySelector('#donateHint')
-      if (hint) hint.textContent = donateHint(Number(btn.dataset.amount ?? 0))
-    })
-  })
-}
-
-/** 联系作者弹窗：GitHub 链接 + 微信号（待提供时显示占位）。 */
-export function openContactModal(): void {
-  const overlay = makeOverlay()
-  overlay.classList.add('sheet-overlay--modal')
-  const wechatRow = AUTHOR_WECHAT_ID
-    ? `<div class="kv-row"><span>微信</span><strong>${AUTHOR_WECHAT_ID}</strong></div>`
-    : `<div class="kv-row"><span>微信</span><span class="muted">待作者提供</span></div>`
-  overlay.innerHTML = `
-    <div class="modal" role="dialog" aria-label="联系作者">
-      <div class="modal-head">
-        <h2>联系作者</h2>
-        <button type="button" class="modal-close" aria-label="关闭">✕</button>
-      </div>
-      <div class="kv-list">
-        <div class="kv-row"><span>GitHub</span><a href="${AUTHOR_GITHUB}" target="_blank" rel="noopener noreferrer">github.com/wjy930</a></div>
-        ${wechatRow}
-      </div>
-      <p class="modal-note">反馈问题、提建议或提供收款码，都可以通过 GitHub 联系作者。</p>
+      ${
+        DONATE_WECHAT_QR
+          ? `<div class="donate-qr"><img src="${DONATE_WECHAT_QR}" alt="微信赞赏码" /></div>`
+          : `<div class="qr-empty">收款码待作者提供</div>`
+      }
+      <p class="modal-note">扫码后在微信内选金额付款</p>
     </div>
   `
   overlay
@@ -191,7 +134,7 @@ export function mountAbout(el: HTMLElement): void {
       </div>
       <div class="btn-row">
         <button type="button" id="aboutDonate" class="secondary">打赏作者</button>
-        <button type="button" id="aboutContact" class="secondary">联系作者</button>
+        <button type="button" id="aboutFeedback" class="secondary">留言板</button>
       </div>
     </section>
     <section class="card">
@@ -204,5 +147,8 @@ export function mountAbout(el: HTMLElement): void {
     </section>
   `
   el.querySelector('#aboutDonate')?.addEventListener('click', openDonateModal)
-  el.querySelector('#aboutContact')?.addEventListener('click', openContactModal)
+  el.querySelector('#aboutFeedback')?.addEventListener(
+    'click',
+    () => (window.location.hash = '#/feedback'),
+  )
 }

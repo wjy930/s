@@ -64,45 +64,30 @@ body {
   flex-direction: column;
 }
 
-/* ---------- 顶栏（桌面端主导航） ---------- */
+/* ---------- 顶栏：悬浮胶囊导航（与空间一致，五个页签 + 更多全部放顶上） ---------- */
 
 .topbar {
   position: sticky;
   top: 0;
   z-index: 20;
-  background: var(--card);
-  border-bottom: 1px solid var(--border);
+  background: transparent;
 }
 
 .topbar-inner {
   max-width: var(--max-width);
   margin: 0 auto;
-  padding: 0 16px;
-  height: 56px;
+  padding: 8px 12px;
   display: flex;
   align-items: center;
-  gap: 24px;
 }
 
-.brand {
-  margin: 0;
-  font-size: 18px;
-  font-weight: 800;
-  color: var(--brand);
-  white-space: nowrap;
-}
-
-.brand span {
-  color: var(--text);
-  font-weight: 700;
-  font-size: 15px;
-  margin-left: 6px;
-}
-
+/* 顶部胶囊导航：6 格（5 个页签 + 更多），液态玻璃铬层。 */
 .topnav {
-  display: flex;
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
   gap: 2px;
-  margin-left: auto;
   background: var(--card);
   border: 1px solid var(--border);
   border-radius: 999px;
@@ -110,28 +95,56 @@ body {
   box-shadow: var(--shadow-card);
 }
 
-.topnav a {
-  display: inline-flex;
+/* 移动端：图标在上、文字在下（6 格才能放得下）；桌面端：图标 + 文字同行。 */
+.topnav-link {
+  display: flex;
+  flex-direction: column;
   align-items: center;
-  gap: 6px;
-  padding: 8px 12px;
+  justify-content: center;
+  gap: 1px;
+  padding: 6px 0 5px;
   border-radius: 999px;
   color: #68707c;
   text-decoration: none;
   font-weight: 700;
-  font-size: 13px;
+  font-size: 11px;
+  line-height: 1.3;
   white-space: nowrap;
+  min-width: 0;
+  overflow: hidden;
 }
 
-.topnav a svg {
-  width: 17px;
-  height: 17px;
+.topnav-link svg {
+  width: 20px;
+  height: 20px;
   flex: none;
 }
 
-.topnav a.active {
+.topnav-link.active {
   background: var(--brand);
   color: #fff;
+}
+
+button.topnav-link {
+  background: transparent;
+  border: none;
+  min-height: 0;
+  cursor: pointer;
+  font-family: inherit;
+}
+
+@media (min-width: 768px) {
+  .topnav-link {
+    flex-direction: row;
+    gap: 6px;
+    padding: 8px 12px;
+    font-size: 13px;
+  }
+
+  .topnav-link svg {
+    width: 17px;
+    height: 17px;
+  }
 }
 
 /* ---------- 内容区 ---------- */
@@ -165,48 +178,6 @@ body {
   margin: 0;
   color: var(--muted);
   font-size: 14px;
-}
-
-/* ---------- 底部 Tab 栏（移动端主导航，悬浮胶囊） ---------- */
-
-.tabbar {
-  display: none;
-  position: fixed;
-  left: 12px;
-  right: 12px;
-  bottom: calc(12px + env(safe-area-inset-bottom));
-  z-index: 20;
-  background: var(--card);
-  border: 1px solid var(--border);
-  border-radius: 999px;
-  box-shadow: var(--shadow-float);
-  padding: 4px;
-}
-
-.tabbar a {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 2px;
-  padding: 7px 0 6px;
-  border-radius: 999px;
-  text-align: center;
-  color: #68707c;
-  text-decoration: none;
-  font-size: 11px;
-  font-weight: 700;
-}
-
-.tabbar a svg {
-  width: 20px;
-  height: 20px;
-  flex: none;
-}
-
-.tabbar a.active {
-  background: var(--brand);
-  color: #fff;
 }
 
 /* ---------- 页脚 ---------- */
@@ -268,41 +239,7 @@ a:focus-visible {
   flex: none;
 }
 
-/* ---------- 移动端：底部 Tab 栏，隐藏顶部导航 ---------- */
-
-@media (max-width: 767px) {
-  .topnav {
-    display: none;
-  }
-
-  .tabbar {
-    display: flex;
-  }
-
-  .view {
-    padding-bottom: 16px;
-  }
-
-  .footer {
-    padding-bottom: calc(96px + env(safe-area-inset-bottom));
-  }
-
-  .more-btn {
-    margin-left: auto;
-  }
-}
-
 /* ---------- 更多菜单 / 打赏 / 联系作者 ---------- */
-
-.more-btn {
-  margin-left: 12px;
-  min-height: 36px;
-  padding: 0 14px;
-  font-size: 14px;
-  background: var(--card);
-  color: var(--text);
-  border: 1px solid var(--border);
-}
 
 .sheet-overlay {
   position: fixed;
@@ -384,30 +321,10 @@ a:focus-visible {
   font-size: 13px;
 }
 
-.qr-grid {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 12px;
-}
-
-.qr-card {
-  border: 1px solid var(--border);
-  border-radius: var(--radius-input);
-  padding: 12px;
-  text-align: center;
-}
-
-.qr-label {
-  font-weight: 700;
-  margin-bottom: 8px;
-}
-
-.qr-card img {
+.donate-qr img {
   display: block;
   width: 100%;
-  max-width: 160px;
-  aspect-ratio: 1;
-  object-fit: contain;
+  max-width: 320px;
   margin: 0 auto;
 }
 
@@ -425,33 +342,6 @@ a:focus-visible {
   font-size: 13px;
   padding: 8px;
   text-align: center;
-}
-
-.amount-row {
-  display: flex;
-  gap: 8px;
-  flex-wrap: wrap;
-  margin-bottom: 16px;
-}
-
-.amount-btn {
-  flex: 1 1 auto;
-  min-width: 56px;
-  min-height: 40px;
-  padding: 0 12px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-btn);
-  background: var(--card);
-  color: var(--text);
-  font-size: 15px;
-  font-weight: 700;
-  cursor: pointer;
-}
-
-.amount-btn.selected {
-  border-color: var(--brand);
-  background: var(--brand-soft);
-  color: var(--brand);
 }
 
 .tut-sec {
@@ -509,28 +399,12 @@ a:focus-visible {
 }
 
 /* ---------- 液态玻璃（iOS 26 Liquid Glass 的 CSS 近似，仅铬层） ----------
- * 只玻璃化导航与浮层：吸顶顶栏、顶部胶囊导航、底部悬浮 Tab 栏、更多菜单、
- * 弹窗。内容卡片保持纯白实底（可读性 + 与空间一致）。
+ * 只玻璃化导航与浮层：顶部胶囊导航、更多菜单、弹窗。内容卡片保持纯白
+ * 实底（可读性 + 与空间一致）。
  * 不支持 backdrop-filter 的浏览器自动回退到上面的实底样式；不要整屏磨砂
  *（iPhone 滚动性能）。 */
 @supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-  .topbar {
-    background: var(--glass-bg);
-    -webkit-backdrop-filter: blur(22px) saturate(180%);
-    backdrop-filter: blur(22px) saturate(180%);
-    border-bottom-color: var(--glass-border);
-    box-shadow: var(--glass-highlight), 0 8px 24px rgb(31 35 40 / 0.08);
-  }
-
   .topnav {
-    background: var(--glass-bg);
-    -webkit-backdrop-filter: blur(22px) saturate(180%);
-    backdrop-filter: blur(22px) saturate(180%);
-    border-color: var(--glass-border);
-    box-shadow: var(--glass-highlight), var(--shadow-card);
-  }
-
-  .tabbar {
     background: var(--glass-bg);
     -webkit-backdrop-filter: blur(22px) saturate(180%);
     backdrop-filter: blur(22px) saturate(180%);

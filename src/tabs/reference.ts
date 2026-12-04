@@ -18,6 +18,8 @@ import {
   TERRAIN_TABLE,
   TYPES,
   TYPE_CHART,
+  TYPE_COLORS,
+  TYPE_GREY,
   WEATHER_TABLE,
 } from '../lib/reference-data'
 import { FALLBACK_CURRENT_SEASON, getCurrentSeason } from '../lib/season'
@@ -30,8 +32,22 @@ function esc(s: string): string {
     .replace(/"/g, '&quot;')
 }
 
-function typeIconHtml(typeEn: string, zh: string): string {
-  return `<span class="ref-type-icon"><span class="ref-type-fallback">${esc(zh)}</span><img src="https://s-stats-platform-cdn.op.gg/pokemon/images/type/${typeEn}.svg" alt="${esc(zh)}" loading="lazy" onerror="this.style.display='none';this.previousElementSibling.style.display='flex'"></span>`
+/**
+ * 属性图标（与空间一致）：OP.GG 白色字形贴在圆底上——选中/行列头用
+ * 属性色圆底，未选中的选择格用灰色圆底（#8d99a6，0.75 透明度）。
+ * 白色字形裸贴在浅色底上看不见，所以圆底不能省；图标加载失败时
+ * 在圆底上显示白色中文兜底字。
+ */
+function typeIconHtml(typeEn: string, zh: string, size = 26, active = true): string {
+  const bg = active ? (TYPE_COLORS[typeEn] ?? TYPE_GREY) : TYPE_GREY
+  const glyph = Math.round(size * 0.68)
+  const fontSize = size <= 16 ? 8 : 10
+  return `<span class="ref-type-icon${active ? ' on' : ''}" style="width:${size}px;height:${size}px;background:${bg};${active ? '' : 'opacity:.75'}"><img src="https://s-stats-platform-cdn.op.gg/pokemon/images/type/${typeEn}.svg" width="${glyph}" height="${glyph}" alt="" loading="lazy" onerror="this.style.display='none';this.nextElementSibling.style.display='flex'"><span class="ref-type-fallback" style="font-size:${fontSize}px">${esc(zh)}</span></span>`
+}
+
+/** 汇总组徽章（与空间一致）：属性色底 + 深色字，无图标。 */
+function typeBadgeHtml(typeEn: string, zh: string): string {
+  return `<span class="ref-type-badge" style="background:${TYPE_COLORS[typeEn] ?? TYPE_GREY}">${esc(zh)}</span>`
 }
 
 /**
@@ -176,7 +192,7 @@ export function mountReference(el: HTMLElement): void {
     const sel = el.querySelector('#refTypeSelector') as HTMLElement
     sel.innerHTML = TYPES.map(
       (t) =>
-        `<button type="button" class="ref-type-pick ${selectedAtk === t.en ? 'selected' : ''}" data-type="${t.en}">${typeIconHtml(t.en, t.zh)}<span>${esc(t.zh)}</span></button>`,
+        `<button type="button" class="ref-type-pick ${selectedAtk === t.en ? 'selected' : ''}" data-type="${t.en}">${typeIconHtml(t.en, t.zh, 26, selectedAtk === t.en)}<span class="ref-type-label">${esc(t.zh)}</span></button>`,
     ).join('')
     sel.querySelectorAll<HTMLButtonElement>('.ref-type-pick').forEach((btn) => {
       btn.addEventListener('click', () => {
@@ -203,7 +219,7 @@ export function mountReference(el: HTMLElement): void {
         (g) => `
       <div class="ref-sum-group">
         <h3 class="${g.cls}">${g.title}</h3>
-        <div>${g.items.length ? g.items.map((t) => `<span class="ref-sum-type">${typeIconHtml(t.en, t.zh)}${esc(t.zh)}</span>`).join('') : '无'}</div>
+        <div>${g.items.length ? g.items.map((t) => typeBadgeHtml(t.en, t.zh)).join('') : '无'}</div>
       </div>`,
       )
       .join('')
@@ -215,14 +231,14 @@ export function mountReference(el: HTMLElement): void {
     const cells: string[] = ['<div class="ref-type-cell head corner" data-atk="">攻 \\ 防</div>']
     for (const def of TYPES) {
       cells.push(
-        `<div class="ref-type-cell head" data-atk="${def.en}" title="攻击方：${esc(def.zh)}">${typeIconHtml(def.en, def.zh)}</div>`,
+        `<div class="ref-type-cell head" data-atk="${def.en}" title="攻击方：${esc(def.zh)}">${typeIconHtml(def.en, def.zh, 16, true)}</div>`,
       )
     }
     for (const [rowIndex, atk] of TYPES.entries()) {
       const rowSelected = selectedAtk === atk.en
       const rowAlt = rowIndex % 2 === 1 ? ' ref-row-alt' : ''
       cells.push(
-        `<div class="ref-type-cell head${rowSelected ? ' selected' : ''}${rowSelected ? ' ref-row-selected' : ''}${rowAlt}" data-atk="${atk.en}" title="攻击方：${esc(atk.zh)}">${typeIconHtml(atk.en, atk.zh)}</div>`,
+        `<div class="ref-type-cell head${rowSelected ? ' selected' : ''}${rowSelected ? ' ref-row-selected' : ''}${rowAlt}" data-atk="${atk.en}" title="攻击方：${esc(atk.zh)}">${typeIconHtml(atk.en, atk.zh, 16, true)}</div>`,
       )
       for (const def of TYPES) {
         const m = TYPE_CHART[atk.en]?.[def.en] ?? 1
