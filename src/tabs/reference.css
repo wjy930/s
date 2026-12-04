@@ -280,6 +280,20 @@
   font-size: 13px;
 }
 
+/* 道具列表行：像素图 + 中文名/英文名。 */
+.ref-item-cell {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.ref-item-icon {
+  width: 30px;
+  height: 30px;
+  flex: none;
+  image-rendering: pixelated;
+}
+
 .ref-nature-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));

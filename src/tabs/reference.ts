@@ -10,6 +10,7 @@
 import './reference.css'
 import {
   buildChampionsRules,
+  HELD_ITEMS,
   NATURES,
   PRIMAL_WEATHER_TABLE,
   PRIORITY_TABLE,
@@ -53,11 +54,20 @@ function typeSummaryChipHtml(typeEn: string, zh: string): string {
 /**
  * 板块标题道具图标（与空间一致：游戏内道具像素图，PokeAPI sprites 仓库）。
  * 属性相克表=达人带、性格修正=固执薄荷、能力等级=攻击增强剂、招式优先度=先制之爪、
- * 异常状态=火焰宝珠、天气=炽热岩石、场地=地形扩展器、规则速记=精灵球。
+ * 异常状态=火焰宝珠、天气=炽热岩石、场地=地形扩展器、道具列表=生命宝珠、规则速记=精灵球。
  */
 function itemIconHtml(slug: string, alt: string): string {
   return `<span class="ref-section-icon-wrap"><img class="ref-section-icon" src="https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/items/${slug}.png" alt="${esc(alt)}" loading="lazy" onerror="this.style.display='none'"></span>`
 }
+
+/** 道具图 slug：英文名小写、空格转连字符（PokeAPI sprites 仓库命名）。
+ * 17 个地址发布前逐个核实过 200。 */
+function itemSlug(en: string): string {
+  return en.toLowerCase().replace(/ /g, '-')
+}
+
+/** 道具列表只收真实道具：HELD_ITEMS 首项是计算器的「无道具」占位（en 为空，没有实物图）。 */
+const REAL_HELD_ITEMS = HELD_ITEMS.filter((it) => it.en !== '')
 
 export function mountReference(el: HTMLElement): void {
   el.innerHTML = `
@@ -169,6 +179,20 @@ export function mountReference(el: HTMLElement): void {
         <tbody>
           ${TERRAIN_TABLE.map(
             (t) => `<tr><td><strong>${esc(t.nameZh)}</strong><br><span class="ref-note">${esc(t.nameEn)}</span></td><td>${esc(t.effect)}</td></tr>`,
+          ).join('')}
+        </tbody>
+      </table>
+      </div>
+    </section>
+
+    <section class="card ref-section" data-open="false">
+      <button type="button" class="ref-section-head" aria-expanded="false">${itemIconHtml('life-orb', '生命宝珠')}<span class="ref-section-title">道具列表</span><span class="ref-section-chevron">▼</span></button>
+      <div class="ref-section-body">
+      <table class="ref-table">
+        <thead><tr><th>道具</th><th>效果</th></tr></thead>
+        <tbody>
+          ${REAL_HELD_ITEMS.map(
+            (it) => `<tr><td><span class="ref-item-cell"><img class="ref-item-icon" src="https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/items/${itemSlug(it.en)}.png" alt="${esc(it.zh)}" loading="lazy" onerror="this.style.display='none'"><span><strong>${esc(it.zh)}</strong><br><span class="ref-note">${esc(it.en)}</span></span></span></td><td>${esc(it.desc)}</td></tr>`,
           ).join('')}
         </tbody>
       </table>
