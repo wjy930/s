@@ -31,6 +31,13 @@
   /* 柔和阴影（无重度 elevation） */
   --shadow-card: 0 1px 3px rgb(31 35 40 / 0.06), 0 4px 12px rgb(31 35 40 / 0.04);
   --shadow-float: 0 4px 16px rgb(31 35 40 / 0.1);
+
+  /* 液态玻璃令牌（iOS 26 Liquid Glass 的 CSS 近似，仅用于铬层） */
+  --glass-bg: rgb(255 255 255 / 0.72);
+  --glass-bg-soft: rgb(255 255 255 / 0.6);
+  --glass-border: rgb(255 255 255 / 0.55);
+  --glass-shadow: 0 8px 28px rgb(31 35 40 / 0.14), 0 1px 4px rgb(31 35 40 / 0.06);
+  --glass-highlight: inset 0 1px 0 rgb(255 255 255 / 0.65);
 }
 
 * {
@@ -499,6 +506,53 @@ a:focus-visible {
 .btn-row .btn,
 .btn-row button {
   flex: 1;
+}
+
+/* ---------- 液态玻璃（iOS 26 Liquid Glass 的 CSS 近似，仅铬层） ----------
+ * 只玻璃化导航与浮层：吸顶顶栏、顶部胶囊导航、底部悬浮 Tab 栏、更多菜单、
+ * 弹窗。内容卡片保持纯白实底（可读性 + 与空间一致）。
+ * 不支持 backdrop-filter 的浏览器自动回退到上面的实底样式；不要整屏磨砂
+ *（iPhone 滚动性能）。 */
+@supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .topbar {
+    background: var(--glass-bg);
+    -webkit-backdrop-filter: blur(22px) saturate(180%);
+    backdrop-filter: blur(22px) saturate(180%);
+    border-bottom-color: var(--glass-border);
+    box-shadow: var(--glass-highlight), 0 8px 24px rgb(31 35 40 / 0.08);
+  }
+
+  .topnav {
+    background: var(--glass-bg);
+    -webkit-backdrop-filter: blur(22px) saturate(180%);
+    backdrop-filter: blur(22px) saturate(180%);
+    border-color: var(--glass-border);
+    box-shadow: var(--glass-highlight), var(--shadow-card);
+  }
+
+  .tabbar {
+    background: var(--glass-bg);
+    -webkit-backdrop-filter: blur(22px) saturate(180%);
+    backdrop-filter: blur(22px) saturate(180%);
+    border-color: var(--glass-border);
+    box-shadow: var(--glass-highlight), var(--glass-shadow);
+  }
+
+  .sheet {
+    background: var(--glass-bg);
+    -webkit-backdrop-filter: blur(22px) saturate(180%);
+    backdrop-filter: blur(22px) saturate(180%);
+    border: 1px solid var(--glass-border);
+    box-shadow: var(--glass-highlight), var(--glass-shadow);
+  }
+
+  .modal {
+    background: var(--glass-bg);
+    -webkit-backdrop-filter: blur(22px) saturate(180%);
+    backdrop-filter: blur(22px) saturate(180%);
+    border: 1px solid var(--glass-border);
+    box-shadow: var(--glass-highlight), var(--glass-shadow);
+  }
 }
 
 /* 桌面端：更多菜单为右上角下拉卡片，弹窗居中。 */

@@ -1,7 +1,8 @@
 /**
  * 使用率页签：浏览器直接拉 championsbattledata.com API（CORS *，
  * 官方 Pokémon HOME 排位数据，每日快照）。
- * 赛季选择器：M9·当前、M8 … M1；双打/单打切换。
+ * 赛季选择器：当前赛季·当前、往届赛季 … M1（列表与当前赛季号按接口返回
+ * 的 seasons 数组生成，M10 来了不用改代码）；双打/单打切换。
  * 榜单只有名次，没有每只宝可梦的使用率百分比——绝不编造百分比。
  * 点一只宝可梦看详情：招式/道具/特性/性格（带占比）、最常见能力点数
  * 分配、队友（只有名次，无占比）。数据积极缓存（会话内）。
@@ -12,15 +13,24 @@ import './usage.css'
 import { fetchUsage, fetchUsageDetail, isCorsError } from '../lib/api'
 import { loadSeedNames, zhForMany } from '../lib/names'
 import { spriteUrl } from '../lib/pokeapi'
+import {
+  FALLBACK_CURRENT_SEASON,
+  FALLBACK_SEASONS,
+  getCurrentSeason,
+  getSeasonList,
+  seasonLabel as seasonLabelFor,
+} from '../lib/season'
 import type { UsageEntry } from '../lib/types'
 
-const SEASONS = ['Current', 'M8', 'M7', 'M6', 'M5', 'M4', 'M3', 'M2', 'M1'] as const
+/** 赛季列表按接口返回生成；接口未回之前先用兜底列表渲染。 */
+let SEASONS: string[] = [...FALLBACK_SEASONS]
+let currentSeason = FALLBACK_CURRENT_SEASON
 
-type Season = (typeof SEASONS)[number]
+type Season = string
 type FormatFilter = 'double' | 'single'
 
 function seasonLabel(s: Season): string {
-  return s === 'Current' ? 'M-9 · 当前' : `M-${s.slice(1)}`
+  return seasonLabelFor(s, currentSeason)
 }
 
 function escapeHtml(s: string): string {
@@ -251,6 +261,15 @@ export function mountUsage(el: HTMLElement): void {
 
   render()
   void loadSeedNames()
+  // 赛季列表与当前赛季号按接口返回生成（M10 来了自动变）；先渲染兜底列表，拿到后再刷新一次。
+  void getSeasonList().then((list) => {
+    SEASONS = list
+    if (el.isConnected) render()
+  })
+  void getCurrentSeason().then((n) => {
+    currentSeason = n
+    if (el.isConnected) render()
+  })
   loadRankings()
 }
 

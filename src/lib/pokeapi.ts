@@ -743,12 +743,12 @@ export async function getMoveDetail(moveEn: string): Promise<MoveDetail> {
 }
 
 /* ------------------------------------------------------------------ */
-/* 宝冠军 M9 实战招式（championsbattledata，CORS *）                     */
+/* 宝冠军当前赛季实战招式（championsbattledata，CORS *）                 */
 /* ------------------------------------------------------------------ */
 
 export interface ChampionsMovesResult {
   ok: boolean
-  /** 该宝可梦 M9 双打前 10 招式的英文名（小写集合）。 */
+  /** 该宝可梦当前赛季双打前 10 招式的英文名（小写集合）。 */
   moves: Set<string>
 }
 
@@ -763,7 +763,7 @@ export async function fetchChampionsMoves(
   const fallback: ChampionsMovesResult = { ok: false, moves: new Set() }
   try {
     const res = await fetch(
-      `https://championsbattledata.com/api/battle/Doubles/${key}?season=M9`,
+      `https://championsbattledata.com/api/battle/Doubles/${key}?season=Current`,
     )
     if (!res.ok) throw new Error(`championsbattledata ${res.status}`)
     const data = (await res.json()) as {

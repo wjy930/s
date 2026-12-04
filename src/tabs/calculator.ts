@@ -38,6 +38,7 @@ import {
   type DexFormData,
   type MoveDetail,
 } from '../lib/pokeapi'
+import { FALLBACK_CURRENT_SEASON, getCurrentSeason } from '../lib/season'
 import type { EffortPoints } from '../lib/types'
 
 function esc(s: string): string {
@@ -513,6 +514,8 @@ export function mountCalculator(el: HTMLElement): void {
   let atkMoveDetail: MoveDetail | null = null
   let atkChampionsMoves = new Set<string>()
   let lastAtkMoveEn = ''
+  /** 实战标注的赛季号：按接口解析（默认 9），解析到后重算一次结果。 */
+  let currentSeason = FALLBACK_CURRENT_SEASON
 
   const atkPicker = createPicker(dmgSides.querySelector('#dmgAtk') as HTMLElement, {
     title: '攻击方',
@@ -538,6 +541,11 @@ export function mountCalculator(el: HTMLElement): void {
     node?.addEventListener('input', () => void recomputeDamage())
     node?.addEventListener('change', () => void recomputeDamage())
   }
+
+  void getCurrentSeason().then((n) => {
+    currentSeason = n
+    if (el.isConnected && atkPicker.state.detail && atkPicker.state.moves[0]) void recomputeDamage()
+  })
 
   function itemAttackMult(itemEn: string, category: string, eff: number): { statMult: number; dmgMult: number } {
     const it = HELD_ITEMS.find((x) => x.en === itemEn)
@@ -567,7 +575,7 @@ export function mountCalculator(el: HTMLElement): void {
       dmgResultEl.innerHTML = '<p class="calc-note" style="margin-top:12px">请在攻击方选一个招式（只列出其习得表里的招式）。</p>'
       return
     }
-    // 攻击方换了宝可梦时，重新拉 M9 实战招式用于合法性标注
+    // 攻击方换了宝可梦时，重新拉当前赛季实战招式用于合法性标注
     const slug = atk.speciesSlug || toSlug(atk.detail.nameEn)
     if (slug && slug !== lastAtkMoveEn) {
       lastAtkMoveEn = slug
@@ -622,7 +630,7 @@ export function mountCalculator(el: HTMLElement): void {
       attackStage: Number((dmgOptionsEl.querySelector('#dmgAtkStage') as HTMLSelectElement).value),
       defenseStage: Number((dmgOptionsEl.querySelector('#dmgDefStage') as HTMLSelectElement).value),
     })
-    const legality = moveLegality(move.nameEn, atkChampionsMoves)
+    const legality = moveLegality(move.nameEn, atkChampionsMoves, currentSeason)
     const effText =
       eff === 0 ? '无效（×0）' : eff === 0.25 ? '效果微弱 ×0.25' : eff === 0.5 ? '效果不好 ×0.5' : eff === 1 ? '效果一般 ×1' : eff === 2 ? '效果绝佳 ×2' : '效果绝佳 ×4'
     dmgResultEl.innerHTML = `

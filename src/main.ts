@@ -2,6 +2,7 @@ import './styles.css'
 import { registerSW } from './pwa'
 import { getLastTab, setLastTab } from './lib/store'
 import { loadSeedNames } from './lib/names'
+import { checkForUpdate } from './lib/update'
 import { mountAbout, openMoreSheet } from './more'
 import { mountTeams } from './tabs/teams'
 import { mountUsage } from './tabs/usage'
@@ -117,6 +118,9 @@ function render(): void {
 // 新用户直接打开计算器搜中文名会搜不到——启动时统一预热一次（本地静态
 // 资源、幂等，失败时各页签的懒加载兜底）。
 void loadSeedNames()
+
+// 更新提醒：只在安卓原生壳里查，PWA 里 checkForUpdate 自己会跳过。
+void checkForUpdate()
 
 window.addEventListener('hashchange', render)
 

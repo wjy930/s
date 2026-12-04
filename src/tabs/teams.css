@@ -27,6 +27,17 @@
   color: #fff;
 }
 
+/* 液态玻璃：分段控件只做轻度玻璃化（卡片内，效果以半透明底 + 内高光为主）。 */
+@supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .teams-segmented {
+    background: var(--glass-bg-soft);
+    -webkit-backdrop-filter: blur(12px) saturate(160%);
+    backdrop-filter: blur(12px) saturate(160%);
+    border: 1px solid var(--glass-border);
+    box-shadow: var(--glass-highlight);
+  }
+}
+
 .teams-toolbar-row {
   display: flex;
   gap: 10px;

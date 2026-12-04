@@ -18,7 +18,7 @@ document.addEventListener('keydown', (e) => {
   overlays[overlays.length - 1]?.remove()
 })
 
-function makeOverlay(): HTMLElement {
+export function makeOverlay(): HTMLElement {
   const overlay = document.createElement('div')
   overlay.className = 'sheet-overlay'
   overlay.addEventListener('click', (e) => {
@@ -151,7 +151,7 @@ export function openTutorialModal(): void {
       </div>
       <div class="tut-sec">
         <h3>使用率</h3>
-        <p>Pokémon HOME 官方排位数据。赛季按钮切 M-9 到 M-1，点一只看它的招式、道具、特性、性格使用率，常见能力点分配和常见队友。</p>
+        <p>Pokémon HOME 官方排位数据。赛季按钮可在当前赛季与往届赛季间切换，点一只看它的招式、道具、特性、性格使用率，常见能力点分配和常见队友。</p>
       </div>
       <div class="tut-sec">
         <h3>图鉴</h3>

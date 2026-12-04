@@ -266,17 +266,18 @@ export interface MoveLegalityInfo {
 
 /**
  * 招式合法性三档（绝不把未核验标成“宝冠军可学”）：
- * - battle-verified：该宝可梦 M9 实战数据（championsbattledata 前 10 招式）中出现过；
+ * - battle-verified：该宝可梦当前赛季实战数据（championsbattledata 前 10 招式）中出现过；
  * - core-listed：手工核心招式参考表收录（常见招式，未逐一在游戏内验证）；
  * - unverified：以上皆无，仅表示本站未核验，不代表不可学。
  */
 export function moveLegality(
   moveEn: string,
   championsMoves?: Set<string>,
+  seasonNum = 9,
 ): MoveLegalityInfo {
   const key = moveEn.trim().toLowerCase()
   if (championsMoves && championsMoves.has(key)) {
-    return { status: 'battle-verified', label: 'M9 实战出现' }
+    return { status: 'battle-verified', label: `M${seasonNum} 实战出现` }
   }
   if (CHAMPIONS_CORE_MOVE_SET.has(key)) {
     return { status: 'core-listed', label: '核心表收录' }

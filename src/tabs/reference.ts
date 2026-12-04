@@ -9,7 +9,7 @@
 
 import './reference.css'
 import {
-  CHAMPIONS_RULES,
+  buildChampionsRules,
   NATURES,
   PRIMAL_WEATHER_TABLE,
   PRIORITY_TABLE,
@@ -20,6 +20,7 @@ import {
   TYPE_CHART,
   WEATHER_TABLE,
 } from '../lib/reference-data'
+import { FALLBACK_CURRENT_SEASON, getCurrentSeason } from '../lib/season'
 
 function esc(s: string): string {
   return s
@@ -144,17 +145,28 @@ export function mountReference(el: HTMLElement): void {
     </section>
 
     <section class="card ref-section">
-      <h2>${itemIconHtml('poke-ball', '精灵球')}宝冠军规则速记（M-D / 赛季 M9）</h2>
+      <h2>${itemIconHtml('poke-ball', '精灵球')}宝冠军规则速记（M-D / 赛季 M<span id="refSeasonNum">${FALLBACK_CURRENT_SEASON}</span>）</h2>
       <table class="ref-table">
         <tbody>
-          ${CHAMPIONS_RULES.map(
-            (r) => `<tr><td><strong>${esc(r.title)}</strong></td><td>${esc(r.body)}</td></tr>`,
+          ${buildChampionsRules(FALLBACK_CURRENT_SEASON).map(
+            (r) => `<tr data-rule-title="${esc(r.title)}"><td><strong>${esc(r.title)}</strong></td><td>${esc(r.body)}</td></tr>`,
           ).join('')}
         </tbody>
       </table>
-      <p class="ref-note" style="margin-top:8px">规则与禁赛名单以游戏内公告为准；赛季与规则时点为 2026-12-04 实测。</p>
+      <p class="ref-note" style="margin-top:8px">赛季号按官方榜单自动更新；规则与禁赛名单以游戏内公告为准。</p>
     </section>
   `
+
+  // 赛季号按官方榜单自动更新（M10 来了自动变）；规则 M-D 不随赛季自动改。
+  void getCurrentSeason().then((n) => {
+    if (!el.isConnected) return
+    const numEl = el.querySelector('#refSeasonNum')
+    if (numEl) numEl.textContent = String(n)
+    const seasonRow = el.querySelector('tr[data-rule-title="赛季 / 规则"] td:last-child')
+    if (seasonRow) {
+      seasonRow.textContent = buildChampionsRules(n).find((r) => r.title === '赛季 / 规则')?.body ?? seasonRow.textContent
+    }
+  })
 
   /* 属性相克表：19 列网格（角落 + 18 列头），行头可点选高亮整行。 */
   const chart = el.querySelector('#refChart') as HTMLElement

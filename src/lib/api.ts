@@ -126,6 +126,8 @@ function apiFormat(format: UsageFormat): 'Doubles' | 'Singles' {
 
 interface RankingsResponse {
   season?: string
+  /** 接口自带的完整赛季列表，如 ["Current","M9","M8",…]，第一项非 Current 的即当前赛季。 */
+  seasons?: string[]
   format?: string
   total?: number
   rankings?: Array<{
@@ -193,8 +195,25 @@ export async function fetchUsage(
   return { entries, status: { source: 'live', fetchedAt } }
 }
 
-interface BattleRow {
-  category?: string
+/** 赛季列表：榜单响应自带的 seasons 数组（如 ["Current","M9","M8",…]）。会话内只拉一次，失败返回空数组由调用方兜底。 */
+let seasonsPromise: Promise<string[]> | null = null
+export function fetchSeasons(): Promise<string[]> {
+  if (!seasonsPromise) {
+    seasonsPromise = (async () => {
+      try {
+        const res = await fetch(`${BATTLE_DATA_BASE}/rankings?format=Doubles&season=Current`)
+        if (!res.ok) return []
+        const data = (await res.json()) as RankingsResponse
+        return Array.isArray(data.seasons) ? data.seasons : []
+      } catch {
+        return []
+      }
+    })()
+  }
+  return seasonsPromise
+}
+
+interface BattleRow {  category?: string
   rank?: number
   name?: string
   percentage?: string
