@@ -1,10 +1,19 @@
 name: Android APK
 
 # 用户发布 Release 时自动出 debug APK；也可手动触发。
+# auto-sync 流程建完 Release 后会用 workflow_dispatch 显式触发本流程
+# （GITHUB_TOKEN 的 push / 建 Release 不会触发 release 事件），并把
+# 新 tag 当作 inputs.tag 传进来；上传步骤用该 tag 找到对应 Release。
 on:
   release:
     types: [published]
   workflow_dispatch:
+    inputs:
+      tag:
+        description: '要上传 APK 的 Release tag（如 v1.0.1；auto-sync 流程会传入。手动触发留空则走 release 事件的 tag）'
+        required: false
+        type: string
+        default: ''
 
 # 上传 APK 到 Release 需要写 releases，默认 GITHUB_TOKEN 在该仓库是只读 contents，
 # 不声明会报 Resource not accessible by integration。
@@ -55,5 +64,8 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           files: android/app/build/outputs/apk/debug/app-debug.apk
+          # dispatch 触发时没有 release 事件上下文，用传入的 tag 找 Release；
+          # release 事件触发时 inputs.tag 为空，回落到事件自带的 tag。
+          tag_name: ${{ inputs.tag || github.event.release.tag_name }}
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

@@ -4,24 +4,24 @@ name: Auto Sync Teams
 #
 # 流程：每天定时跑 scripts/sync-data.mjs（MetaPulse / poch.ms /
 # pokemonchamp.club / PokeFeed 四个来源，复用已有脚本），有新队伍就提交
-# 种子文件、升 patch 版、打 tag、建 Release；建 Release 会触发已有的
-# Android APK 工作流（release published）构建 APK 并上传到该 Release。
+# 种子文件、升 patch 版、打 tag、建 Release；然后显式触发下游流程：
+# pages.yml（PWA 部署）和 android-apk.yml（APK 构建，带上新 tag）。
 # 没变化就什么都不做。同步失败或抓回 0 支队伍时不提交、不发版。
 #
 # 触发：
 # - 定时：每天 19:00 UTC = 次日 03:00 北京时间（用户深夜，避开活跃时间）
 # - 手动：Actions 页点 Run workflow（workflow_dispatch）
 #
-# 为什么需要 SYNC_PAT（必读）：
+# 为什么不需要任何 secret（必读）：
 # 用仓库默认 GITHUB_TOKEN 做的 push / 建 Release 不会触发其他工作流
-# （GitHub 的防循环规则），那样 PWA 部署（pages.yml）和 APK 构建
-# （android-apk.yml）都不会跑。所以本流程用一个细粒度 PAT 做
-# checkout / push / 建 Release，让它们像人工推送一样正常触发下游流程。
-# 一次性设置：仓库 Settings → Secrets and variables → Actions → New
-# repository secret，Name 填 SYNC_PAT，Value 填一个细粒度 PAT
-# （仅限 wjy930/s 仓库，Contents: Read and write；可复用现有的 muse
-# token，注意它 2027-01-03 过期，过期前要更新这个 secret）。
-# 没有配好 SYNC_PAT 时本流程会在第一步直接失败并提示，不会静默空跑。
+# （GitHub 的防循环规则），所以本流程不依赖 push / Release 去触发下游，
+# 而是建完 Release 后用 `gh api .../dispatches` 显式触发 pages.yml
+# 和 android-apk.yml。workflow_dispatch 是防循环规则的例外：用
+# GITHUB_TOKEN 调 dispatch 会真正跑起来。全程只用默认 GITHUB_TOKEN，
+# 不需要配 SYNC_PAT 之类的 secret，也没有会过期的 token。
+# 注意：调 dispatch 需要 token 有 actions: write 权限，本文件
+# permissions 里已声明。不会循环触发：pages.yml 和 android-apk.yml
+# 都不触发 auto-sync，而 GITHUB_TOKEN 的 push 本来也不会触发任何工作流。
 #
 # 版本规则：以最新 release tag（如 v1.0.0）为当前版本，patch +1。
 # 同步改三处：package.json、src/config.ts 的 APP_VERSION（App 内更新
@@ -39,6 +39,8 @@ on:
 
 permissions:
   contents: write
+  # 调 workflow_dispatch 需要 actions: write（见顶部说明）。
+  actions: write
 
 concurrency:
   group: auto-sync
@@ -48,19 +50,11 @@ jobs:
   sync:
     runs-on: ubuntu-latest
     steps:
-      - name: Check SYNC_PAT secret
-        run: |
-          if [ -z "${{ secrets.SYNC_PAT }}" ]; then
-            echo "::error::缺少 SYNC_PAT secret：请按 .github/workflows/auto-sync.yml 顶部的说明，在仓库 Secrets 里添加一个细粒度 PAT（仅限本仓库，Contents: Read and write）。"
-            exit 1
-          fi
-
       - name: Checkout
         uses: actions/checkout@v4
         with:
-          # 用 PAT checkout，后续的 push / 建 Release 才能正常触发
-          # pages.yml（PWA 部署）和 android-apk.yml（APK 构建）。
-          token: ${{ secrets.SYNC_PAT }}
+          # 默认 GITHUB_TOKEN 即可；后续的 push / 建 Release 不会触发
+          # 其他工作流（防循环规则），下游靠最后的 dispatch 步骤显式触发。
           fetch-depth: 0
 
       - name: Setup Node.js 20
@@ -156,7 +150,7 @@ jobs:
       - name: Tag and create Release
         if: steps.check.outputs.changed == 'true'
         env:
-          GH_TOKEN: ${{ secrets.SYNC_PAT }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           NEW_VERSION="${{ steps.version.outputs.new_version }}"
           DATE=$(date +%F)
@@ -169,4 +163,24 @@ jobs:
           - 队伍总数：${{ steps.check.outputs.total }} 支（较上版 ${{ steps.check.outputs.delta }} 支，旧 ${{ steps.check.outputs.old_total }} 支）
           - 各来源：${{ steps.check.outputs.breakdown }}
 
-          APK 由 Release 构建自动生成；PWA 随 main 分支推送自动更新。"
+          APK 构建与 PWA 部署由本次同步流程显式触发（workflow_dispatch），与本 Release 同一版本。"
+
+      # GITHUB_TOKEN 的 push / 建 Release 不会触发其他工作流（防循环规则），
+      # 所以这里显式 dispatch 下游：workflow_dispatch 是该规则的例外，
+      # 用 GITHUB_TOKEN 调也会真正跑起来。
+      - name: Dispatch PWA deploy
+        if: steps.check.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh api "repos/${{ github.repository }}/actions/workflows/pages.yml/dispatches" \
+            -f ref=main
+
+      - name: Dispatch APK build
+        if: always() && steps.check.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh api "repos/${{ github.repository }}/actions/workflows/android-apk.yml/dispatches" \
+            -f ref=main \
+            -f "inputs[tag]=v${{ steps.version.outputs.new_version }}"
