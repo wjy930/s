@@ -18,4 +18,4 @@ export const AUTHOR_WECHAT_ID = '' // 用户提供微信号后填入
 
 /** 收款码图片：把图片放进 public/donate/，填相对路径（如 'donate/wechat.png'）；留空表示待提供。 */
 export const DONATE_WECHAT_QR = ''
-export const DONATE_ALIPAY_QR = ''
+export const DONATE_ALIPAY_QR = 'donate/alipay.png'

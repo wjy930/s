@@ -387,6 +387,33 @@ a:focus-visible {
   text-align: center;
 }
 
+.amount-row {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 16px;
+}
+
+.amount-btn {
+  flex: 1 1 auto;
+  min-width: 56px;
+  min-height: 40px;
+  padding: 0 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-btn);
+  background: var(--card);
+  color: var(--text);
+  font-size: 15px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.amount-btn.selected {
+  border-color: var(--brand);
+  background: var(--brand-soft);
+  color: var(--brand);
+}
+
 .kv-list {
   display: grid;
   gap: 10px;

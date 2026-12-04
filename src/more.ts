@@ -57,7 +57,15 @@ function qrBlock(label: string, src: string): string {
   return `<div class="qr-card"><div class="qr-label">${label}</div>${body}</div>`
 }
 
-/** 打赏弹窗：微信 / 支付宝收款码，未提供时只显示占位文字。 */
+const DONATE_AMOUNTS = [5, 10, 20, 50]
+
+function donateHint(amount: number): string {
+  return amount > 0
+    ? `已选 ¥${amount}：扫码后输入 ${amount} 元即可。`
+    : '扫码后输入任意金额，多少都行，谢谢支持！'
+}
+
+/** 打赏弹窗：先选金额，再扫微信 / 支付宝收款码。个人收款码不锁定金额，选中的数额是扫码后输入的金额。 */
 export function openDonateModal(): void {
   const overlay = makeOverlay()
   overlay.classList.add('sheet-overlay--modal')
@@ -67,16 +75,33 @@ export function openDonateModal(): void {
         <h2>打赏作者</h2>
         <button type="button" class="modal-close" aria-label="关闭">✕</button>
       </div>
+      <div class="amount-row" role="group" aria-label="打赏金额">
+        ${DONATE_AMOUNTS.map(
+          (n) =>
+            `<button type="button" class="amount-btn${n === 10 ? ' selected' : ''}" data-amount="${n}">¥${n}</button>`,
+        ).join('')}
+        <button type="button" class="amount-btn" data-amount="0">随心意</button>
+      </div>
       <div class="qr-grid">
         ${qrBlock('微信', DONATE_WECHAT_QR)}
         ${qrBlock('支付宝', DONATE_ALIPAY_QR)}
       </div>
-      <p class="modal-note">扫码打赏，金额随意。收款码由作者提供后展示。</p>
+      <p class="modal-note" id="donateHint">${donateHint(10)}</p>
     </div>
   `
   overlay
     .querySelector('.modal-close')
     ?.addEventListener('click', () => overlay.remove())
+  overlay.querySelectorAll<HTMLButtonElement>('.amount-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      overlay
+        .querySelectorAll('.amount-btn')
+        .forEach((b) => b.classList.remove('selected'))
+      btn.classList.add('selected')
+      const hint = overlay.querySelector('#donateHint')
+      if (hint) hint.textContent = donateHint(Number(btn.dataset.amount ?? 0))
+    })
+  })
 }
 
 /** 联系作者弹窗：GitHub 链接 + 微信号（待提供时显示占位）。 */
