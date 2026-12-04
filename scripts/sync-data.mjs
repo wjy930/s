@@ -13,6 +13,11 @@
  *     列表页枚举队伍 id 与元数据（赛制/名次/更新日期/租借码），详情页解析
  *     member-card（道具/特性/性格/能力点数/招式）。必须发浏览器 UA（默认
  *     curl UA 会 403）。绝对不碰 /api/（robots.txt 明确禁止）。
+ *  4. PokeFeed — https://pokefeed.app/teams（Next.js，RSC payload）
+ *     按规则分页枚举（m-d/m-c/m-b，列表默认按投票排序），详情页 payload
+ *     里取完整配队 JSON（物种/特性/道具/性格/招式/能力点数）+ 租借码字段
+ *     code + 名称映射 names。robots.txt 允许抓取 /teams。无 CORS，只能
+ *     构建时拉取。
  *
  * 中文名：构建时查 PokeAPI 的 names[]（zh-hans）做映射，查不到用英文原文
  * 并记入 zhUnmapped。映射结果缓存在 _zh-name-cache.json，重复运行不再重复请求。
@@ -36,7 +41,7 @@ const BROWSER_UA =
   'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36'
 const FETCH_TIMEOUT_MS = 30_000
 
-const failures = { metapulse: [], poch: [], pokemonchamp: [] }
+const failures = { metapulse: [], poch: [], pokemonchamp: [], pokefeed: [] }
 function fail(source, message) {
   failures[source].push(message)
   console.warn(`[sync-data:${source}] ${message}`)
@@ -461,7 +466,7 @@ async function buildMember(raw) {
  * points 只在来源公布时校验；公布值无效（合计 ≠66）时该只按“未公布”处理，
  * 队伍本身保留——招式/道具/特性/性格仍是有效信息。
  */
-async function buildTeam({ id, title, format, source, rank, winRate, battles, players, rentalCode, regulation, updatedAt, rawMembers }) {
+async function buildTeam({ id, title, format, source, rank, winRate, battles, players, rating, rentalCode, regulation, updatedAt, rawMembers }) {
   if (!Array.isArray(rawMembers) || rawMembers.length !== 6) {
     fail(source, `${id}：成员数不是 6（${rawMembers?.length}），跳过`)
     return null
@@ -495,6 +500,7 @@ async function buildTeam({ id, title, format, source, rank, winRate, battles, pl
     ...(winRate != null ? { winRate } : {}),
     ...(battles != null ? { battles } : {}),
     ...(players != null ? { players } : {}),
+    ...(rating != null ? { rating } : {}),
     ...(rentalCode ? { rentalCode } : {}),
     ...(regulation ? { regulation } : {}),
     members,
@@ -577,22 +583,32 @@ function parseShowdownPaste(paste) {
 
 async function fetchMetapulse() {
   const teams = []
-  const listUrl = 'https://metapulse.minim-labs.app/en/usage/vgc-reg-md/teams'
-  let listHtml
-  try {
-    listHtml = await fetchText(listUrl)
-  } catch (e) {
-    fail('metapulse', `列表页抓取失败：${e.message}`)
-    return teams
-  }
-  const slugs = [
-    ...new Set(
-      [...listHtml.matchAll(/href="\/en\/usage\/vgc-reg-md\/teams\/([a-z0-9-]+)"/g)].map(
-        (m) => m[1],
+  // 列表页默认是近 7 天窗口；再拉近 24 小时窗口（两边队伍不同，合并去重）。
+  // ?window=30d 经实测返回空列表，不拉。
+  const slugWindow = new Map() // slug -> '7d' | '24h'
+  for (const [window, listUrl] of [
+    ['7d', 'https://metapulse.minim-labs.app/en/usage/vgc-reg-md/teams'],
+    ['24h', 'https://metapulse.minim-labs.app/en/usage/vgc-reg-md/teams?window=24h'],
+  ]) {
+    let listHtml
+    try {
+      listHtml = await fetchText(listUrl)
+    } catch (e) {
+      fail('metapulse', `列表页（${window}）抓取失败：${e.message}`)
+      continue
+    }
+    const found = [
+      ...new Set(
+        [...listHtml.matchAll(/href="\/en\/usage\/vgc-reg-md\/teams\/([a-z0-9-]+)"/g)].map(
+          (m) => m[1],
+        ),
       ),
-    ),
-  ]
-  console.log(`[sync-data:metapulse] 列表页发现 ${slugs.length} 支队伍`)
+    ]
+    for (const s of found) if (!slugWindow.has(s)) slugWindow.set(s, window)
+    console.log(`[sync-data:metapulse] 列表页（${window}）发现 ${found.length} 支队伍`)
+  }
+  const slugs = [...slugWindow.keys()]
+  console.log(`[sync-data:metapulse] 合并去重后 ${slugs.length} 支队伍`)
   const descriptors = []
   for (const [i, slug] of slugs.entries()) {
     const detailUrl = `https://metapulse.minim-labs.app/en/usage/vgc-reg-md/teams/${slug}`
@@ -783,6 +799,7 @@ async function fetchPoch() {
       format: rule,
       source: 'poch',
       ...(isTournament && entry.placement ? { rank: entry.placement } : {}),
+      ...(!isTournament && typeof entry.rating === 'number' ? { rating: entry.rating } : {}),
       ...(entry.code ? { rentalCode: String(entry.code) } : {}),
       ...(entry.format ? { regulation: String(entry.format) } : {}),
       updatedAt: entry.date ? new Date(entry.date).toISOString() : generatedAt,
@@ -998,6 +1015,175 @@ async function fetchPokemonchamp() {
 }
 
 // ---------------------------------------------------------------------------
+// 来源 4：PokeFeed（Next.js RSC payload；robots.txt 允许 /teams）
+// ---------------------------------------------------------------------------
+
+const POKEFEED_BASE = 'https://pokefeed.app'
+
+/** 解码 Next.js flight payload：self.__next_f.push([1,"..."]) 里的 JS 字符串。 */
+function decodeRscPayload(html) {
+  const chunks = []
+  const chunkRe = /self\.__next_f\.push\(\[1,"((?:[^"\\]|\\.)*)"\]\)/g
+  for (const m of html.matchAll(chunkRe)) {
+    try {
+      chunks.push(JSON.parse(`"${m[1]}"`))
+    } catch {
+      // 损坏的 chunk 直接跳过
+    }
+  }
+  return chunks.join('')
+}
+
+/** 首字母大写（slug 回退用，如 "tapu-koko" → "Tapu Koko"）。 */
+function titleCaseSlug(slug) {
+  return slug
+    .split(/[-_\s]+/)
+    .filter(Boolean)
+    .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
+    .join(' ')
+}
+
+/**
+ * PokeFeed 一支队伍的 slot → rawMember。names 是详情页 payload 自带的
+ * slug→英文显示名映射（如 "lifeorb" → "Life Orb"）；缺失时用 slug 回退。
+ */
+function pokefeedMemberFromSlot(slot, names) {
+  const disp = (slug) => (slug ? (names[slug] ?? titleCaseSlug(slug)) : undefined)
+  // 超级进化：优先用 megaEvolvesTo 的显示名（"Mega Charizard Y"），
+  // buildMember 的 parseForm 会把它拆回物种 + 形态。
+  let speciesEn = disp(slot.species)
+  if (slot.megaEvolvesTo && names[slot.megaEvolvesTo]) {
+    speciesEn = names[slot.megaEvolvesTo]
+  }
+  const sp = slot.sp ?? {}
+  const points = {
+    hp: sp.hp ?? 0,
+    atk: sp.atk ?? 0,
+    def: sp.def ?? 0,
+    spa: sp.spa ?? 0,
+    spd: sp.spd ?? 0,
+    spe: sp.spe ?? 0,
+  }
+  // 点数全为 0 = 来源未公布；含点数但合计≠66 时交给 buildTeam 按“未公布”处理。
+  const pointsUnknown = Object.values(points).every((v) => v === 0)
+  return {
+    speciesEn,
+    ...(slot.heldItem ? { itemEn: disp(slot.heldItem) } : {}),
+    ...(slot.ability ? { abilityEn: disp(slot.ability) } : {}),
+    ...(slot.nature ? { natureEn: disp(slot.nature) } : {}),
+    ...(pointsUnknown ? { pointsUnknown: true } : { points }),
+    movesEn: (slot.moves ?? []).filter(Boolean).map((mv) => disp(mv)),
+  }
+}
+
+async function fetchPokeFeed() {
+  const descriptors = []
+  const byRegulation = {}
+  // 按规则分页枚举（列表默认按投票排序，位次即投票名次）。
+  for (const reg of ['m-d', 'm-c', 'm-b']) {
+    let page = 1
+    let totalPages = 1
+    for (;;) {
+      const url = `${POKEFEED_BASE}/teams?regulation=${reg}&page=${page}`
+      let html
+      try {
+        html = await fetchText(url)
+      } catch (e) {
+        fail('pokefeed', `列表页 ${url} 抓取失败：${e.message}`)
+        break
+      }
+      const payload = decodeRscPayload(html)
+      const tc = payload.match(/"totalCount":(\d+)/)
+      if (tc) totalPages = Math.max(1, Math.ceil(Number(tc[1]) / 10))
+      const hrefs = [
+        ...new Set([...html.matchAll(/href="(\/teams\/[^"]+)"/g)].map((m) => m[1])),
+      ]
+      console.log(`[sync-data:pokefeed] 列表页 ${reg} 第 ${page}/${totalPages} 页：${hrefs.length} 支`)
+      if (hrefs.length === 0) break
+      hrefs.forEach((h, i) => {
+        descriptors.push({
+          slug: h.replace('/teams/', ''),
+          regulationId: reg,
+          voteRank: (page - 1) * 10 + i + 1,
+          url: `${POKEFEED_BASE}${h}`,
+        })
+      })
+      if (page >= totalPages) break
+      page++
+      if (page > 40) break // 安全上限
+      await sleep(150)
+    }
+  }
+  // 详情页逐个拉（并发 3，带间隔，礼貌爬取）。
+  const teams = []
+  const seenSlug = new Set()
+  await runPool(descriptors, 3, async (d) => {
+    if (seenSlug.has(d.slug)) return
+    seenSlug.add(d.slug)
+    try {
+      const html = await fetchText(d.url)
+      const payload = decodeRscPayload(html)
+      const key = '"team":{"regulationId"'
+      const idx = payload.indexOf(key)
+      if (idx < 0) {
+        fail('pokefeed', `${d.slug}：详情页无配队 JSON，跳过`)
+        return
+      }
+      const start = payload.lastIndexOf('{"team"', idx)
+      const objText = extractJsonObject(payload, start)
+      if (!objText) {
+        fail('pokefeed', `${d.slug}：配队 JSON 提取失败，跳过`)
+        return
+      }
+      let obj
+      try {
+        obj = JSON.parse(objText)
+      } catch {
+        fail('pokefeed', `${d.slug}：配队 JSON 解析失败，跳过`)
+        return
+      }
+      const inner = obj.team ?? obj
+      const names = obj.names ?? {}
+      const slots = inner?.team?.slots
+      if (!Array.isArray(slots) || slots.length !== 6) {
+        fail('pokefeed', `${d.slug}：配队成员数不是 6（${slots?.length}），跳过`)
+        return
+      }
+      const codeM = payload.match(/"code"\s*:\s*"([A-Z0-9]{10})"/)
+      // 标题取 HTML <title>（payload 里的 "title" 字段常命中无关卡片）。
+      // 格式如 "Hyper Offense Regidrago + Dengo | PokeFeed"。
+      const htmlTitleM = html.match(/<title>([^<]+)<\/title>/)
+      let teamTitle = htmlTitleM ? htmlTitleM[1].replace(/\s*\|\s*PokeFeed.*$/, '').trim() : ''
+      if (teamTitle === 'PokeFeed' || teamTitle.length < 2) teamTitle = ''
+      const dateM = payload.match(/"(?:createdAt|updatedAt|publishedAt)"\s*:\s*"([^"]+)"/)
+      const rawMembers = slots.map((s) => pokefeedMemberFromSlot(s, names))
+      const regulation = `M-${d.regulationId.slice(2).toUpperCase()}`
+      byRegulation[regulation] = (byRegulation[regulation] ?? 0) + 1
+      const team = await buildTeam({
+        id: `pokefeed-${d.slug}`,
+        title: teamTitle,
+        format: inner.format === 'singles' ? 'single' : 'double',
+        source: 'pokefeed',
+        rank: d.voteRank,
+        ...(codeM ? { rentalCode: codeM[1] } : {}),
+        regulation,
+        updatedAt: dateM ? new Date(dateM[1]).toISOString() : generatedAt,
+        rawMembers,
+      })
+      if (team) {
+        if (!team.title) team.title = team.members.map((m) => m.speciesZh).join('、')
+        teams.push(team)
+      }
+    } catch (e) {
+      fail('pokefeed', `${d.slug}：详情页抓取失败：${e.message}`)
+    } finally {
+      await sleep(120)
+    }
+  })
+  return { teams, byRegulation }
+}
+
+// ---------------------------------------------------------------------------
 // 附加：上榜宝可梦中文名 / 图鉴编号（供使用率页签离线显示中文名）
 // ---------------------------------------------------------------------------
 
@@ -1045,6 +1231,108 @@ async function fetchRankedNames() {
 }
 
 // ---------------------------------------------------------------------------
+// 跨来源去重 + 新旧排序（用户要求：新规则、新赛季在前，从新到旧往下排）
+// ---------------------------------------------------------------------------
+
+/** 规则新旧 rank：M-D 最新。 */
+const REGULATION_RANK = { 'M-D': 4, 'M-C': 3, 'M-B': 2, 'M-A': 1 }
+
+/**
+ * 队伍完整配置签名（不含能力点数——poch 不公布点数，含点数会把同一队
+ * 判成两队）。成员先按物种+道具+特性+性格+招式（招式内排序）排好再拼。
+ */
+function teamConfigSignature(team) {
+  return team.members
+    .map((m) => {
+      const moves = [...(m.movesEn ?? [])].sort().join(',')
+      return [
+        m.speciesEn,
+        m.form ?? '',
+        m.itemEn ?? '',
+        m.abilityEn ?? '',
+        m.natureEn ?? '',
+        moves,
+      ].join('|')
+    })
+    .sort()
+    .join(';')
+}
+
+/** 数据完整度评分（去重保留更完整的一条时用）。 */
+function teamCompleteness(team) {
+  let score = 0
+  if (team.rentalCode) score += 2
+  if (team.winRate != null) score += 1
+  if (team.battles != null) score += 1
+  if (team.members.some((m) => !m.pointsUnknown)) score += 1
+  return score
+}
+
+/**
+ * 全局去重：先按租借码，再按完整配置签名；保留更完整、更新的一条。
+ * 返回 { teams, codeDupes, sigDupes }。
+ */
+function dedupeTeams(teams) {
+  const byCode = new Map()
+  const bySig = new Map()
+  let codeDupes = 0
+  let sigDupes = 0
+  const kept = []
+  for (const team of teams) {
+    const code = team.rentalCode
+    const sig = teamConfigSignature(team)
+    const prevCode = code ? byCode.get(code) : undefined
+    const prevSig = bySig.get(sig)
+    const prev = prevCode ?? prevSig
+    if (prev) {
+      if (prevCode) codeDupes++
+      else sigDupes++
+      const better =
+        teamCompleteness(team) > teamCompleteness(prev) ||
+        (teamCompleteness(team) === teamCompleteness(prev) &&
+          String(team.updatedAt ?? '') > String(prev.updatedAt ?? ''))
+      if (better) {
+        const idx = kept.indexOf(prev)
+        if (idx >= 0) kept[idx] = team
+        if (code) byCode.set(code, team)
+        bySig.set(sig, team)
+      }
+      continue
+    }
+    kept.push(team)
+    if (code) byCode.set(code, team)
+    bySig.set(sig, team)
+  }
+  return { teams: kept, codeDupes, sigDupes }
+}
+
+/** 新旧排序：新规则在前，同规则内按更新时间从新到旧。 */
+function sortTeamsNewestFirst(teams) {
+  return [...teams].sort((a, b) => {
+    const ra = REGULATION_RANK[a.regulation] ?? 0
+    const rb = REGULATION_RANK[b.regulation] ?? 0
+    if (ra !== rb) return rb - ra
+    const da = String(a.updatedAt ?? '')
+    const db = String(b.updatedAt ?? '')
+    if (da !== db) return db.localeCompare(da)
+    return 0 // 稳定排序，保留原有来源顺序
+  })
+}
+
+/**
+ * 没能力点的队伍直接不要：六只成员的能力点数必须全部公布。
+ * pointsUnknown 表示来源未公布（或公布的数值不合法），整支队伍剔除，绝不编造。
+ * 注：poch.ms 不公布能力点数，所以它的队伍会被全部剔除。
+ */
+function hasCompletePoints(team) {
+  return (
+    Array.isArray(team.members) &&
+    team.members.length === 6 &&
+    team.members.every((m) => !m.pointsUnknown && m.points)
+  )
+}
+
+// ---------------------------------------------------------------------------
 // 主流程
 // ---------------------------------------------------------------------------
 
@@ -1060,8 +1348,36 @@ console.log(
 )
 const pccResult = await fetchPokemonchamp()
 console.log(`[sync-data:pokemonchamp] 成功 ${pccResult.teams.length} 支（${pccResult.pages} 页，${pccResult.ids} 个 id）`)
+const pokefeedResult = await fetchPokeFeed()
+console.log(
+  `[sync-data:pokefeed] 成功 ${pokefeedResult.teams.length} 支（${Object.entries(pokefeedResult.byRegulation)
+    .map(([r, n]) => `${r} ${n}`)
+    .join(' / ')}）`,
+)
 
-const allTeams = [...metapulseTeams, ...pochResult.teams, ...pccResult.teams]
+const mergedRaw = [
+  ...metapulseTeams,
+  ...pochResult.teams,
+  ...pccResult.teams,
+  ...pokefeedResult.teams,
+]
+const deduped = dedupeTeams(mergedRaw)
+console.log(
+  `[sync-data] 跨来源去重：合并 ${mergedRaw.length} 支，租借码重复 ${deduped.codeDupes} 条，配置重复 ${deduped.sigDupes} 条，剩余 ${deduped.teams.length} 支`,
+)
+// 没能力点的队伍直接不要（六只成员的能力点数必须全部公布）。
+const droppedNoPoints = {}
+for (const t of deduped.teams) {
+  if (!hasCompletePoints(t)) droppedNoPoints[t.source] = (droppedNoPoints[t.source] ?? 0) + 1
+}
+const withPoints = deduped.teams.filter(hasCompletePoints)
+console.log(
+  `[sync-data] 剔除没能力点的队伍 ${deduped.teams.length - withPoints.length} 支（${Object.entries(droppedNoPoints)
+    .map(([s, n]) => `${s} ${n}`)
+    .join(' / ')}），剩余 ${withPoints.length} 支`,
+)
+const allTeams = sortTeamsNewestFirst(withPoints)
+console.log(`[sync-data] 已按新规则/新赛季在前排好序（M-D 最先）`)
 
 // 汇总未找到中文译名的英文名（去重，供复核）。
 const zhUnmappedSet = new Set()
@@ -1086,7 +1402,14 @@ const status = {
   generatedAt,
   season: 'M9',
   regulation: 'M-D',
-  status: failures.metapulse.length + failures.poch.length + failures.pokemonchamp.length > 0 ? 'partial' : 'ok',
+  status:
+    failures.metapulse.length +
+      failures.poch.length +
+      failures.pokemonchamp.length +
+      failures.pokefeed.length >
+    0
+      ? 'partial'
+      : 'ok',
   sources: {
     metapulse: { teams: metapulseTeams.length, failures: failures.metapulse },
     poch: {
@@ -1102,10 +1425,28 @@ const status = {
       ids: pccResult.ids,
       failures: failures.pokemonchamp,
     },
+    pokefeed: {
+      teams: pokefeedResult.teams.length,
+      byRegulation: pokefeedResult.byRegulation,
+      failures: failures.pokefeed,
+    },
   },
+  /** 跨来源去重汇总（租借码优先，其次完整配置签名）。 */
+  deduped: {
+    mergedRaw: mergedRaw.length,
+    byRentalCode: deduped.codeDupes,
+    byConfig: deduped.sigDupes,
+  },
+  /** 没能力点的队伍直接剔除（六只成员的能力点数必须全部公布），按来源计。 */
+  droppedNoPoints: {
+    total: deduped.teams.length - withPoints.length,
+    bySource: droppedNoPoints,
+  },
+  /** 排序规则：新规则在前（M-D > M-C > M-B > M-A），同规则内按更新时间从新到旧。 */
+  ordering: 'regulation desc, updatedAt desc',
   totalTeams: allTeams.length,
   rankedNames: rankedNames.length,
-  /** 来源公布的能力点数合计≠66、已按“未公布”处理的成员数（队伍本身保留）。 */
+  /** 来源公布的能力点数合计≠66、已按“未公布”处理的成员数（这类成员所在的队伍已在 droppedNoPoints 里剔除）。 */
   invalidPointsMembers: invalidPointsBySource,
   zhUnmapped: { count: zhUnmapped.length, sample: zhUnmapped.slice(0, 100) },
 }
@@ -1115,5 +1456,5 @@ await saveNameCache()
 console.log(`[sync-data] 完成：共 ${allTeams.length} 支队伍 → src/data/seed/teams.json`)
 console.log(`[sync-data] 未找到中文译名：${zhUnmapped.length} 个（见 _sync-status.json）`)
 console.log(
-  `[sync-data] 失败记录：MetaPulse ${failures.metapulse.length} / poch ${failures.poch.length} / pokemonchamp ${failures.pokemonchamp.length}`,
+  `[sync-data] 失败记录：MetaPulse ${failures.metapulse.length} / poch ${failures.poch.length} / pokemonchamp ${failures.pokemonchamp.length} / pokefeed ${failures.pokefeed.length}`,
 )
