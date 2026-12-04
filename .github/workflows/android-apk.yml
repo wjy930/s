@@ -41,7 +41,9 @@ jobs:
         run: npx cap sync android
 
       - name: Build debug APK
-        run: ./android/gradlew -p android :app:assembleDebug
+        run: |
+          chmod +x android/gradlew
+          ./android/gradlew -p android :app:assembleDebug
 
       - name: Upload APK to Release
         uses: softprops/action-gh-release@v2
