@@ -8,7 +8,7 @@ import './dex.css'
 import { fetchTeams } from '../lib/api'
 import { loadSeedNames } from '../lib/names'
 import { getDexState, setDexState } from '../lib/store'
-import { TYPE_CHART, TYPE_ZH, TYPES } from '../lib/reference-data'
+import { TYPE_CHART, TYPE_COLORS, TYPE_ZH, TYPES } from '../lib/reference-data'
 import { bestNameTier } from '../lib/search'
 import type { Team } from '../lib/types'
 import {
@@ -41,6 +41,13 @@ function typeIcon(typeEn: string): string {
 function typeChip(typeEn: string): string {
   const zh = TYPE_ZH[typeEn] ?? typeEn
   return `<span class="dex-type-chip"><img src="${typeIcon(typeEn)}" alt="${esc(zh)}" loading="lazy" onerror="this.style.display='none'">${esc(zh)}</span>`
+}
+
+/** 空间式属性徽标：常驻官方属性色底 + 深色字，中文名 + 倍率，无图标。 */
+function typeBadge(typeEn: string, mult?: number): string {
+  const zh = TYPE_ZH[typeEn] ?? typeEn
+  const bg = TYPE_COLORS[typeEn] ?? '#888888'
+  return `<span class="dex-type-badge" style="background:${bg}">${esc(zh)}${mult !== undefined ? ` ×${mult}` : ''}</span>`
 }
 
 /** 世代图鉴号范围（PokeAPI 世代数据不直接给范围，按全国图鉴号固定值）。 */
@@ -271,7 +278,7 @@ export function mountDex(el: HTMLElement): void {
             <h2>No.${detail.id} ${esc(detail.nameZh ?? detail.nameEn)}${megaBadge}</h2>
             <p>${esc(detail.nameEn)}${detail.genusZh ? ` · ${esc(detail.genusZh)}` : ''}</p>
             <p>身高 ${form.heightM} m · 体重 ${form.weightKg} kg</p>
-            <div class="dex-type-chips">${form.types.map(typeChip).join('')}</div>
+            <div class="dex-type-chips">${form.types.map((t) => typeBadge(t)).join('')}</div>
           </div>
         </div>
         <div class="dex-form-row">
@@ -295,7 +302,7 @@ export function mountDex(el: HTMLElement): void {
             ([label, v]) => `
           <div class="dex-stat-row">
             <span>${label}</span><strong>${v}</strong>
-            <span class="dex-stat-bar"><span class="dex-stat-fill" style="width:${Math.min(100, (v / 180) * 100)}%;background:${statColor(v)}"></span></span>
+            <span class="dex-stat-bar"><span class="dex-stat-fill" style="width:${Math.min(100, (v / 255) * 100)}%;background:${statColor(v)}"></span></span>
           </div>`,
           )
           .join('')}
@@ -316,7 +323,7 @@ export function mountDex(el: HTMLElement): void {
               (g) => `
           <div class="dex-weak-group">
             <h3 class="${g.cls}">${g.title}</h3>
-            <div>${g.items.length ? g.items.map((x) => `<span class="dex-weak-chip">${typeChip(x.en)} ×${x.mult}</span>`).join('') : '无'}</div>
+            <div>${g.items.length ? g.items.map((x) => typeBadge(x.en, x.mult)).join('') : '无'}</div>
           </div>`,
             )
             .join('')}
@@ -481,6 +488,41 @@ export function mountDex(el: HTMLElement): void {
   /* ---------------- 搜索联想 ---------------- */
 
   let suggestTimer: number | undefined
+  let suggestBlurTimer: number | undefined
+
+  /** 拉一次联想并渲染（input 防抖后与 focus 时共用）。 */
+  async function fetchSuggestions(q: string): Promise<void> {
+    try {
+      const results = await searchSpeciesCandidates(q, 8)
+      if (searchInput.value.trim() !== q) return
+      if (results.length === 0) {
+        suggestBox.hidden = true
+        suggestBox.innerHTML = ''
+        return
+      }
+      suggestBox.hidden = false
+      suggestBox.innerHTML = results
+        .map(
+          (r) => `
+            <button type="button" data-id="${r.id}">
+              <img src="${r.sprite}" alt="" loading="lazy">
+              <span>${esc(r.nameZh ?? r.nameEn)}</span>
+              <span class="dex-suggest-id">No.${r.id} · ${esc(r.nameEn)}</span>
+            </button>`,
+        )
+        .join('')
+      suggestBox.querySelectorAll<HTMLButtonElement>('button').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          suggestBox.hidden = true
+          // 保留输入框里的查询：返回列表后点进搜索框可重新拉联想。
+          void openDetail(Number(btn.dataset.id))
+        })
+      })
+    } catch {
+      suggestBox.hidden = true
+    }
+  }
+
   searchInput.addEventListener('input', () => {
     query = searchInput.value
     saveState()
@@ -493,39 +535,23 @@ export function mountDex(el: HTMLElement): void {
       return
     }
     suggestTimer = window.setTimeout(() => {
-      void (async () => {
-        try {
-          const results = await searchSpeciesCandidates(q, 8)
-          if (searchInput.value.trim() !== q) return
-          if (results.length === 0) {
-            suggestBox.hidden = true
-            suggestBox.innerHTML = ''
-            return
-          }
-          suggestBox.hidden = false
-          suggestBox.innerHTML = results
-            .map(
-              (r) => `
-            <button type="button" data-id="${r.id}">
-              <img src="${r.sprite}" alt="" loading="lazy">
-              <span>${esc(r.nameZh ?? r.nameEn)}</span>
-              <span class="dex-suggest-id">No.${r.id} · ${esc(r.nameEn)}</span>
-            </button>`,
-            )
-            .join('')
-          suggestBox.querySelectorAll<HTMLButtonElement>('button').forEach((btn) => {
-            btn.addEventListener('click', () => {
-              suggestBox.hidden = true
-              searchInput.value = ''
-              query = ''
-              void openDetail(Number(btn.dataset.id))
-            })
-          })
-        } catch {
-          suggestBox.hidden = true
-        }
-      })()
+      void fetchSuggestions(q)
     }, 200)
+  })
+
+  searchInput.addEventListener('focus', () => {
+    window.clearTimeout(suggestBlurTimer)
+    const q = searchInput.value.trim()
+    if (!q) return
+    void fetchSuggestions(q)
+  })
+
+  searchInput.addEventListener('blur', () => {
+    // 延时收起：立即收会抢掉建议按钮的 click。
+    window.clearTimeout(suggestBlurTimer)
+    suggestBlurTimer = window.setTimeout(() => {
+      suggestBox.hidden = true
+    }, 120)
   })
 
   function submitSearch(): void {

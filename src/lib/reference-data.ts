@@ -48,7 +48,8 @@ export const TYPE_ZH: Record<string, string> = Object.fromEntries(
 
 /**
  * 属性色（与空间一致的官方属性色，用于相克表图标圆底与汇总徽章）。
- * 未选中的选择格用 TYPE_GREY（#8d99a6，半透明）。
+ * 所有选择格常驻属性色（用户明确要求）；TYPE_GREY 仅作汇总徽章
+ * 未知属性的回退色（#8d99a6）。
  */
 export const TYPE_COLORS: Record<string, string> = {
   normal: '#A8A77A',

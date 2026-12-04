@@ -1,7 +1,9 @@
 /* 宝冠军绘卷 — Service Worker
  * 策略：
  *  - App Shell（/, /index.html, /assets/*, manifest, 图标）: cache-first
- *  - API 调用（/api/* 及任何跨域请求）: network-first，永不缓存实时数据
+ *  - API 调用（/api/* 及任何跨域请求）: 不拦截，浏览器原生请求，永不缓存实时数据
+ *    （若用 event.respondWith(fetch(request)) 透传，fetch 失败时 Safari 会把
+ *    FetchEvent 的错误直接抛出来，页面上出现与 App 提示重复的红字报错）
  *  - 其他同源 GET 请求：stale-while-revalidate
  */
 
@@ -51,9 +53,8 @@ self.addEventListener('fetch', (event) => {
 
   const url = new URL(request.url)
 
-  // API / 跨域：network-first，永不写入缓存
+  // API / 跨域：不拦截，让浏览器原生处理，永不写入缓存
   if (isApiRequest(url)) {
-    event.respondWith(fetch(request))
     return
   }
 

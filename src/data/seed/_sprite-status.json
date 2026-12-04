@@ -1,6 +1,21 @@
 {
-  "generatedAt": "2026-12-04T13:18:22.785Z",
-  "resolved": 313,
-  "total": 313,
-  "missing": []
+  "generatedAt": "2026-12-04T16:52:56.066Z",
+  "resolved": 276,
+  "total": 276,
+  "missing": [],
+  "champions": 267,
+  "pixelFallback": 9,
+  "usageResolved": 287,
+  "usageChampions": 278,
+  "usagePixelFallback": [
+    "maushold-four",
+    "mr-rime",
+    "porygon-z",
+    "sirfetch-d",
+    "squawkabilly-yellow",
+    "tauros-paldea-aqua",
+    "tauros-paldea-blaze",
+    "tauros-paldea-combat",
+    "toxtricity-low-key"
+  ]
 }

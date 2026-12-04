@@ -46,9 +46,12 @@
 
 html {
   -webkit-text-size-adjust: 100%;
+  /* 只禁双击缩放（iOS Safari 双击页面会放大）；双指缩放保留。 */
+  touch-action: manipulation;
 }
 
 body {
+  touch-action: manipulation;
   margin: 0;
   background: var(--bg);
   color: var(--text);

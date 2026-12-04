@@ -31,6 +31,9 @@ name: Auto Sync Teams
 #
 # 变化判断：只看 src/data/seed/teams.json 有没有 diff。_sync-status.json
 # 里有 generatedAt 时间戳，每次跑都会变，不能用来判断。
+# 精灵图同步（npm run sync-sprites，resolve-sprites.mjs）跟在队伍同步后跑，
+# 失败不阻断（continue-on-error，脚本本身失败时也不写文件）；只在
+# teams.json 有变化时才随同提交，发版判断仍只看 teams.json。
 
 on:
   schedule:
@@ -68,6 +71,11 @@ jobs:
 
       - name: Sync team data
         run: npm run sync-data
+
+      - name: Sync sprites
+        # 精灵图 CDN 失败绝不能阻断队伍数据同步；脚本本身失败时不写文件。
+        continue-on-error: true
+        run: npm run sync-sprites
 
       - name: Guard and change detection
         id: check
@@ -143,6 +151,8 @@ jobs:
           git config user.email "github-actions[bot]@users.noreply.github.com"
           git add src/data/seed/teams.json src/data/seed/_sync-status.json \
             src/data/seed/names.json src/data/seed/_zh-name-cache.json \
+            src/data/seed/sprites.json src/data/seed/usage-sprites.json \
+            src/data/seed/_sprite-cache.json src/data/seed/_sprite-status.json \
             package.json src/config.ts android/app/build.gradle
           git commit -m "chore(data): sync teams $DATE (+${{ steps.check.outputs.delta }}, total ${{ steps.check.outputs.total }})"
           git push origin HEAD:main

@@ -15,6 +15,7 @@ import {
 } from '../lib/premium'
 import { bestNameTier } from '../lib/search'
 import { getFavorites, toggleFavorite } from '../lib/store'
+import { logRentalCodeCopy } from '../lib/supabase'
 import { mountUpload } from './upload'
 import type { Team, TeamMember } from '../lib/types'
 
@@ -22,6 +23,48 @@ type SourceFilter = 'all' | 'metapulse' | 'poch' | 'pokemonchamp' | 'pokefeed' |
 type FormatFilter = 'all' | 'double' | 'single'
 /** 推荐筛选（与来源/赛制/收藏/搜索叠加）：none=不筛选，daily=今日推荐，premium=精品。 */
 type PickFilter = 'none' | 'daily' | 'premium'
+/** 队伍排序：default=保持 fetchTeams 原顺序（赛制新在前 + 来源 rank，与空间一致）。 */
+type SortKey = 'default' | 'winRate' | 'battles' | 'players'
+
+const SORT_KEY = 'pca:teamsSort'
+
+const SORT_OPTIONS: Array<{ key: SortKey; label: string }> = [
+  { key: 'default', label: '默认' },
+  { key: 'winRate', label: '胜率' },
+  { key: 'battles', label: '对局' },
+  { key: 'players', label: '玩家在用' },
+]
+
+function readSortKey(): SortKey {
+  try {
+    const v = localStorage.getItem(SORT_KEY)
+    if (v === 'default' || v === 'winRate' || v === 'battles' || v === 'players') return v
+  } catch {
+    /* ignore */
+  }
+  return 'default'
+}
+
+/** 排序：默认保持原顺序；胜率/对局/玩家在用按对应数值降序，
+ * 缺值的排后面、保持原有相对顺序（Array.sort 是稳定的）。
+ * 胜率并列时按对局数降序。 */
+function sortTeams(teams: Team[], sort: SortKey): Team[] {
+  if (sort === 'default') return teams
+  return teams.slice().sort((a, b) => {
+    const av = a[sort]
+    const bv = b[sort]
+    if (av == null && bv == null) return 0
+    if (av == null) return 1
+    if (bv == null) return -1
+    if (bv !== av) return bv - av
+    if (sort === 'winRate') {
+      const ab = a.battles ?? -1
+      const bb = b.battles ?? -1
+      return bb - ab
+    }
+    return 0
+  })
+}
 
 const SOURCE_LABELS: Record<Exclude<SourceFilter, 'all' | 'favorites'>, string> = {
   metapulse: 'MetaPulse',
@@ -128,7 +171,7 @@ function memberDetailHtml(m: TeamMember, query: string): string {
   return `
     <div class="member-detail">
       <div class="member-detail-head">
-        ${m.sprite ? `<img class="member-detail-sprite" src="${escapeHtml(m.sprite)}" alt="" loading="lazy">` : ''}
+        ${m.sprite ? `<img class="member-detail-sprite" src="${escapeHtml(m.sprite)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : ''}
         <strong>${highlight(memberDisplayName(m), query)}</strong>
         ${m.isMega ? '<span class="mega-tag">超级进化</span>' : ''}
         <span class="member-en">${escapeHtml(m.speciesEn)}</span>
@@ -175,7 +218,7 @@ function teamCardHtml(team: Team, query: string, expanded: boolean, favorite: bo
       <div class="team-members">
         ${team.members
           .map(
-            (m) => `<span class="member-chip">${m.sprite ? `<img class="member-sprite" src="${escapeHtml(m.sprite)}" alt="" loading="lazy">` : ''}<span>${highlight(memberDisplayName(m), query)}</span></span>`,
+            (m) => `<span class="member-chip">${m.sprite ? `<img class="member-sprite" src="${escapeHtml(m.sprite)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : ''}<span>${highlight(memberDisplayName(m), query)}</span></span>`,
           )
           .join('')}
       </div>
@@ -183,7 +226,7 @@ function teamCardHtml(team: Team, query: string, expanded: boolean, favorite: bo
         <button type="button" class="team-expand" data-expand="${escapeHtml(team.id)}">${expanded ? '收起详情 ▴' : '看完整配置（道具 · 特性 · 性格 · 能力点 · 招式） ▾'}</button>
         ${team.rentalCode
           ? `<span class="rental-code">租借码 <code>${escapeHtml(team.rentalCode)}</code></span>
-             <button type="button" class="secondary team-copy" data-copy="${escapeHtml(team.rentalCode)}">复制</button>`
+             <button type="button" class="secondary team-copy" data-copy="${escapeHtml(team.rentalCode)}" data-team="${escapeHtml(team.id)}">复制</button>`
           : ''}
       </div>
       ${expanded ? `<div class="team-detail">${team.members.map((m) => memberDetailHtml(m, query)).join('')}</div>` : ''}
@@ -201,6 +244,7 @@ export function mountTeams(el: HTMLElement): void {
   let sourceFilter: SourceFilter = 'all'
   let formatFilter: FormatFilter = 'all'
   let pickFilter: PickFilter = 'none'
+  let sortKey: SortKey = readSortKey()
   let query = ''
   try {
     const prefill = sessionStorage.getItem('dex-team-query')
@@ -300,7 +344,10 @@ export function mountTeams(el: HTMLElement): void {
     const baseFiltered = base.filter(matchesPick)
     const doubleCount = baseFiltered.filter((t) => t.format === 'double').length
     const singleCount = baseFiltered.filter((t) => t.format === 'single').length
-    const filtered = baseFiltered.filter((t) => formatFilter === 'all' || t.format === formatFilter)
+    const filtered = sortTeams(
+      baseFiltered.filter((t) => formatFilter === 'all' || t.format === formatFilter),
+      sortKey,
+    )
     el.innerHTML = `
       <section class="card teams-toolbar">
         <div class="teams-segmented" role="group" aria-label="赛制">
@@ -328,6 +375,12 @@ export function mountTeams(el: HTMLElement): void {
             <button type="button" class="filter-chip ${pickFilter === 'daily' ? 'active' : ''}" data-pick="daily" aria-label="只看今日推荐队伍，${dailyDateLabel(dateKey)}">今日推荐</button>
             <span class="teams-daily-date">${dailyDateLabel(dateKey)}</span>
             ${pickFilter === 'daily' ? '<button type="button" class="teams-reshuffle" data-reshuffle aria-label="换一批今日推荐队伍">↻ 换一批</button>' : ''}
+          </div>
+          <div class="filter-group" role="group" aria-label="排序">
+            ${SORT_OPTIONS.map(
+              (s) =>
+                `<button type="button" class="filter-chip ${sortKey === s.key ? 'active' : ''}" data-sort="${s.key}">${s.label}</button>`,
+            ).join('')}
           </div>
         </div>
         <button type="button" class="teams-upload"><span class="teams-upload-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4"/><path d="M12 4L7 9"/><path d="M12 4l5 5"/><path d="M4 20h16"/></svg></span><span class="teams-upload-text"><span class="teams-upload-title">上传我的队伍</span><span class="teams-upload-sub">逐只填写或粘贴配置，公开发布</span></span><svg class="teams-upload-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
@@ -385,6 +438,18 @@ export function mountTeams(el: HTMLElement): void {
         render()
       })
     })
+    el.querySelectorAll('[data-sort]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        sortKey = (btn as HTMLElement).dataset.sort as SortKey
+        try {
+          localStorage.setItem(SORT_KEY, sortKey)
+        } catch {
+          /* ignore */
+        }
+        visibleCount = PAGE_SIZE
+        render()
+      })
+    })
     el.querySelector('[data-reshuffle]')?.addEventListener('click', () => {
       dailySalt++
       try {
@@ -404,7 +469,7 @@ export function mountTeams(el: HTMLElement): void {
   const renderListOnly = () => {
     const list = el.querySelector('.teams-list')
     if (!list) return
-    const filtered = allTeams.filter(applyFilters)
+    const filtered = sortTeams(allTeams.filter(applyFilters), sortKey)
     list.innerHTML =
       filtered.length === 0
         ? '<section class="card"><p>暂无符合条件的队伍。换个关键词或来源试试。</p></section>'
@@ -440,12 +505,15 @@ export function mountTeams(el: HTMLElement): void {
     el.querySelectorAll('[data-copy]').forEach((btn) => {
       btn.addEventListener('click', async () => {
         const code = (btn as HTMLElement).dataset.copy as string
+        const teamId = (btn as HTMLElement).dataset.team as string
         const done = () => {
           const b = btn as HTMLButtonElement
           b.textContent = '已复制'
           window.setTimeout(() => {
             b.textContent = '复制'
           }, 1500)
+          // 组队码复制统计：fire-and-forget，不影响复制本身与提示
+          logRentalCodeCopy(teamId, code)
         }
         try {
           await navigator.clipboard.writeText(code)

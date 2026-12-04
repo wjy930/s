@@ -415,6 +415,38 @@ export function mountUpload(el: HTMLElement, opts: UploadOptions = {}): void {
       box.hidden = true
       label.appendChild(box)
       let timer: number | undefined
+      let blurTimer: number | undefined
+      async function fetchSuggest(q: string): Promise<void> {
+        const results = await searchSpeciesCandidates(q, 6)
+        if (input.value.trim() !== q) return
+        if (results.length === 0) {
+          box.hidden = true
+          box.innerHTML = ''
+          return
+        }
+        box.innerHTML = results
+          .map(
+            (r) =>
+              `<button type="button" data-zh="${escapeHtml(r.nameZh ?? '')}" data-en="${escapeHtml(r.nameEn)}">${escapeHtml(r.nameZh ?? r.nameEn)} <span class="upload-suggest-en">${escapeHtml(r.nameEn)}</span></button>`,
+          )
+          .join('')
+        box.hidden = false
+        box.querySelectorAll<HTMLButtonElement>('button').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const zh = btn.dataset.zh || btn.dataset.en || ''
+            const en = btn.dataset.en || ''
+            draft.speciesZh = zh
+            draft.speciesEn = en
+            input.value = zh
+            const enInput = body.querySelector<HTMLInputElement>(
+              `input[data-draft="${i}"][data-field="speciesEn"]`,
+            )
+            if (enInput) enInput.value = en
+            box.hidden = true
+            box.innerHTML = ''
+          })
+        })
+      }
       input.addEventListener('input', () => {
         window.clearTimeout(timer)
         const q = input.value.trim()
@@ -423,40 +455,19 @@ export function mountUpload(el: HTMLElement, opts: UploadOptions = {}): void {
           box.innerHTML = ''
           return
         }
-        timer = window.setTimeout(async () => {
-          const results = await searchSpeciesCandidates(q, 6)
-          if (input.value.trim() !== q) return
-          if (results.length === 0) {
-            box.hidden = true
-            box.innerHTML = ''
-            return
-          }
-          box.innerHTML = results
-            .map(
-              (r) =>
-                `<button type="button" data-zh="${escapeHtml(r.nameZh ?? '')}" data-en="${escapeHtml(r.nameEn)}">${escapeHtml(r.nameZh ?? r.nameEn)} <span class="upload-suggest-en">${escapeHtml(r.nameEn)}</span></button>`,
-            )
-            .join('')
-          box.hidden = false
-          box.querySelectorAll<HTMLButtonElement>('button').forEach((btn) => {
-            btn.addEventListener('click', () => {
-              const zh = btn.dataset.zh || btn.dataset.en || ''
-              const en = btn.dataset.en || ''
-              draft.speciesZh = zh
-              draft.speciesEn = en
-              input.value = zh
-              const enInput = body.querySelector<HTMLInputElement>(
-                `input[data-draft="${i}"][data-field="speciesEn"]`,
-              )
-              if (enInput) enInput.value = en
-              box.hidden = true
-              box.innerHTML = ''
-            })
-          })
+        timer = window.setTimeout(() => {
+          void fetchSuggest(q)
         }, 150)
       })
+      input.addEventListener('focus', () => {
+        window.clearTimeout(blurTimer)
+        const q = input.value.trim()
+        if (!q) return
+        void fetchSuggest(q)
+      })
       input.addEventListener('blur', () => {
-        window.setTimeout(() => {
+        window.clearTimeout(blurTimer)
+        blurTimer = window.setTimeout(() => {
           box.hidden = true
         }, 150)
       })

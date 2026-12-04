@@ -13,6 +13,7 @@ import './usage.css'
 import { fetchUsage, fetchUsageDetail, isCorsError } from '../lib/api'
 import { loadSeedNames, zhForMany } from '../lib/names'
 import { spriteUrl } from '../lib/pokeapi'
+import usageSpritesUrl from '../data/seed/usage-sprites.json?url'
 import {
   FALLBACK_CURRENT_SEASON,
   FALLBACK_SEASONS,
@@ -53,6 +54,28 @@ interface ResolvedDetail {
 
 const STAT_LABELS = ['体力', '攻击', '防御', '特攻', '特防', '速度']
 
+/**
+ * 使用率精灵图（宝冠军 3D 立绘，scripts/resolve-sprites.mjs 生成；
+ * 键为榜单 slug，与 names.json 一致；加载失败时返回空表，调用方回退像素图）。
+ */
+let usageSpriteMapPromise: Promise<Record<string, string>> | null = null
+
+async function loadUsageSpriteMap(): Promise<Record<string, string>> {
+  if (!usageSpriteMapPromise) {
+    usageSpriteMapPromise = (async () => {
+      try {
+        const res = await fetch(usageSpritesUrl)
+        if (!res.ok) return {}
+        const data: unknown = await res.json()
+        return data && typeof data === 'object' ? (data as Record<string, string>) : {}
+      } catch {
+        return {}
+      }
+    })()
+  }
+  return usageSpriteMapPromise
+}
+
 function shareBarHtml(name: string, share: number): string {
   const pct = Math.max(0, Math.min(100, share))
   return `
@@ -75,8 +98,14 @@ export function mountUsage(el: HTMLElement): void {
   let detailLoading = false
   let error: string | null = null
   let loading = true
+  /** 宝冠军立绘映射（slug → 图片 URL），未加载 / 未命中时回退像素图。 */
+  let usageSprites: Record<string, string> = {}
 
   const cache = new Map<string, UsageEntry[]>()
+
+  /** 立绘优先，取不到时回退 PokeAPI 像素图（id 为 0 时返回空串，不出图）。 */
+  const usageSprite = (e: UsageEntry): string =>
+    usageSprites[slugOf(e)] ?? (e.id ? spriteUrl(e.id) : '')
 
   const render = () => {
     const selected = selectedSlug
@@ -122,7 +151,7 @@ export function mountUsage(el: HTMLElement): void {
                     <li>
                       <button type="button" class="usage-row ${slugOf(e) === selectedSlug ? 'active' : ''} ${e.rank <= 3 ? 'top3' : ''}" data-slug="${escapeHtml(slugOf(e))}">
                         <span class="usage-rank">#${e.rank}</span>
-                        ${e.id ? `<img class="usage-sprite" src="${spriteUrl(e.id)}" alt="" loading="lazy">` : ''}
+                        ${usageSprite(e) ? `<img class="usage-sprite" src="${usageSprite(e)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : ''}
                         <span class="usage-name">${escapeHtml(e.nameZh)}${e.nameZh !== e.nameEn ? ` <span class="member-en">${escapeHtml(e.nameEn)}</span>` : ''}</span>
                         ${e.id ? `<span class="usage-id">#${e.id}</span>` : ''}
                         <span class="usage-detail-link">官方详情 ›</span>
@@ -261,6 +290,10 @@ export function mountUsage(el: HTMLElement): void {
 
   render()
   void loadSeedNames()
+  void loadUsageSpriteMap().then((m) => {
+    usageSprites = m
+    if (el.isConnected) render()
+  })
   // 赛季列表与当前赛季号按接口返回生成（M10 来了自动变）；先渲染兜底列表，拿到后再刷新一次。
   void getSeasonList().then((list) => {
     SEASONS = list

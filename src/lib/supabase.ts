@@ -194,3 +194,49 @@ export async function submitUserTeam(team: UserTeam): Promise<UserTeam> {
   }
   return team
 }
+
+/** ── 组队码复制统计（team_copy_events 表）──
+ * 只记队伍（team_key / rental_code）和一个匿名设备 id，不记人、不记 IP。
+ * 表可能尚未创建（用户还没跑 supabase-copy-events.sql），请求失败时静默。
+ */
+
+const DEVICE_ID_KEY = 'pkm-device-id'
+
+/** 每台设备生成一次 device_id，存 localStorage 后复用。 */
+function getDeviceId(): string {
+  try {
+    const existing = localStorage.getItem(DEVICE_ID_KEY)
+    if (existing) return existing
+  } catch {
+    // 读不到存储时仍生成一个临时的 id，本次统计照常用
+  }
+  const id =
+    typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+      ? crypto.randomUUID()
+      : `dev-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`
+  try {
+    localStorage.setItem(DEVICE_ID_KEY, id)
+  } catch {
+    // 写不进存储也不影响统计
+  }
+  return id
+}
+
+/** 组队码复制记一行（fire-and-forget）：
+ * 未配置 Supabase 时静默跳过；请求失败静默（不弹错、不重试）。
+ * 不 await、不返回值，调用方不要等它。 */
+export function logRentalCodeCopy(teamKey: string, rentalCode: string): void {
+  if (!supabaseConfigured()) return
+  const url = `${SUPABASE_URL}/rest/v1/team_copy_events`
+  void fetch(url, {
+    method: 'POST',
+    headers: { ...restHeaders(), Prefer: 'return=minimal' },
+    body: JSON.stringify({
+      team_key: teamKey,
+      rental_code: rentalCode,
+      device_id: getDeviceId(),
+    }),
+  }).catch(() => {
+    // 统计失败（表不存在、网络不通等）静默，不影响复制本身
+  })
+}

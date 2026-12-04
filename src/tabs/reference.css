@@ -12,6 +12,47 @@
   gap: 10px;
 }
 
+/* 板块标题行（可折叠）：整行按钮，道具图标 + 标题 + chevron。 */
+.ref-section-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 0;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+  text-align: left;
+  font-family: inherit;
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--text);
+}
+
+.ref-section-title {
+  flex: 1;
+}
+
+.ref-section-chevron {
+  flex: none;
+  font-size: 12px;
+  color: var(--muted);
+  transition: transform 0.15s ease;
+}
+
+.ref-section[data-open='true'] .ref-section-chevron {
+  transform: rotate(180deg);
+}
+
+.ref-section-body {
+  margin-top: 4px;
+}
+
+.ref-section:not([data-open='true']) .ref-section-body {
+  display: none;
+}
+
 .ref-type-selector {
   display: grid;
   grid-template-columns: repeat(6, 1fr);
@@ -150,7 +191,8 @@
 }
 
 .ref-type-cell.corner {
-  font-size: 9px;
+  font-size: 11px;
+  font-weight: 800;
   cursor: default;
 }
 
@@ -183,7 +225,7 @@
 }
 
 /* 属性图标圆底（与空间一致）：白色字形贴在属性色圆底上；
- * 未选中为灰圆底。尺寸与底色由内联样式给，阴影走这里。 */
+ * 所有选择格常驻属性色（用户明确要求）。尺寸与底色由内联样式给，阴影走这里。 */
 .ref-type-icon {
   position: relative;
   display: inline-flex;
@@ -266,6 +308,11 @@
 
 .ref-note strong {
   color: var(--warning);
+}
+
+/* 矩阵轴向标注：行是攻击属性，列是防御属性。 */
+.ref-chart-axis {
+  margin: 8px 0 0;
 }
 
 /* 板块标题道具图标（游戏内道具像素图，与空间一致）。 */

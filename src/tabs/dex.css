@@ -361,13 +361,15 @@
   color: var(--muted);
 }
 
-.dex-weak-chip {
+.dex-type-badge {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  padding: 2px 8px;
   margin: 0 8px 6px 0;
-  font-size: 13px;
+  border-radius: 6px;
+  font-size: 12px;
   font-weight: 700;
+  color: #10131a;
 }
 
 .dex-teams-line {
@@ -471,13 +473,15 @@
 }
 
 .dex-stat-row .dex-stat-bar {
-  height: 2px;
+  display: block;
+  height: 8px;
   border-radius: 999px;
   background: var(--bg);
   overflow: hidden;
 }
 
 .dex-stat-row .dex-stat-fill {
+  display: block;
   height: 100%;
   background: var(--brand);
   border-radius: 999px;

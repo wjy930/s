@@ -33,16 +33,16 @@ function esc(s: string): string {
 }
 
 /**
- * 属性图标（与空间一致）：OP.GG 白色字形贴在圆底上——选中/行列头用
- * 属性色圆底，未选中的选择格用灰色圆底（#8d99a6，0.75 透明度）。
- * 白色字形裸贴在浅色底上看不见，所以圆底不能省；图标加载失败时
- * 在圆底上显示白色中文兜底字。
+ * 属性图标（与空间一致）：OP.GG 白色字形贴在属性色圆底上——所有选择格、
+ * 行列头常驻官方属性色（用户明确要求，不随选中状态变灰）；选中项只用
+ * 金色描边区分。白色字形裸贴在浅色底上看不见，所以圆底不能省；
+ * 图标加载失败时在圆底上显示白色中文兜底字。
  */
-function typeIconHtml(typeEn: string, zh: string, size = 26, active = true): string {
-  const bg = active ? (TYPE_COLORS[typeEn] ?? TYPE_GREY) : TYPE_GREY
+function typeIconHtml(typeEn: string, zh: string, size = 26): string {
+  const bg = TYPE_COLORS[typeEn] ?? TYPE_GREY
   const glyph = Math.round(size * 0.68)
   const fontSize = size <= 16 ? 8 : 10
-  return `<span class="ref-type-icon${active ? ' on' : ''}" style="width:${size}px;height:${size}px;background:${bg};${active ? '' : 'opacity:.75'}"><img src="https://s-stats-platform-cdn.op.gg/pokemon/images/type/${typeEn}.svg" width="${glyph}" height="${glyph}" alt="" loading="lazy" onerror="this.style.display='none';this.nextElementSibling.style.display='flex'"><span class="ref-type-fallback" style="font-size:${fontSize}px">${esc(zh)}</span></span>`
+  return `<span class="ref-type-icon on" style="width:${size}px;height:${size}px;background:${bg}"><img src="https://s-stats-platform-cdn.op.gg/pokemon/images/type/${typeEn}.svg" width="${glyph}" height="${glyph}" alt="" loading="lazy" onerror="this.style.display='none';this.nextElementSibling.style.display='flex'"><span class="ref-type-fallback" style="font-size:${fontSize}px">${esc(zh)}</span></span>`
 }
 
 /** 汇总组徽章（与空间一致）：属性色底 + 深色字，无图标。 */
@@ -61,15 +61,19 @@ function itemIconHtml(slug: string, alt: string): string {
 
 export function mountReference(el: HTMLElement): void {
   el.innerHTML = `
-    <section class="card ref-section" style="margin-top:0">
-      <h2>${itemIconHtml('expert-belt', '达人带')}属性相克表</h2>
+    <section class="card ref-section" style="margin-top:0" data-open="true">
+      <button type="button" class="ref-section-head" aria-expanded="true">${itemIconHtml('expert-belt', '达人带')}<span class="ref-section-title">属性相克表</span><span class="ref-section-chevron">▼</span></button>
+      <div class="ref-section-body">
       <div class="ref-type-selector" id="refTypeSelector"></div>
       <div class="ref-type-summary" id="refTypeSummary"></div>
+      <p class="ref-note ref-chart-axis">行是攻击属性，列是防御属性</p>
       <div class="ref-type-chart" id="refChart"></div>
+      </div>
     </section>
 
-    <section class="card ref-section">
-      <h2>${itemIconHtml('adamant-mint', '固执薄荷')}性格修正</h2>
+    <section class="card ref-section" data-open="false">
+      <button type="button" class="ref-section-head" aria-expanded="false">${itemIconHtml('adamant-mint', '固执薄荷')}<span class="ref-section-title">性格修正</span><span class="ref-section-chevron">▼</span></button>
+      <div class="ref-section-body">
       <p class="ref-note">性格提升一项能力 ×1.1、降低一项 ×0.9；中性性格（勤奋 / 坦率 / 认真 / 害羞 / 古怪）无修正。HP 不受性格影响。</p>
       <div class="ref-nature-grid">
         ${NATURES.map(
@@ -79,10 +83,12 @@ export function mountReference(el: HTMLElement): void {
           </div>`,
         ).join('')}
       </div>
+      </div>
     </section>
 
-    <section class="card ref-section">
-      <h2>${itemIconHtml('x-attack', '攻击增强剂')}能力等级</h2>
+    <section class="card ref-section" data-open="false">
+      <button type="button" class="ref-section-head" aria-expanded="false">${itemIconHtml('x-attack', '攻击增强剂')}<span class="ref-section-title">能力等级</span><span class="ref-section-chevron">▼</span></button>
+      <div class="ref-section-body">
       <p class="ref-note">攻击 / 防御 / 特攻 / 特防 / 速度每升 1 级按倍率变化（向下取整在伤害计算里做）；命中率与闪避率另算。</p>
       <table class="ref-table">
         <thead><tr><th>等级</th><th>攻 / 防 / 特攻 / 特防 / 速度</th><th>命中率 / 闪避率</th></tr></thead>
@@ -98,10 +104,12 @@ export function mountReference(el: HTMLElement): void {
             .join('')}
         </tbody>
       </table>
+      </div>
     </section>
 
-    <section class="card ref-section">
-      <h2>${itemIconHtml('quick-claw', '先制之爪')}招式优先度</h2>
+    <section class="card ref-section" data-open="false">
+      <button type="button" class="ref-section-head" aria-expanded="false">${itemIconHtml('quick-claw', '先制之爪')}<span class="ref-section-title">招式优先度</span><span class="ref-section-chevron">▼</span></button>
+      <div class="ref-section-body">
       <p class="ref-note">优先度高的先出手；同优先度按速度决定顺序。戏法空间下 5 回合内速度慢的先出手。</p>
       <table class="ref-table">
         <thead><tr><th>优先度</th><th>招式举例</th><th>说明</th></tr></thead>
@@ -111,10 +119,12 @@ export function mountReference(el: HTMLElement): void {
           ).join('')}
         </tbody>
       </table>
+      </div>
     </section>
 
-    <section class="card ref-section">
-      <h2>${itemIconHtml('flame-orb', '火焰宝珠')}异常状态</h2>
+    <section class="card ref-section" data-open="false">
+      <button type="button" class="ref-section-head" aria-expanded="false">${itemIconHtml('flame-orb', '火焰宝珠')}<span class="ref-section-title">异常状态</span><span class="ref-section-chevron">▼</span></button>
+      <div class="ref-section-body">
       <table class="ref-table">
         <thead><tr><th>状态</th><th>效果</th></tr></thead>
         <tbody>
@@ -123,10 +133,12 @@ export function mountReference(el: HTMLElement): void {
           ).join('')}
         </tbody>
       </table>
+      </div>
     </section>
 
-    <section class="card ref-section">
-      <h2>${itemIconHtml('heat-rock', '炽热岩石')}天气</h2>
+    <section class="card ref-section" data-open="false">
+      <button type="button" class="ref-section-head" aria-expanded="false">${itemIconHtml('heat-rock', '炽热岩石')}<span class="ref-section-title">天气</span><span class="ref-section-chevron">▼</span></button>
+      <div class="ref-section-body">
       <p class="ref-note"><strong>注意：</strong>天气叫 晴天 / 雨天 / 沙暴 / 雪天——「大晴天」是招式名，不是天气名；「下雨」「下雪」也不是游戏内天气名。</p>
       <table class="ref-table">
         <thead><tr><th>天气</th><th>效果</th><th>备注</th></tr></thead>
@@ -146,10 +158,12 @@ export function mountReference(el: HTMLElement): void {
           ).join('')}
         </tbody>
       </table>
+      </div>
     </section>
 
-    <section class="card ref-section">
-      <h2>${itemIconHtml('terrain-extender', '地形扩展器')}场地</h2>
+    <section class="card ref-section" data-open="false">
+      <button type="button" class="ref-section-head" aria-expanded="false">${itemIconHtml('terrain-extender', '地形扩展器')}<span class="ref-section-title">场地</span><span class="ref-section-chevron">▼</span></button>
+      <div class="ref-section-body">
       <table class="ref-table">
         <thead><tr><th>场地</th><th>效果</th></tr></thead>
         <tbody>
@@ -158,10 +172,12 @@ export function mountReference(el: HTMLElement): void {
           ).join('')}
         </tbody>
       </table>
+      </div>
     </section>
 
-    <section class="card ref-section">
-      <h2>${itemIconHtml('poke-ball', '精灵球')}宝冠军规则速记（M-D / 赛季 M<span id="refSeasonNum">${FALLBACK_CURRENT_SEASON}</span>）</h2>
+    <section class="card ref-section" data-open="false">
+      <button type="button" class="ref-section-head" aria-expanded="false">${itemIconHtml('poke-ball', '精灵球')}<span class="ref-section-title">宝冠军规则速记（M-D / 赛季 M<span id="refSeasonNum">${FALLBACK_CURRENT_SEASON}</span>）</span><span class="ref-section-chevron">▼</span></button>
+      <div class="ref-section-body">
       <table class="ref-table">
         <tbody>
           ${buildChampionsRules(FALLBACK_CURRENT_SEASON).map(
@@ -170,6 +186,7 @@ export function mountReference(el: HTMLElement): void {
         </tbody>
       </table>
       <p class="ref-note" style="margin-top:8px">赛季号按官方榜单自动更新；规则与禁赛名单以游戏内公告为准。</p>
+      </div>
     </section>
   `
 
@@ -184,6 +201,17 @@ export function mountReference(el: HTMLElement): void {
     }
   })
 
+  /* 板块可折叠：属性相克表默认展开，其余默认收起；点标题行展开/收起。 */
+  el.querySelectorAll<HTMLElement>('.ref-section').forEach((section) => {
+    const head = section.querySelector<HTMLButtonElement>('.ref-section-head')
+    if (!head) return
+    head.addEventListener('click', () => {
+      const open = section.dataset.open === 'true'
+      section.dataset.open = String(!open)
+      head.setAttribute('aria-expanded', String(!open))
+    })
+  })
+
   /* 属性相克表：19 列网格（角落 + 18 列头），行头可点选高亮整行。 */
   const chart = el.querySelector('#refChart') as HTMLElement
   let selectedAtk: string | null = 'fighting'
@@ -192,7 +220,7 @@ export function mountReference(el: HTMLElement): void {
     const sel = el.querySelector('#refTypeSelector') as HTMLElement
     sel.innerHTML = TYPES.map(
       (t) =>
-        `<button type="button" class="ref-type-pick ${selectedAtk === t.en ? 'selected' : ''}" data-type="${t.en}">${typeIconHtml(t.en, t.zh, 26, selectedAtk === t.en)}<span class="ref-type-label">${esc(t.zh)}</span></button>`,
+        `<button type="button" class="ref-type-pick ${selectedAtk === t.en ? 'selected' : ''}" data-type="${t.en}">${typeIconHtml(t.en, t.zh, 26)}<span class="ref-type-label">${esc(t.zh)}</span></button>`,
     ).join('')
     sel.querySelectorAll<HTMLButtonElement>('.ref-type-pick').forEach((btn) => {
       btn.addEventListener('click', () => {
@@ -231,14 +259,14 @@ export function mountReference(el: HTMLElement): void {
     const cells: string[] = ['<div class="ref-type-cell head corner" data-atk="">攻 \\ 防</div>']
     for (const def of TYPES) {
       cells.push(
-        `<div class="ref-type-cell head" data-atk="${def.en}" title="攻击方：${esc(def.zh)}">${typeIconHtml(def.en, def.zh, 16, true)}</div>`,
+        `<div class="ref-type-cell head" data-atk="${def.en}" title="防御方：${esc(def.zh)}">${typeIconHtml(def.en, def.zh, 16)}</div>`,
       )
     }
     for (const [rowIndex, atk] of TYPES.entries()) {
       const rowSelected = selectedAtk === atk.en
       const rowAlt = rowIndex % 2 === 1 ? ' ref-row-alt' : ''
       cells.push(
-        `<div class="ref-type-cell head${rowSelected ? ' selected' : ''}${rowSelected ? ' ref-row-selected' : ''}${rowAlt}" data-atk="${atk.en}" title="攻击方：${esc(atk.zh)}">${typeIconHtml(atk.en, atk.zh, 16, true)}</div>`,
+        `<div class="ref-type-cell head${rowSelected ? ' selected' : ''}${rowSelected ? ' ref-row-selected' : ''}${rowAlt}" data-atk="${atk.en}" title="攻击方：${esc(atk.zh)}">${typeIconHtml(atk.en, atk.zh, 16)}</div>`,
       )
       for (const def of TYPES) {
         const m = TYPE_CHART[atk.en]?.[def.en] ?? 1

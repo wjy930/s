@@ -351,6 +351,36 @@ function createPicker(host: HTMLElement, opts: PickerOptions): {
   }
 
   let suggestTimer: number | undefined
+  let blurTimer: number | undefined
+
+  async function fetchSuggest(q: string): Promise<void> {
+    try {
+      const results = await searchSpeciesCandidates(q, 8)
+      if (searchInput.value.trim() !== q) return
+      if (results.length === 0) {
+        suggestBox.hidden = true
+        suggestBox.innerHTML = ''
+        return
+      }
+      suggestBox.hidden = false
+      suggestBox.innerHTML = results
+        .map(
+          (r) => `
+            <button type="button" data-id="${r.id}">
+              <img src="${r.sprite}" alt="" loading="lazy">
+              <span>${esc(r.nameZh ?? r.nameEn)}</span>
+              <span class="calc-picker-sub">No.${r.id} · ${esc(r.nameEn)}</span>
+            </button>`,
+        )
+        .join('')
+      suggestBox.querySelectorAll<HTMLButtonElement>('button').forEach((btn) => {
+        btn.addEventListener('click', () => void selectSpecies(Number(btn.dataset.id)))
+      })
+    } catch {
+      suggestBox.hidden = true
+    }
+  }
+
   searchInput.addEventListener('input', () => {
     window.clearTimeout(suggestTimer)
     const q = searchInput.value.trim()
@@ -360,34 +390,22 @@ function createPicker(host: HTMLElement, opts: PickerOptions): {
       return
     }
     suggestTimer = window.setTimeout(() => {
-      void (async () => {
-        try {
-          const results = await searchSpeciesCandidates(q, 8)
-          if (searchInput.value.trim() !== q) return
-          if (results.length === 0) {
-            suggestBox.hidden = true
-            suggestBox.innerHTML = ''
-            return
-          }
-          suggestBox.hidden = false
-          suggestBox.innerHTML = results
-            .map(
-              (r) => `
-            <button type="button" data-id="${r.id}">
-              <img src="${r.sprite}" alt="" loading="lazy">
-              <span>${esc(r.nameZh ?? r.nameEn)}</span>
-              <span class="calc-picker-sub">No.${r.id} · ${esc(r.nameEn)}</span>
-            </button>`,
-            )
-            .join('')
-          suggestBox.querySelectorAll<HTMLButtonElement>('button').forEach((btn) => {
-            btn.addEventListener('click', () => void selectSpecies(Number(btn.dataset.id)))
-          })
-        } catch {
-          suggestBox.hidden = true
-        }
-      })()
+      void fetchSuggest(q)
     }, 200)
+  })
+
+  searchInput.addEventListener('focus', () => {
+    window.clearTimeout(blurTimer)
+    const q = searchInput.value.trim()
+    if (!q) return
+    void fetchSuggest(q)
+  })
+
+  searchInput.addEventListener('blur', () => {
+    window.clearTimeout(blurTimer)
+    blurTimer = window.setTimeout(() => {
+      suggestBox.hidden = true
+    }, 120)
   })
 
   searchInput.addEventListener('keydown', (e) => {
