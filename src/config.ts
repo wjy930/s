@@ -7,7 +7,7 @@ export const SUPABASE_URL: string = import.meta.env.VITE_SUPABASE_URL ?? ''
 export const SUPABASE_ANON_KEY: string =
   import.meta.env.VITE_SUPABASE_ANON_KEY ?? ''
 
-export const APP_VERSION = '0.1.0'
+export const APP_VERSION = '1.0.1'
 
 /**
  * 作者与打赏配置位。收款码图片、微信号等用户提供后填入；
