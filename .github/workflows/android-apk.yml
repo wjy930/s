@@ -6,6 +6,11 @@ on:
     types: [published]
   workflow_dispatch:
 
+# 上传 APK 到 Release 需要写 releases，默认 GITHUB_TOKEN 在该仓库是只读 contents，
+# 不声明会报 Resource not accessible by integration。
+permissions:
+  contents: write
+
 jobs:
   build-apk:
     runs-on: ubuntu-latest
