@@ -51,25 +51,33 @@ export const TYPE_ZH: Record<string, string> = Object.fromEntries(
  * 所有选择格常驻属性色（用户明确要求）；TYPE_GREY 仅作汇总徽章
  * 未知属性的回退色（#8d99a6）。
  */
+/**
+ * 属性色板：宝冠军色板（2026-12-05 从 OP.GG 宝冠军站 op.gg/pokemon-champions/types
+ * 实测提取：每色与对应属性图标的 background-color 逐一核对，每个属性只对应
+ * 唯一一色）。OP.GG 属性图标 SVG 本身就是宝冠军字形（全是白色 fill，颜色全靠
+ * 底盘），所以只换这张色板，所有用到 TYPE_COLORS 的地方（相克表选择器、矩阵
+ * 行列头、三组克制汇总、弱点/抗性/免疫 chips、属性徽标）都会跟着变。
+ * 注意：这不是正传第九世代色板（飞行在宝冠军里是浅蓝 #95c9ff，不是紫色）。
+ */
 export const TYPE_COLORS: Record<string, string> = {
-  normal: '#A8A77A',
-  fire: '#EE8130',
-  water: '#6390F0',
-  electric: '#F7D02C',
-  grass: '#7AC74C',
-  ice: '#96D9D6',
-  fighting: '#C22E28',
-  poison: '#A33EA1',
-  ground: '#E2BF65',
-  flying: '#A98FF3',
-  psychic: '#F95587',
-  bug: '#A6B91A',
-  rock: '#B6A136',
-  ghost: '#735797',
-  dragon: '#6F35FC',
-  dark: '#705746',
-  steel: '#B7B7CE',
-  fairy: '#D685AD',
+  normal: '#999999',
+  fire: '#ff612c',
+  water: '#2992ff',
+  electric: '#ffdb00',
+  grass: '#42bf24',
+  ice: '#42d8ff',
+  fighting: '#ffa202',
+  poison: '#994dcf',
+  ground: '#ab7939',
+  flying: '#95c9ff',
+  psychic: '#ff637f',
+  bug: '#9fa424',
+  rock: '#bcb889',
+  ghost: '#6e4570',
+  dragon: '#5462d6',
+  dark: '#4f4747',
+  steel: '#6aaed3',
+  fairy: '#ffb1ff',
 }
 
 export const TYPE_GREY = '#8d99a6'
