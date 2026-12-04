@@ -11,7 +11,7 @@ export const SUPABASE_ANON_KEY: string =
   import.meta.env.VITE_SUPABASE_ANON_KEY ||
   'sb_publishable_uvVdmtlVd0Eb4p1uFE-sCw_2W3ADyUb'
 
-export const APP_VERSION = '1.0.2'
+export const APP_VERSION = '1.0.3'
 
 /**
  * 作者与打赏配置位。收款码图片、微信号等用户提供后填入；
