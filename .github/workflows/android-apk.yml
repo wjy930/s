@@ -32,6 +32,10 @@ jobs:
 
       - name: Setup Android SDK
         uses: android-actions/setup-android@v3
+        with:
+          # 不指定 packages 时该 action 默认装已下架的 `tools` 包，sdkmanager 会报错退出。
+          # 显式指定项目所需的包：platform-tools、build-tools 35.0.0、platform android-35。
+          packages: "platform-tools build-tools;35.0.0 platforms;android-35"
 
       - name: Sync Capacitor Android project
         run: npx cap sync android
