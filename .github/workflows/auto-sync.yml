@@ -1,0 +1,172 @@
+name: Auto Sync Teams
+
+# 队伍数据自动同步 + 自动发版（宝冠军绘卷）
+#
+# 流程：每天定时跑 scripts/sync-data.mjs（MetaPulse / poch.ms /
+# pokemonchamp.club / PokeFeed 四个来源，复用已有脚本），有新队伍就提交
+# 种子文件、升 patch 版、打 tag、建 Release；建 Release 会触发已有的
+# Android APK 工作流（release published）构建 APK 并上传到该 Release。
+# 没变化就什么都不做。同步失败或抓回 0 支队伍时不提交、不发版。
+#
+# 触发：
+# - 定时：每天 19:00 UTC = 次日 03:00 北京时间（用户深夜，避开活跃时间）
+# - 手动：Actions 页点 Run workflow（workflow_dispatch）
+#
+# 为什么需要 SYNC_PAT（必读）：
+# 用仓库默认 GITHUB_TOKEN 做的 push / 建 Release 不会触发其他工作流
+# （GitHub 的防循环规则），那样 PWA 部署（pages.yml）和 APK 构建
+# （android-apk.yml）都不会跑。所以本流程用一个细粒度 PAT 做
+# checkout / push / 建 Release，让它们像人工推送一样正常触发下游流程。
+# 一次性设置：仓库 Settings → Secrets and variables → Actions → New
+# repository secret，Name 填 SYNC_PAT，Value 填一个细粒度 PAT
+# （仅限 wjy930/s 仓库，Contents: Read and write；可复用现有的 muse
+# token，注意它 2027-01-03 过期，过期前要更新这个 secret）。
+# 没有配好 SYNC_PAT 时本流程会在第一步直接失败并提示，不会静默空跑。
+#
+# 版本规则：以最新 release tag（如 v1.0.0）为当前版本，patch +1。
+# 同步改三处：package.json、src/config.ts 的 APP_VERSION（App 内更新
+# 检查的比对基准）、android/app/build.gradle（versionCode +1，否则安卓
+# 拒绝覆盖安装；versionName 与新 tag 一致）。capacitor.config.ts 里
+# 没有版本字段，不用改。
+#
+# 变化判断：只看 src/data/seed/teams.json 有没有 diff。_sync-status.json
+# 里有 generatedAt 时间戳，每次跑都会变，不能用来判断。
+
+on:
+  schedule:
+    - cron: '0 19 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: auto-sync
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check SYNC_PAT secret
+        run: |
+          if [ -z "${{ secrets.SYNC_PAT }}" ]; then
+            echo "::error::缺少 SYNC_PAT secret：请按 .github/workflows/auto-sync.yml 顶部的说明，在仓库 Secrets 里添加一个细粒度 PAT（仅限本仓库，Contents: Read and write）。"
+            exit 1
+          fi
+
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          # 用 PAT checkout，后续的 push / 建 Release 才能正常触发
+          # pages.yml（PWA 部署）和 android-apk.yml（APK 构建）。
+          token: ${{ secrets.SYNC_PAT }}
+          fetch-depth: 0
+
+      - name: Setup Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Sync team data
+        run: npm run sync-data
+
+      - name: Guard and change detection
+        id: check
+        run: |
+          node -e "
+            const fs = require('fs');
+            const { execSync } = require('child_process');
+            const status = JSON.parse(fs.readFileSync('src/data/seed/_sync-status.json', 'utf8'));
+            const total = status.totalTeams;
+            let oldTotal = 0;
+            try {
+              const old = execSync('git show HEAD:src/data/seed/_sync-status.json', { encoding: 'utf8' });
+              oldTotal = JSON.parse(old).totalTeams || 0;
+            } catch { oldTotal = 0; }
+            if (!total || total <= 0) {
+              console.error('::error::同步抓回 0 支队伍（totalTeams=' + total + '），疑似来源全部失败；不提交、不发版。');
+              process.exit(1);
+            }
+            if (oldTotal > 0 && total < oldTotal * 0.5) {
+              console.error('::error::队伍总数从 ' + oldTotal + ' 骤降到 ' + total + '（不足旧总数一半），疑似某来源抓取异常；不提交、不发版，请人工检查。');
+              process.exit(1);
+            }
+            const s = status.sources || {};
+            const breakdown = [
+              'MetaPulse ' + (s.metapulse?.teams ?? 0) + ' 支',
+              'poch.ms ' + (s.poch?.teams ?? 0) + ' 支',
+              'pokemonchamp.club ' + (s.pokemonchamp?.teams ?? 0) + ' 支',
+              'PokeFeed ' + (s.pokefeed?.teams ?? 0) + ' 支',
+            ].join(' · ');
+            fs.appendFileSync(process.env.GITHUB_OUTPUT, 'total=' + total + '\n');
+            fs.appendFileSync(process.env.GITHUB_OUTPUT, 'old_total=' + oldTotal + '\n');
+            fs.appendFileSync(process.env.GITHUB_OUTPUT, 'delta=' + (total - oldTotal) + '\n');
+            fs.appendFileSync(process.env.GITHUB_OUTPUT, 'breakdown=' + breakdown + '\n');
+            console.log('队伍总数：' + total + '（旧 ' + oldTotal + '，变化 ' + (total - oldTotal) + '）');
+          "
+          if git diff --quiet -- src/data/seed/teams.json; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            echo "teams.json 无变化，本次不提交、不发版。"
+          else
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+            echo "teams.json 有变化，继续发版流程。"
+          fi
+
+      - name: Bump patch version
+        id: version
+        if: steps.check.outputs.changed == 'true'
+        run: |
+          LATEST_TAG=$(git describe --tags --abbrev=0 2>/dev/null || echo "v1.0.0")
+          CURRENT=${LATEST_TAG#v}
+          IFS='.' read -r MAJOR MINOR PATCH <<< "$CURRENT"
+          NEW_VERSION="$MAJOR.$MINOR.$((PATCH + 1))"
+          echo "当前版本：$CURRENT → 新版本：$NEW_VERSION"
+          echo "new_version=$NEW_VERSION" >> "$GITHUB_OUTPUT"
+          node -e "
+            const fs = require('fs');
+            const p = JSON.parse(fs.readFileSync('package.json', 'utf8'));
+            p.version = '$NEW_VERSION';
+            fs.writeFileSync('package.json', JSON.stringify(p, null, 2) + '\n');
+          "
+          sed -i "s/export const APP_VERSION = '[^']*'/export const APP_VERSION = '$NEW_VERSION'/" src/config.ts
+          OLD_CODE=$(grep -oP 'versionCode \K[0-9]+' android/app/build.gradle)
+          NEW_CODE=$((OLD_CODE + 1))
+          sed -i "s/versionCode $OLD_CODE/versionCode $NEW_CODE/" android/app/build.gradle
+          sed -i "s/versionName \"[^\"]*\"/versionName \"$NEW_VERSION\"/" android/app/build.gradle
+          grep -n "APP_VERSION" src/config.ts
+          grep -n "versionCode\|versionName" android/app/build.gradle
+
+      - name: Commit and push
+        if: steps.check.outputs.changed == 'true'
+        run: |
+          DATE=$(date +%F)
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add src/data/seed/teams.json src/data/seed/_sync-status.json \
+            src/data/seed/names.json src/data/seed/_zh-name-cache.json \
+            package.json src/config.ts android/app/build.gradle
+          git commit -m "chore(data): sync teams $DATE (+${{ steps.check.outputs.delta }}, total ${{ steps.check.outputs.total }})"
+          git push origin HEAD:main
+
+      - name: Tag and create Release
+        if: steps.check.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.SYNC_PAT }}
+        run: |
+          NEW_VERSION="${{ steps.version.outputs.new_version }}"
+          DATE=$(date +%F)
+          git tag "v$NEW_VERSION"
+          git push origin "v$NEW_VERSION"
+          gh release create "v$NEW_VERSION" \
+            --title "v$NEW_VERSION — 队伍数据同步" \
+            --notes "队伍数据自动同步（$DATE）
+
+          - 队伍总数：${{ steps.check.outputs.total }} 支（较上版 ${{ steps.check.outputs.delta }} 支，旧 ${{ steps.check.outputs.old_total }} 支）
+          - 各来源：${{ steps.check.outputs.breakdown }}
+
+          APK 由 Release 构建自动生成；PWA 随 main 分支推送自动更新。"
