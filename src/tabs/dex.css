@@ -1,0 +1,376 @@
+/* 图鉴页签样式。只用 styles.css 的 var(--...) 令牌，不写死颜色。 */
+
+.dex-search-row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.dex-search-wrap {
+  position: relative;
+  flex: 1;
+  min-width: 200px;
+}
+
+.dex-search-wrap input {
+  width: 100%;
+}
+
+.dex-suggest {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: calc(100% + 4px);
+  z-index: 30;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-input);
+  box-shadow: var(--shadow-float);
+  overflow: hidden;
+}
+
+.dex-suggest button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 44px;
+  padding: 4px 12px;
+  background: transparent;
+  color: var(--text);
+  border: none;
+  border-radius: 0;
+  font-size: 14px;
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+}
+
+.dex-suggest button:hover,
+.dex-suggest button:focus-visible {
+  background: var(--brand-soft);
+  outline: none;
+}
+
+.dex-suggest img {
+  width: 28px;
+  height: 28px;
+  object-fit: contain;
+}
+
+.dex-suggest .dex-suggest-id {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.dex-type-filter {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-top: 12px;
+}
+
+.dex-type-filter button {
+  min-height: 32px;
+  padding: 0 10px;
+  border-radius: 999px;
+  background: var(--card);
+  color: var(--text);
+  border: 1px solid var(--border);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.dex-type-filter button.active {
+  background: var(--brand);
+  border-color: var(--brand);
+  color: #fff;
+}
+
+.dex-type-filter button img {
+  width: 16px;
+  height: 16px;
+}
+
+.dex-gen-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 12px;
+  margin-top: 12px;
+}
+
+.dex-gen-card {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-card);
+  padding: 16px;
+  text-align: left;
+  cursor: pointer;
+  color: var(--text);
+  min-height: 44px;
+}
+
+.dex-gen-card:hover {
+  border-color: var(--brand);
+}
+
+.dex-gen-card strong {
+  display: block;
+  font-size: 16px;
+}
+
+.dex-gen-card span {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.dex-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
+  gap: 10px;
+  margin-top: 12px;
+}
+
+.dex-cell {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  padding: 8px 6px;
+  text-align: center;
+  cursor: pointer;
+  color: var(--text);
+}
+
+.dex-cell:hover {
+  border-color: var(--brand);
+}
+
+.dex-cell img {
+  width: 72px;
+  height: 72px;
+  object-fit: contain;
+  image-rendering: auto;
+}
+
+.dex-cell .dex-cell-id {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.dex-cell .dex-cell-name {
+  font-weight: 700;
+  font-size: 14px;
+  line-height: 1.3;
+}
+
+.dex-cell .dex-cell-en {
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.3;
+  word-break: break-word;
+}
+
+.dex-fab {
+  position: fixed;
+  right: 16px;
+  bottom: calc(84px + env(safe-area-inset-bottom));
+  z-index: 40;
+  min-height: 48px;
+  padding: 0 18px;
+  border-radius: 999px;
+  background: var(--brand);
+  color: #fff;
+  font-size: 15px;
+  font-weight: 700;
+  box-shadow: var(--shadow-float);
+  cursor: pointer;
+  border: none;
+}
+
+@media (min-width: 768px) {
+  .dex-fab {
+    bottom: 24px;
+  }
+}
+
+.dex-detail-art {
+  text-align: center;
+}
+
+.dex-detail-art img {
+  width: min(475px, 100%);
+  height: auto;
+  object-fit: contain;
+}
+
+.dex-mega-badge {
+  display: inline-block;
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: var(--warning);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  vertical-align: middle;
+  margin-left: 8px;
+}
+
+.dex-form-row {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  align-items: center;
+  margin-top: 12px;
+}
+
+.dex-form-row button {
+  min-height: 36px;
+  padding: 0 14px;
+  font-size: 14px;
+}
+
+.dex-shiny-toggle {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  color: var(--text);
+}
+
+.dex-type-chips {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 8px;
+}
+
+.dex-type-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px 4px 4px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--bg);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.dex-type-chip img {
+  width: 22px;
+  height: 22px;
+}
+
+.dex-stat-row {
+  display: grid;
+  grid-template-columns: 52px 36px 1fr;
+  gap: 8px;
+  align-items: center;
+  margin: 6px 0;
+  font-size: 14px;
+}
+
+.dex-stat-row .dex-stat-bar {
+  height: 8px;
+  border-radius: 999px;
+  background: var(--bg);
+  overflow: hidden;
+}
+
+.dex-stat-row .dex-stat-fill {
+  height: 100%;
+  background: var(--brand);
+  border-radius: 999px;
+}
+
+.dex-ability {
+  display: inline-block;
+  padding: 4px 10px;
+  margin: 0 6px 6px 0;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--bg);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.dex-ability.hidden {
+  border-style: dashed;
+  color: var(--muted);
+}
+
+.dex-learnset-group {
+  margin-top: 12px;
+}
+
+.dex-learnset-group h3 {
+  margin: 0 0 6px;
+  font-size: 15px;
+}
+
+.dex-move-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.dex-move-list button {
+  min-height: 32px;
+  padding: 0 10px;
+  border-radius: 999px;
+  background: var(--card);
+  color: var(--text);
+  border: 1px solid var(--border);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.dex-move-list button:hover {
+  border-color: var(--brand);
+  color: var(--brand);
+}
+
+.dex-move-detail {
+  margin-top: 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-input);
+  padding: 12px;
+  background: var(--bg);
+  font-size: 14px;
+}
+
+.dex-note {
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.dex-note strong {
+  color: var(--warning);
+}
+
+.dex-loading {
+  padding: 24px 0;
+  text-align: center;
+  color: var(--muted);
+}
+
+.dex-error {
+  color: var(--danger);
+  font-size: 14px;
+}
+
+.dex-back-link {
+  margin-bottom: 12px;
+}

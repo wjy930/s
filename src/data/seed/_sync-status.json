@@ -1,0 +1,100 @@
+{
+  "generatedAt": "2026-12-04T13:10:55.872Z",
+  "season": "M9",
+  "regulation": "M-D",
+  "status": "partial",
+  "sources": {
+    "metapulse": {
+      "teams": 3,
+      "failures": []
+    },
+    "poch": {
+      "teams": 427,
+      "rawEntries": 665,
+      "deduped": 13,
+      "rosterOnlySkipped": 225,
+      "failures": []
+    },
+    "pokemonchamp": {
+      "teams": 274,
+      "pages": 13,
+      "ids": 289,
+      "failures": [
+        "16：赛制未公布（站内标注待核验），跳过",
+        "14：赛制未公布（站内标注待核验），跳过",
+        "13：赛制未公布（站内标注待核验），跳过",
+        "12：赛制未公布（站内标注待核验），跳过",
+        "11：赛制未公布（站内标注待核验），跳过",
+        "10：赛制未公布（站内标注待核验），跳过",
+        "9：赛制未公布（站内标注待核验），跳过",
+        "8：赛制未公布（站内标注待核验），跳过",
+        "6：赛制未公布（站内标注待核验），跳过",
+        "5：赛制未公布（站内标注待核验），跳过",
+        "4：赛制未公布（站内标注待核验），跳过",
+        "7：赛制未公布（站内标注待核验），跳过",
+        "3：赛制未公布（站内标注待核验），跳过",
+        "2：赛制未公布（站内标注待核验），跳过",
+        "1：赛制未公布（站内标注待核验），跳过"
+      ]
+    }
+  },
+  "totalTeams": 704,
+  "rankedNames": 287,
+  "invalidPointsMembers": {
+    "metapulse": 0,
+    "poch": 0,
+    "pokemonchamp": 85
+  },
+  "zhUnmapped": {
+    "count": 47,
+    "sample": [
+      "Ace",
+      "Analyze",
+      "Aquabreak",
+      "Barbaracle Mega Stone",
+      "Baxcaliburite",
+      "Charizard Mega StoneY",
+      "Charmingvoice",
+      "Clefableite",
+      "Copy",
+      "Draft",
+      "Dragalgeite",
+      "Dragonite Mega Stone",
+      "Drain",
+      "Fatalclaw",
+      "Feraligatrite",
+      "Find a Partner",
+      "Flabébéite",
+      "Frosslassite",
+      "Glimmoraite",
+      "Golisopodite",
+      "Habaneroextract",
+      "Iron Treads",
+      "Jealousyflame",
+      "Leek",
+      "Magicalflame",
+      "Malic Acid",
+      "Nectar of the Gods",
+      "Omni-Transform",
+      "Postpone",
+      "Raichu Mega StoneX",
+      "Raichu Mega StoneY",
+      "Raihunite Y",
+      "Random Light",
+      "Revival Prayer",
+      "Rumination",
+      "Sableyeite",
+      "Seclusion",
+      "Secret Sword: Thousand Waves",
+      "Selfsuggestion",
+      "Soul Charge",
+      "Special Order",
+      "Staraptorite",
+      "Starmie Evolution Stone",
+      "Surfing Tail",
+      "Thunderdive",
+      "Wave Crush",
+      "Wide Destruction"
+    ]
+  }
+}

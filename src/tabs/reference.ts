@@ -1,0 +1,195 @@
+/**
+ * 常用资料页签 — 静态资料，无需联网。
+ * 属性相克表：18×18 紧凑全宽，行列头用 OP.GG CDN 官方宝冠军属性图标
+ * （https://s-stats-platform-cdn.op.gg/pokemon/images/type/{type}.svg；
+ *  没有 stellar.svg，故不含 Stellar 属性，图标加载失败时显示中文兜底字）。
+ * 天气名称按游戏内正式叫法：晴天 / 雨天 / 沙暴 / 雪天；
+ * 「大晴天」是招式名，不是天气名；原始天气另列大日照 / 大雨 / 乱流。
+ */
+
+import './reference.css'
+import {
+  CHAMPIONS_RULES,
+  NATURES,
+  PRIMAL_WEATHER_TABLE,
+  PRIORITY_TABLE,
+  STAT_STAGE_MULT,
+  STATUS_TABLE,
+  TERRAIN_TABLE,
+  TYPES,
+  TYPE_CHART,
+  WEATHER_TABLE,
+} from '../lib/reference-data'
+
+function esc(s: string): string {
+  return s
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+}
+
+function typeIconHtml(typeEn: string, zh: string): string {
+  return `<span class="ref-type-icon"><span class="ref-type-fallback">${esc(zh)}</span><img src="https://s-stats-platform-cdn.op.gg/pokemon/images/type/${typeEn}.svg" alt="${esc(zh)}" loading="lazy" onerror="this.style.display='none'"></span>`
+}
+
+/**
+ * 板块标题道具图标（与空间一致：游戏内道具像素图，PokeAPI sprites 仓库）。
+ * 属性相克表=达人带、性格修正=固执薄荷、能力等级=攻击增强剂、招式优先度=先制之爪、
+ * 异常状态=火焰宝珠、天气=炽热岩石、场地=地形扩展器、规则速记=精灵球。
+ */
+function itemIconHtml(slug: string, alt: string): string {
+  return `<img class="ref-section-icon" src="https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/items/${slug}.png" alt="${esc(alt)}" loading="lazy" onerror="this.style.display='none'">`
+}
+
+export function mountReference(el: HTMLElement): void {
+  el.innerHTML = `
+    <section class="card ref-section" style="margin-top:0">
+      <h2>${itemIconHtml('expert-belt', '达人带')}属性相克表</h2>
+      <p class="ref-note">行是攻击方属性，列是防守方属性。点一行行头可高亮该攻击行。×2 为效果绝佳，×0.5 为效果不好，×0 为无效，空白为 ×1。</p>
+      <div class="ref-type-chart" id="refChart"></div>
+      <p class="ref-note" style="margin-top:8px">图标来自 OP.GG CDN 的宝冠军属性图标；Stellar（太晶星晶）属性没有对应图标，本表只含 18 个标准属性。</p>
+    </section>
+
+    <section class="card ref-section">
+      <h2>${itemIconHtml('adamant-mint', '固执薄荷')}性格修正</h2>
+      <p class="ref-note">性格提升一项能力 ×1.1、降低一项 ×0.9；中性性格（勤奋 / 坦率 / 认真 / 害羞 / 古怪）无修正。HP 不受性格影响。</p>
+      <div class="ref-nature-grid">
+        ${NATURES.map(
+          (n) => `
+          <div><strong>${esc(n.zh)}</strong> ${esc(n.en)}<br>
+            ${n.plus ? `<span class="up">↑ ${esc(n.plus === 'atk' ? '攻击' : n.plus === 'def' ? '防御' : n.plus === 'spa' ? '特攻' : n.plus === 'spd' ? '特防' : '速度')}</span> <span class="down">↓ ${esc(n.minus === 'atk' ? '攻击' : n.minus === 'def' ? '防御' : n.minus === 'spa' ? '特攻' : n.minus === 'spd' ? '特防' : '速度')}</span>` : '中性，无修正'}
+          </div>`,
+        ).join('')}
+      </div>
+    </section>
+
+    <section class="card ref-section">
+      <h2>${itemIconHtml('x-attack', '攻击增强剂')}能力等级</h2>
+      <p class="ref-note">攻击 / 防御 / 特攻 / 特防 / 速度每升 1 级按倍率变化（向下取整在伤害计算里做）；命中率与闪避率另算。</p>
+      <table class="ref-table">
+        <thead><tr><th>等级</th><th>攻 / 防 / 特攻 / 特防 / 速度</th><th>命中率 / 闪避率</th></tr></thead>
+        <tbody>
+          ${[-6, -5, -4, -3, -2, -1, 0, 1, 2, 3, 4, 5, 6]
+            .map((stage) => {
+              const m = STAT_STAGE_MULT[stage] ?? 1
+              const acc = stage >= 0 ? (3 + stage) / 3 : 3 / (3 - stage)
+              const fmt = (v: number): string =>
+                Number.isInteger(v) ? String(v) : v.toFixed(2).replace(/0$/, '')
+              return `<tr><td>${stage >= 0 ? `+${stage}` : stage}</td><td>×${fmt(m)}</td><td>×${fmt(acc)}</td></tr>`
+            })
+            .join('')}
+        </tbody>
+      </table>
+    </section>
+
+    <section class="card ref-section">
+      <h2>${itemIconHtml('quick-claw', '先制之爪')}招式优先度</h2>
+      <p class="ref-note">优先度高的先出手；同优先度按速度决定顺序。戏法空间下 5 回合内速度慢的先出手。</p>
+      <table class="ref-table">
+        <thead><tr><th>优先度</th><th>招式举例</th><th>说明</th></tr></thead>
+        <tbody>
+          ${PRIORITY_TABLE.map(
+            (r) => `<tr><td>${r.priority >= 0 ? `+${r.priority}` : r.priority}</td><td>${esc(r.movesZh)}</td><td>${esc(r.note)}</td></tr>`,
+          ).join('')}
+        </tbody>
+      </table>
+    </section>
+
+    <section class="card ref-section">
+      <h2>${itemIconHtml('flame-orb', '火焰宝珠')}异常状态</h2>
+      <table class="ref-table">
+        <thead><tr><th>状态</th><th>效果</th></tr></thead>
+        <tbody>
+          ${STATUS_TABLE.map(
+            (s) => `<tr><td><strong>${esc(s.nameZh)}</strong><br><span class="ref-note">${esc(s.nameEn)}</span></td><td>${esc(s.effect)}</td></tr>`,
+          ).join('')}
+        </tbody>
+      </table>
+    </section>
+
+    <section class="card ref-section">
+      <h2>${itemIconHtml('heat-rock', '炽热岩石')}天气</h2>
+      <p class="ref-note"><strong>注意：</strong>天气叫 晴天 / 雨天 / 沙暴 / 雪天——「大晴天」是招式名，不是天气名；「下雨」「下雪」也不是游戏内天气名。</p>
+      <table class="ref-table">
+        <thead><tr><th>天气</th><th>效果</th><th>备注</th></tr></thead>
+        <tbody>
+          ${WEATHER_TABLE.map(
+            (w) => `<tr><td><strong>${esc(w.nameZh)}</strong><br><span class="ref-note">${esc(w.nameEn)}</span></td><td>${esc(w.effect)}</td><td>${esc(w.note)}</td></tr>`,
+          ).join('')}
+        </tbody>
+      </table>
+      <h2 style="margin-top:16px">原始天气</h2>
+      <p class="ref-note">原始固拉多 / 原始盖欧卡 / 原始烈空坐的专属天气，不会被普通天气覆盖。</p>
+      <table class="ref-table">
+        <thead><tr><th>原始天气</th><th>效果</th><th>备注</th></tr></thead>
+        <tbody>
+          ${PRIMAL_WEATHER_TABLE.map(
+            (w) => `<tr><td><strong>${esc(w.nameZh)}</strong><br><span class="ref-note">${esc(w.nameEn)}</span></td><td>${esc(w.effect)}</td><td>${esc(w.note)}</td></tr>`,
+          ).join('')}
+        </tbody>
+      </table>
+    </section>
+
+    <section class="card ref-section">
+      <h2>${itemIconHtml('terrain-extender', '地形扩展器')}场地</h2>
+      <table class="ref-table">
+        <thead><tr><th>场地</th><th>效果</th></tr></thead>
+        <tbody>
+          ${TERRAIN_TABLE.map(
+            (t) => `<tr><td><strong>${esc(t.nameZh)}</strong><br><span class="ref-note">${esc(t.nameEn)}</span></td><td>${esc(t.effect)}</td></tr>`,
+          ).join('')}
+        </tbody>
+      </table>
+    </section>
+
+    <section class="card ref-section">
+      <h2>${itemIconHtml('poke-ball', '精灵球')}宝冠军规则速记（M-D / 赛季 M9）</h2>
+      <table class="ref-table">
+        <tbody>
+          ${CHAMPIONS_RULES.map(
+            (r) => `<tr><td><strong>${esc(r.title)}</strong></td><td>${esc(r.body)}</td></tr>`,
+          ).join('')}
+        </tbody>
+      </table>
+      <p class="ref-note" style="margin-top:8px">规则与禁赛名单以游戏内公告为准；赛季与规则时点为 2026-12-04 实测。</p>
+    </section>
+  `
+
+  /* 属性相克表：19 列网格（角落 + 18 列头），行头可点选高亮整行。 */
+  const chart = el.querySelector('#refChart') as HTMLElement
+  let selectedAtk: string | null = null
+
+  function renderChart(): void {
+    const cells: string[] = ['<div class="ref-type-cell head" data-atk="">攻 \\ 防</div>']
+    for (const def of TYPES) {
+      cells.push(
+        `<div class="ref-type-cell head" data-atk="${def.en}" title="攻击方：${esc(def.zh)}">${typeIconHtml(def.en, def.zh)}</div>`,
+      )
+    }
+    for (const atk of TYPES) {
+      const rowSelected = selectedAtk === atk.en
+      cells.push(
+        `<div class="ref-type-cell head${rowSelected ? ' selected' : ''}" data-atk="${atk.en}" title="攻击方：${esc(atk.zh)}">${typeIconHtml(atk.en, atk.zh)}</div>`,
+      )
+      for (const def of TYPES) {
+        const m = TYPE_CHART[atk.en]?.[def.en] ?? 1
+        const cls = m === 2 ? 'super' : m === 0 ? 'immune' : m === 0.5 ? 'resist' : ''
+        cells.push(
+          `<div class="ref-type-cell ${cls}${rowSelected ? ' ref-row-selected' : ''}">${m === 1 ? '' : `×${m}`}</div>`,
+        )
+      }
+    }
+    chart.innerHTML = cells.join('')
+    chart.querySelectorAll<HTMLElement>('[data-atk]').forEach((cell) => {
+      cell.addEventListener('click', () => {
+        const atk = cell.dataset.atk ?? ''
+        if (!atk) return
+        selectedAtk = selectedAtk === atk ? null : atk
+        renderChart()
+      })
+    })
+  }
+
+  renderChart()
+}

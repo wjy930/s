@@ -1,0 +1,327 @@
+/**
+ * 宝冠军计算器 — 纯函数（无网络、无 DOM），可单独测试。
+ * 规则：50 级；能力点数每项 0–32、六项合计 66；无个体值。
+ *
+ * 公式（任务给定）：
+ *   HP   = 种族值 + 75 + 点数
+ *   其他 = (种族值 + 20 + 点数) × 性格修正（1.1 / 0.9 / 1），向下取整
+ *
+ * 自验（轰擂金刚猩，种族 100/125/90/60/70/85，固执，点数 32/32/0/0/0/2）：
+ *   HP 207 / 攻击 194 / 防御 110 / 特攻 72 / 特防 90 / 速度 107。
+ */
+
+import type { BaseStats, EffortPoints } from './types'
+import {
+  CHAMPIONS_CORE_MOVE_SET,
+  NATURE_MAP,
+  STAT_STAGE_MULT,
+  TYPE_EN_LIST,
+  typeEffectiveness,
+} from './reference-data'
+
+export interface FinalStats extends BaseStats {
+  /** 性格修正后的速度（未计道具/场地等）。 */
+  speed: number
+}
+
+export type StatKey = 'hp' | 'atk' | 'def' | 'spa' | 'spd' | 'spe'
+
+export const STAT_KEYS: StatKey[] = ['hp', 'atk', 'def', 'spa', 'spd', 'spe']
+
+export const STAT_ZH: Record<StatKey, string> = {
+  hp: 'HP',
+  atk: '攻击',
+  def: '防御',
+  spa: '特攻',
+  spd: '特防',
+  spe: '速度',
+}
+
+/** 性格对某一项的修正倍率（1.1 / 0.9 / 1）。 */
+export function natureMultiplier(natureEn: string, stat: StatKey): number {
+  const n = NATURE_MAP[natureEn]
+  if (!n) return 1
+  if (n.plus === stat) return 1.1
+  if (n.minus === stat) return 0.9
+  return 1
+}
+
+export function clampPoints(points: EffortPoints): EffortPoints {
+  const out = {} as EffortPoints
+  for (const k of STAT_KEYS) {
+    const v = Math.round(points[k])
+    out[k] = Number.isFinite(v) ? Math.min(32, Math.max(0, v)) : 0
+  }
+  return out
+}
+
+export function pointsTotal(points: EffortPoints): number {
+  return STAT_KEYS.reduce((s, k) => s + points[k], 0)
+}
+
+export function validatePoints(points: EffortPoints): string[] {
+  const errors: string[] = []
+  for (const k of STAT_KEYS) {
+    if (!Number.isInteger(points[k]) || points[k] < 0 || points[k] > 32) {
+      errors.push(`${STAT_ZH[k]}点数须为 0–32 的整数`)
+    }
+  }
+  const total = pointsTotal(points)
+  if (total > 66) errors.push(`能力点数合计 ${total}，超过上限 66`)
+  return errors
+}
+
+/** 按宝冠军 50 级公式算最终能力值。 */
+export function calcStats(
+  base: BaseStats,
+  points: EffortPoints,
+  natureEn: string,
+): FinalStats {
+  const p = clampPoints(points)
+  const stat = (k: Exclude<StatKey, 'hp'>): number =>
+    Math.floor((base[k] + 20 + p[k]) * natureMultiplier(natureEn, k))
+  return {
+    hp: base.hp + 75 + p.hp,
+    atk: stat('atk'),
+    def: stat('def'),
+    spa: stat('spa'),
+    spd: stat('spd'),
+    spe: stat('spe'),
+    speed: stat('spe'),
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/* 伤害计算（第九世代标准公式，50 级）                                    */
+/* ------------------------------------------------------------------ */
+
+export interface DamageInput {
+  /** 攻击方最终攻击/特攻（已含性格、点数、道具、等级提升）。 */
+  attackStat: number
+  /** 防守方最终防御/特防。 */
+  defenseStat: number
+  /** 招式威力。 */
+  power: number
+  /** 防守方最大 HP（用于算百分比）。 */
+  defenderHp: number
+  level?: number
+  /** 本系加成。 */
+  stab?: boolean
+  /** 属性相克总倍率（由 typeEffectiveness 算出）。 */
+  effectiveness?: number
+  /** 会心一击。 */
+  crit?: boolean
+  /** 灼伤（仅物理招式伤害 ×0.5）。 */
+  burn?: boolean
+  /** 天气倍率（火/水在晴/雨天为 1.5 或 0.5）。 */
+  weatherMult?: number
+  /** 道具倍率（如生命宝珠 1.3）。 */
+  itemMult?: number
+  /** 其他倍率（特性、场地、光墙/反射壁等，调用方合并传入）。 */
+  otherMult?: number
+  /** 攻击方攻击/特攻等级提升（-6…+6）。 */
+  attackStage?: number
+  /** 防守方防御/特防等级提升（-6…+6）。 */
+  defenseStage?: number
+}
+
+export interface DamageResult {
+  min: number
+  max: number
+  minPct: number
+  maxPct: number
+  /** 随机数 0.85–1.00 造成的伤害区间说明。 */
+  hitsToKo: number | null
+  effectiveness: number
+}
+
+export function calcDamage(input: DamageInput): DamageResult {
+  const level = input.level ?? 50
+  const atkStage = STAT_STAGE_MULT[input.attackStage ?? 0] ?? 1
+  const defStage = STAT_STAGE_MULT[input.defenseStage ?? 0] ?? 1
+  const attack = Math.max(1, Math.floor(input.attackStat * atkStage))
+  const defense = Math.max(1, Math.floor(input.defenseStat * defStage))
+  const eff = input.effectiveness ?? 1
+
+  // 基础伤害：floor(floor(floor(2L/5+2) × 威力 × 攻/防)/50) + 2
+  const base = Math.floor(
+    (Math.floor(((2 * level) / 5 + 2) * input.power * (attack / defense)) / 50) +
+      2,
+  )
+
+  let modifier = 1
+  if (input.stab) modifier *= 1.5
+  modifier *= eff
+  if (input.crit) modifier *= 1.5
+  if (input.burn) modifier *= 0.5
+  modifier *= input.weatherMult ?? 1
+  modifier *= input.itemMult ?? 1
+  modifier *= input.otherMult ?? 1
+
+  const max = Math.max(1, Math.floor(base * modifier))
+  const min = Math.max(1, Math.floor(base * modifier * 0.85))
+  const hp = Math.max(1, input.defenderHp)
+  const hitsToKo =
+    min >= hp ? 1 : eff === 0 ? null : Math.ceil(hp / max)
+  return {
+    min,
+    max,
+    minPct: Math.round((min / hp) * 1000) / 10,
+    maxPct: Math.round((max / hp) * 1000) / 10,
+    hitsToKo,
+    effectiveness: eff,
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/* 速度线                                                                */
+/* ------------------------------------------------------------------ */
+
+/** 给定种族速度、点数、性格倍率，算最终速度（未计围巾/顺风等）。 */
+export function calcSpeed(
+  baseSpe: number,
+  points: number,
+  natureMult: number,
+  itemMult = 1,
+): number {
+  return Math.floor(
+    (baseSpe + 20 + Math.min(32, Math.max(0, Math.round(points)))) *
+      natureMult *
+      itemMult,
+  )
+}
+
+/** 超过目标速度至少需要多少速度点数（0–32；超不出返回 null）。 */
+export function pointsToOutspeed(
+  targetSpeed: number,
+  baseSpe: number,
+  natureMult: number,
+): number | null {
+  for (let p = 0; p <= 32; p++) {
+    if (calcSpeed(baseSpe, p, natureMult) > targetSpeed) return p
+  }
+  return null
+}
+
+/** 常见速度线速查：给定目标最终速度，列出各性格下需要的点数。 */
+export function speedLineTable(
+  targetSpeed: number,
+  baseSpe: number,
+): { natureZh: string; mult: number; pointsNeeded: number | null }[] {
+  return [
+    { natureZh: '加速性格（+速度）', mult: 1.1, pointsNeeded: pointsToOutspeed(targetSpeed, baseSpe, 1.1) },
+    { natureZh: '中性性格', mult: 1, pointsNeeded: pointsToOutspeed(targetSpeed, baseSpe, 1) },
+    { natureZh: '减速性格（−速度）', mult: 0.9, pointsNeeded: pointsToOutspeed(targetSpeed, baseSpe, 0.9) },
+  ]
+}
+
+/* ------------------------------------------------------------------ */
+/* 打击联防盲点                                                          */
+/* ------------------------------------------------------------------ */
+
+export interface CoverageMember {
+  nameZh: string
+  types: string[]
+}
+
+export interface CoverageRow {
+  attackType: string
+  /** 全队中最差（最高）的被克倍率。 */
+  maxMult: number
+  /** 吃到该最高倍率的成员。 */
+  worstMembers: string[]
+  /** 全队是否人人都 ≥2 倍弱点。 */
+  allWeak: boolean
+}
+
+export function teamCoverage(members: CoverageMember[]): CoverageRow[] {
+  return TYPE_EN_LIST.map((atk) => {
+    let max = 0
+    let worst: string[] = []
+    let allWeak = members.length > 0
+    for (const m of members) {
+      const mult = typeEffectiveness(atk, m.types)
+      if (mult > max) {
+        max = mult
+        worst = [m.nameZh]
+      } else if (mult === max) {
+        worst.push(m.nameZh)
+      }
+      if (mult < 2) allWeak = false
+    }
+    return { attackType: atk, maxMult: max, worstMembers: worst, allWeak }
+  })
+}
+
+/* ------------------------------------------------------------------ */
+/* 招式合法性标注                                                         */
+/* ------------------------------------------------------------------ */
+
+export type MoveLegality = 'battle-verified' | 'core-listed' | 'unverified'
+
+export interface MoveLegalityInfo {
+  status: MoveLegality
+  label: string
+}
+
+/**
+ * 招式合法性三档（绝不把未核验标成“宝冠军可学”）：
+ * - battle-verified：该宝可梦 M9 实战数据（championsbattledata 前 10 招式）中出现过；
+ * - core-listed：手工核心招式参考表收录（常见招式，未逐一在游戏内验证）；
+ * - unverified：以上皆无，仅表示本站未核验，不代表不可学。
+ */
+export function moveLegality(
+  moveEn: string,
+  championsMoves?: Set<string>,
+): MoveLegalityInfo {
+  const key = moveEn.trim().toLowerCase()
+  if (championsMoves && championsMoves.has(key)) {
+    return { status: 'battle-verified', label: 'M9 实战出现' }
+  }
+  if (CHAMPIONS_CORE_MOVE_SET.has(key)) {
+    return { status: 'core-listed', label: '核心表收录' }
+  }
+  return { status: 'unverified', label: '未核验' }
+}
+
+/* ------------------------------------------------------------------ */
+/* Showdown 导出                                                         */
+/* ------------------------------------------------------------------ */
+
+export interface ShowdownMember {
+  speciesEn: string
+  /** 形态后缀，如 '-Mega'（导出名 Tyranitar-Mega）。 */
+  formSuffix?: string
+  itemEn?: string
+  abilityEn?: string
+  natureEn?: string
+  points: EffortPoints
+  movesEn: string[]
+}
+
+const SHOWDOWN_STAT: Record<StatKey, string> = {
+  hp: 'HP',
+  atk: 'Atk',
+  def: 'Def',
+  spa: 'SpA',
+  spd: 'SpD',
+  spe: 'Spe',
+}
+
+export function exportShowdown(members: ShowdownMember[]): string {
+  return members
+    .map((m) => {
+      const lines: string[] = []
+      const name = `${m.speciesEn}${m.formSuffix ?? ''}`
+      lines.push(m.itemEn ? `${name} @ ${m.itemEn}` : name)
+      if (m.abilityEn) lines.push(`Ability: ${m.abilityEn}`)
+      const evParts = STAT_KEYS.filter((k) => m.points[k] > 0).map(
+        (k) => `${m.points[k]} ${SHOWDOWN_STAT[k]}`,
+      )
+      if (evParts.length > 0) lines.push(`EVs: ${evParts.join(' / ')}`)
+      if (m.natureEn) lines.push(`${m.natureEn} Nature`)
+      for (const mv of m.movesEn) lines.push(`- ${mv}`)
+      return lines.join('\n')
+    })
+    .join('\n\n')
+}

@@ -1,0 +1,731 @@
+/**
+ * PokeAPI 客户端 — 图鉴 / 计算器共用，直接浏览器 fetch（CORS *）。
+ * 依据：docs/data-sources.md（2026-12-04 实测）。
+ *
+ * - 基础 URL https://pokeapi.co/api/v2/，无需 key，只 GET。
+ * - 积极缓存：内存 + localStorage，TTL 24 小时；并发上限 4（PokeAPI
+ *   要求缓存与低并发，违规可能被封 IP）。
+ * - 中文名取自各资源的 names[]，语言码是小写的 'zh-hans'（不是 'zh-Hans'）。
+ * - 习得表是主系列游戏的习得表（PokeAPI 没有 Champions 版本组），
+ *   绝不能说成“可在宝冠军学会”——调用方必须在界面标注。
+ */
+
+import { CHAMPIONS_CORE_MOVE_ZH } from './reference-data'
+import { bestNameTier } from './search'
+
+const BASE = 'https://pokeapi.co/api/v2'
+const CACHE_TTL_MS = 24 * 60 * 60 * 1000
+const CACHE_KEY = 'pca:pokeapi-cache:v1'
+const ZH_NAMES_KEY = 'pca:zh-names:v1'
+const MAX_CONCURRENT = 4
+
+/* ------------------------------------------------------------------ */
+/* 并发限制 + 缓存                                                       */
+/* ------------------------------------------------------------------ */
+
+let active = 0
+const queue: Array<() => void> = []
+
+function acquire(): Promise<void> {
+  if (active < MAX_CONCURRENT) {
+    active++
+    return Promise.resolve()
+  }
+  return new Promise((resolve) => {
+    queue.push(() => {
+      active++
+      resolve()
+    })
+  })
+}
+
+function release(): void {
+  active--
+  const next = queue.shift()
+  if (next) next()
+}
+
+interface CacheEntry {
+  t: number
+  data: unknown
+}
+
+const memoryCache = new Map<string, CacheEntry>()
+
+function readDiskCache(): Record<string, CacheEntry> {
+  try {
+    const raw = localStorage.getItem(CACHE_KEY)
+    if (!raw) return {}
+    const parsed = JSON.parse(raw) as Record<string, CacheEntry>
+    return parsed && typeof parsed === 'object' ? parsed : {}
+  } catch {
+    return {}
+  }
+}
+
+let diskCache: Record<string, CacheEntry> | null = null
+
+function writeDiskCache(url: string, entry: CacheEntry): void {
+  // 只持久化小响应（种族 / 招式 / 世代 / 特性）；宝可梦本体只放内存。
+  if (
+    !url.includes('/pokemon-species/') &&
+    !url.includes('/move/') &&
+    !url.includes('/generation') &&
+    !url.includes('/ability/')
+  ) {
+    return
+  }
+  try {
+    if (!diskCache) diskCache = readDiskCache()
+    diskCache[url] = entry
+    localStorage.setItem(CACHE_KEY, JSON.stringify(diskCache))
+  } catch {
+    // 配额满：清掉磁盘缓存后重试一次，仍失败就只用内存。
+    try {
+      localStorage.removeItem(CACHE_KEY)
+      diskCache = { [url]: entry }
+      localStorage.setItem(CACHE_KEY, JSON.stringify(diskCache))
+    } catch {
+      diskCache = {}
+    }
+  }
+}
+
+async function fetchJson<T>(url: string): Promise<T> {
+  const now = Date.now()
+  const mem = memoryCache.get(url)
+  if (mem && now - mem.t < CACHE_TTL_MS) return mem.data as T
+  if (!diskCache) diskCache = readDiskCache()
+  const disk = diskCache[url]
+  if (disk && now - disk.t < CACHE_TTL_MS) {
+    memoryCache.set(url, disk)
+    return disk.data as T
+  }
+  await acquire()
+  try {
+    const res = await fetch(url)
+    if (!res.ok) throw new Error(`PokeAPI ${res.status}: ${url}`)
+    const data = (await res.json()) as T
+    const entry: CacheEntry = { t: now, data }
+    memoryCache.set(url, entry)
+    writeDiskCache(url, entry)
+    return data
+  } finally {
+    release()
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/* 中文名映射（持久化）                                                   */
+/* ------------------------------------------------------------------ */
+
+let zhMap: Record<string, string> | null = null
+
+function getZhMap(): Record<string, string> {
+  if (!zhMap) {
+    try {
+      zhMap = (JSON.parse(localStorage.getItem(ZH_NAMES_KEY) ?? '{}') ?? {}) as Record<
+        string,
+        string
+      >
+    } catch {
+      zhMap = {}
+    }
+  }
+  return zhMap
+}
+
+export function rememberZhName(nameEn: string, nameZh: string): void {
+  const map = getZhMap()
+  if (map[nameEn] === nameZh) return
+  map[nameEn] = nameZh
+  try {
+    localStorage.setItem(ZH_NAMES_KEY, JSON.stringify(map))
+  } catch {
+    // 静默失败
+  }
+}
+
+export function knownZhName(nameEn: string): string | undefined {
+  return getZhMap()[nameEn] ?? CHAMPIONS_CORE_MOVE_ZH[nameEn]
+}
+
+/** 从 names[] 取中文名（优先 zh-hans，其次 zh-hant）。 */
+export function pickZhName(
+  names: Array<{ name: string; language: { name: string } }> | undefined,
+): string | undefined {
+  if (!names) return undefined
+  return (
+    names.find((n) => n.language.name === 'zh-hans')?.name ??
+    names.find((n) => n.language.name === 'zh-hant')?.name
+  )
+}
+
+export function toSlug(nameEn: string): string {
+  return nameEn
+    .toLowerCase()
+    .replace(/['’.]/g, '')
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-|-$/g, '')
+}
+
+/* ------------------------------------------------------------------ */
+/* 原始 API 形状（只取用到的字段）                                         */
+/* ------------------------------------------------------------------ */
+
+interface ApiNamed {
+  name: string
+  url: string
+}
+
+interface ApiNameEntry {
+  name: string
+  language: ApiNamed
+}
+
+interface ApiSprites {
+  front_default: string | null
+  front_shiny: string | null
+  other?: {
+    'official-artwork'?: {
+      front_default: string | null
+      front_shiny: string | null
+    }
+  }
+}
+
+interface ApiPokemon {
+  id: number
+  name: string
+  types: Array<{ type: ApiNamed }>
+  stats: Array<{ base_stat: number; stat: ApiNamed }>
+  abilities: Array<{ ability: ApiNamed; is_hidden: boolean }>
+  sprites: ApiSprites
+  moves: Array<{
+    move: ApiNamed
+    version_group_details: Array<{
+      level_learned_at: number
+      move_learn_method: ApiNamed
+      version_group: ApiNamed
+    }>
+  }>
+}
+
+interface ApiSpecies {
+  id: number
+  name: string
+  names: ApiNameEntry[]
+  genera?: Array<{ genus: string; language: ApiNamed }>
+  varieties: Array<{ is_default: boolean; pokemon: ApiNamed }>
+}
+
+interface ApiMove {
+  name: string
+  names: ApiNameEntry[]
+  power: number | null
+  accuracy: number | null
+  pp: number | null
+  priority: number
+  type: ApiNamed
+  damage_class: ApiNamed
+  effect_entries: Array<{ effect: string; language: ApiNamed }>
+  flavor_text_entries: Array<{ flavor_text: string; language: ApiNamed }>
+}
+
+interface ApiAbility {
+  name: string
+  names: ApiNameEntry[]
+  effect_entries: Array<{ effect: string; language: ApiNamed }>
+}
+
+interface ApiGeneration {
+  id: number
+  name: string
+  main_region: ApiNamed
+  pokemon_species: ApiNamed[]
+}
+
+/* ------------------------------------------------------------------ */
+/* 世代                                                                  */
+/* ------------------------------------------------------------------ */
+
+export interface GenerationInfo {
+  id: number
+  nameEn: string
+  labelZh: string
+  regionEn: string
+  count: number
+}
+
+export const GENERATION_LABELS: Record<number, string> = {
+  1: '第一世代 · 关都',
+  2: '第二世代 · 城都',
+  3: '第三世代 · 丰缘',
+  4: '第四世代 · 神奥',
+  5: '第五世代 · 合众',
+  6: '第六世代 · 卡洛斯',
+  7: '第七世代 · 阿罗拉',
+  8: '第八世代 · 伽勒尔 / 洗翠',
+  9: '第九世代 · 帕底亚',
+}
+
+export async function getGenerations(): Promise<GenerationInfo[]> {
+  const list = await fetchJson<{ results: ApiNamed[] }>(`${BASE}/generation/`)
+  const gens = await Promise.all(
+    list.results.map(async (g) => {
+      const detail = await fetchJson<ApiGeneration>(g.url)
+      const id = detail.id
+      return {
+        id,
+        nameEn: detail.name,
+        labelZh: GENERATION_LABELS[id] ?? detail.name,
+        regionEn: detail.main_region.name,
+        count: detail.pokemon_species.length,
+      }
+    }),
+  )
+  return gens.sort((a, b) => a.id - b.id)
+}
+
+export interface SpeciesListItem {
+  id: number
+  nameEn: string
+  nameZh?: string
+  sprite: string
+}
+
+function idFromUrl(url: string): number {
+  const parts = url.split('/').filter(Boolean)
+  return Number(parts[parts.length - 1])
+}
+
+export function spriteUrl(id: number): string {
+  return `https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/${id}.png`
+}
+
+/** 取某一世代的全部宝可梦（含中文名；首次加载会批量拉取 species，带缓存）。 */
+export async function getGenerationSpecies(genId: number): Promise<SpeciesListItem[]> {
+  const gen = await fetchJson<ApiGeneration>(`${BASE}/generation/${genId}/`)
+  const items = gen.pokemon_species
+    .map((s) => ({ id: idFromUrl(s.url), nameEn: s.name }))
+    .sort((a, b) => a.id - b.id)
+  const withZh = await Promise.all(
+    items.map(async (item) => {
+      const map = getZhMap()
+      if (map[item.nameEn]) {
+        return { ...item, nameZh: map[item.nameEn], sprite: spriteUrl(item.id) }
+      }
+      try {
+        const species = await fetchJson<ApiSpecies>(
+          `${BASE}/pokemon-species/${item.id}/`,
+        )
+        const zh = pickZhName(species.names)
+        if (zh) rememberZhName(item.nameEn, zh)
+        return { ...item, nameZh: zh, sprite: spriteUrl(item.id) }
+      } catch {
+        return { ...item, sprite: spriteUrl(item.id) }
+      }
+    }),
+  )
+  return withZh
+}
+
+/* ------------------------------------------------------------------ */
+/* 全量宝可梦索引（单字联想用）                                           */
+/* ------------------------------------------------------------------ */
+
+let allSpeciesCache: SpeciesListItem[] | null = null
+
+export async function getAllSpecies(): Promise<SpeciesListItem[]> {
+  if (allSpeciesCache) return allSpeciesCache
+  const list = await fetchJson<{ count: number; results: ApiNamed[] }>(
+    `${BASE}/pokemon-species?limit=2000`,
+  )
+  allSpeciesCache = list.results.map((s) => ({
+    id: idFromUrl(s.url),
+    nameEn: s.name,
+    nameZh: getZhMap()[s.name],
+    sprite: spriteUrl(idFromUrl(s.url)),
+  }))
+  return allSpeciesCache
+}
+
+/**
+ * 单字联想：前缀 > 连续包含 > 跳字子序列（见 src/lib/search.ts）。
+ * 中文名只在已加载过（浏览过对应世代或查过详情）时才有，
+ * 未加载的以英文名匹配。
+ */
+export async function searchSpeciesCandidates(
+  query: string,
+  limit = 8,
+): Promise<SpeciesListItem[]> {
+  const q = query.trim().toLowerCase()
+  if (!q) return []
+  const all = await getAllSpecies()
+  const map = getZhMap()
+  const starts: SpeciesListItem[] = []
+  const contains: SpeciesListItem[] = []
+  const subseq: SpeciesListItem[] = []
+  for (const item of all) {
+    const zh = map[item.nameEn]
+    const tier = bestNameTier(q, zh, item.nameEn)
+    if (tier < 0) continue
+    const entry = { ...item, nameZh: zh }
+    if (tier === 0) starts.push(entry)
+    else if (tier === 1) contains.push(entry)
+    else subseq.push(entry)
+  }
+  return [...starts, ...contains, ...subseq].slice(0, limit)
+}
+
+/* ------------------------------------------------------------------ */
+/* 宝可梦详情（含形态）                                                   */
+/* ------------------------------------------------------------------ */
+
+export interface DexAbility {
+  nameEn: string
+  nameZh?: string
+  isHidden: boolean
+}
+
+export interface LearnsetGroup {
+  methodZh: string
+  methodEn: string
+  entries: Array<{ moveEn: string; moveZh?: string; level?: number }>
+}
+
+export interface DexFormData {
+  key: string
+  /** 形态中文标签：通常 / 超级进化 / 超级进化 X / 超级进化 Y / 超级进化 Z / 极巨化 … */
+  labelZh: string
+  isMega: boolean
+  pokemonId: number
+  types: string[]
+  baseStats: { hp: number; atk: number; def: number; spa: number; spd: number; spe: number }
+  abilities: DexAbility[]
+  sprite: string
+  shinySprite: string
+  hasShiny: boolean
+  /** 该形态的习得表（主系列；调用方必须标注来源）。 */
+  learnset: LearnsetGroup[]
+  versionGroupZh: string
+}
+
+export interface DexDetail {
+  id: number
+  nameEn: string
+  nameZh?: string
+  genusZh?: string
+  forms: DexFormData[]
+  defaultFormKey: string
+}
+
+const METHOD_ZH: Record<string, string> = {
+  'level-up': '升级',
+  machine: '招式学习器',
+  egg: '蛋招式',
+  tutor: '教授招式',
+  'form-change': '形态变化',
+  'light-ball-egg': '蛋招式',
+  'stadium-surfing-pikachu': '特殊',
+  'unique': '特殊',
+}
+
+/** 版本组由新到旧；取宝可梦出现过的最新一组作为“最新登场作品”。 */
+const VERSION_GROUP_ORDER = [
+  'scarlet-violet',
+  'sword-shield',
+  'ultra-sun-ultra-moon',
+  'sun-moon',
+  'lets-go-pikachu-lets-go-eevee',
+  'x-y',
+  'omega-ruby-alpha-sapphire',
+  'black-2-white-2',
+  'black-white',
+  'heartgold-soulsilver',
+  'platinum',
+  'diamond-pearl',
+  'emerald',
+  'firered-leafgreen',
+  'ruby-sapphire',
+  'crystal',
+  'gold-silver',
+  'yellow',
+  'red-blue',
+]
+
+const VERSION_GROUP_ZH: Record<string, string> = {
+  'scarlet-violet': '朱 / 紫',
+  'sword-shield': '剑 / 盾',
+  'ultra-sun-ultra-moon': '究极之日 / 究极之月',
+  'sun-moon': '太阳 / 月亮',
+  'lets-go-pikachu-lets-go-eevee': '去吧皮卡丘 / 伊布',
+  'x-y': 'X / Y',
+  'omega-ruby-alpha-sapphire': '欧米伽红宝石 / 阿尔法蓝宝石',
+  'black-2-white-2': '黑 2 / 白 2',
+  'black-white': '黑 / 白',
+  'heartgold-soulsilver': '心金 / 魂银',
+  platinum: '白金',
+  'diamond-pearl': '钻石 / 珍珠',
+  emerald: '绿宝石',
+  'firered-leafgreen': '火红 / 叶绿',
+  'ruby-sapphire': '红宝石 / 蓝宝石',
+  crystal: '水晶',
+  'gold-silver': '金 / 银',
+  yellow: '皮卡丘',
+  'red-blue': '红 / 绿',
+}
+
+function buildLearnset(
+  moves: ApiPokemon['moves'],
+): { groups: LearnsetGroup[]; versionGroupZh: string } {
+  // 找出该宝可梦出现过的最新版本组
+  let bestIdx = Number.POSITIVE_INFINITY
+  let bestGroup = ''
+  for (const m of moves) {
+    for (const d of m.version_group_details) {
+      const idx = VERSION_GROUP_ORDER.indexOf(d.version_group.name)
+      if (idx !== -1 && idx < bestIdx) {
+        bestIdx = idx
+        bestGroup = d.version_group.name
+      }
+    }
+  }
+  const groupsMap = new Map<string, LearnsetGroup>()
+  for (const m of moves) {
+    const details = m.version_group_details.filter(
+      (d) => d.version_group.name === bestGroup,
+    )
+    if (details.length === 0) continue
+    // 同一招式在同一版本组可能有多个习得方式，全部保留
+    for (const d of details) {
+      const methodEn = d.move_learn_method.name
+      const methodZh = METHOD_ZH[methodEn] ?? methodEn
+      let group = groupsMap.get(methodEn)
+      if (!group) {
+        group = { methodZh, methodEn, entries: [] }
+        groupsMap.set(methodEn, group)
+      }
+      const moveZh = knownZhName(displayMoveName(m.move.name))
+      group.entries.push({
+        moveEn: displayMoveName(m.move.name),
+        moveZh,
+        level: methodEn === 'level-up' ? d.level_learned_at : undefined,
+      })
+    }
+  }
+  const groups = [...groupsMap.values()].map((g) => {
+    const entries = g.entries
+      .filter(
+        (e, i, arr) =>
+          arr.findIndex((x) => x.moveEn === e.moveEn && x.level === e.level) === i,
+      )
+      .sort((a, b) => (a.level ?? 999) - (b.level ?? 999) || a.moveEn.localeCompare(b.moveEn))
+    return { ...g, entries }
+  })
+  // 升级排最前，其次招式学习器
+  const order = ['level-up', 'machine', 'tutor', 'egg']
+  groups.sort(
+    (a, b) => (order.indexOf(a.methodEn) + 100) % 100 - ((order.indexOf(b.methodEn) + 100) % 100),
+  )
+  return { groups, versionGroupZh: VERSION_GROUP_ZH[bestGroup] ?? bestGroup }
+}
+
+/** PokeAPI 招式 slug 转展示英文名（wood-hammer → Wood Hammer 近似；详情以 move 接口为准）。 */
+export function displayMoveName(slug: string): string {
+  return slug
+    .split('-')
+    .map((w) => (w ? w[0].toUpperCase() + w.slice(1) : w))
+    .join(' ')
+}
+
+function formLabelZh(varietyName: string, baseName: string): { labelZh: string; isMega: boolean } {
+  const suffix = varietyName.slice(baseName.length)
+  if (suffix === '') return { labelZh: '通常', isMega: false }
+  if (suffix === '-mega') return { labelZh: '超级进化', isMega: true }
+  if (suffix === '-mega-x') return { labelZh: '超级进化 X', isMega: true }
+  if (suffix === '-mega-y') return { labelZh: '超级进化 Y', isMega: true }
+  if (suffix === '-mega-z') return { labelZh: '超级进化 Z', isMega: true }
+  if (suffix === '-gmax') return { labelZh: '极巨化', isMega: false }
+  return { labelZh: suffix.replace(/^-/, '').replace(/-/g, ' '), isMega: false }
+}
+
+async function fetchAbilityZh(nameEn: string): Promise<string | undefined> {
+  try {
+    const ability = await fetchJson<ApiAbility>(`${BASE}/ability/${nameEn}/`)
+    const zh = pickZhName(ability.names)
+    if (zh) rememberZhName(nameEn, zh)
+    return zh
+  } catch {
+    return knownZhName(nameEn)
+  }
+}
+
+export async function getPokemonDetail(
+  nameOrId: string | number,
+): Promise<DexDetail> {
+  const key =
+    typeof nameOrId === 'number' ? String(nameOrId) : toSlug(String(nameOrId))
+  const species = await fetchJson<ApiSpecies>(`${BASE}/pokemon-species/${key}/`)
+  const nameZh = pickZhName(species.names)
+  if (nameZh) rememberZhName(species.name, nameZh)
+  const genusZh = species.genera?.find(
+    (g) => g.language.name === 'zh-hans' || g.language.name === 'zh-hant',
+  )?.genus
+
+  const forms: DexFormData[] = await Promise.all(
+    species.varieties.map(async (variety) => {
+      const mon = await fetchJson<ApiPokemon>(variety.pokemon.url)
+      const { labelZh, isMega } = formLabelZh(mon.name, species.name)
+      const statsMap: Record<string, number> = {}
+      for (const s of mon.stats) statsMap[s.stat.name] = s.base_stat
+      const baseStats = {
+        hp: statsMap['hp'] ?? 0,
+        atk: statsMap['attack'] ?? 0,
+        def: statsMap['defense'] ?? 0,
+        spa: statsMap['special-attack'] ?? 0,
+        spd: statsMap['special-defense'] ?? 0,
+        spe: statsMap['speed'] ?? 0,
+      }
+      const abilities: DexAbility[] = await Promise.all(
+        mon.abilities.map(async (a) => ({
+          nameEn: displayAbilityName(a.ability.name),
+          nameZh: (await fetchAbilityZh(a.ability.name)) ?? undefined,
+          isHidden: a.is_hidden,
+        })),
+      )
+      const oa = mon.sprites.other?.['official-artwork']
+      const sprite = oa?.front_default ?? mon.sprites.front_default ?? ''
+      const shinySprite = oa?.front_shiny ?? mon.sprites.front_shiny ?? ''
+      const hasShiny = Boolean(oa?.front_shiny ?? mon.sprites.front_shiny)
+      const { groups, versionGroupZh } = buildLearnset(mon.moves)
+      return {
+        key: mon.name,
+        labelZh,
+        isMega,
+        pokemonId: mon.id,
+        types: mon.types.map((t) => t.type.name),
+        baseStats,
+        abilities,
+        sprite,
+        shinySprite,
+        hasShiny,
+        learnset: groups,
+        versionGroupZh,
+      }
+    }),
+  )
+
+  const defaultFormKey =
+    species.varieties.find((v) => v.is_default)?.pokemon.name ?? forms[0]?.key ?? key
+  return {
+    id: species.id,
+    nameEn: displaySpeciesName(species.name),
+    nameZh,
+    genusZh,
+    forms,
+    defaultFormKey,
+  }
+}
+
+function displayAbilityName(slug: string): string {
+  return displayMoveName(slug)
+}
+
+function displaySpeciesName(slug: string): string {
+  return displayMoveName(slug)
+}
+
+/* ------------------------------------------------------------------ */
+/* 招式详情                                                              */
+/* ------------------------------------------------------------------ */
+
+export interface MoveDetail {
+  nameEn: string
+  nameZh?: string
+  type: string
+  category: 'physical' | 'special' | 'status'
+  power: number | null
+  accuracy: number | null
+  pp: number | null
+  priority: number
+  effectZh?: string
+  effectEn?: string
+}
+
+export async function getMoveDetail(moveEn: string): Promise<MoveDetail> {
+  const slug = toSlug(moveEn)
+  const move = await fetchJson<ApiMove>(`${BASE}/move/${slug}/`)
+  const nameZh = pickZhName(move.names)
+  if (nameZh) rememberZhName(displayMoveName(move.name), nameZh)
+  const effectZh = move.effect_entries.find(
+    (e) => e.language.name === 'zh-hans' || e.language.name === 'zh-hant',
+  )?.effect
+  const effectEn = move.effect_entries.find((e) => e.language.name === 'en')?.effect
+  return {
+    nameEn: displayMoveName(move.name),
+    nameZh,
+    type: move.type.name,
+    category: move.damage_class.name as MoveDetail['category'],
+    power: move.power,
+    accuracy: move.accuracy,
+    pp: move.pp,
+    priority: move.priority,
+    effectZh,
+    effectEn,
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/* 宝冠军 M9 实战招式（championsbattledata，CORS *）                     */
+/* ------------------------------------------------------------------ */
+
+export interface ChampionsMovesResult {
+  ok: boolean
+  /** 该宝可梦 M9 双打前 10 招式的英文名（小写集合）。 */
+  moves: Set<string>
+}
+
+const championsMovesCache = new Map<string, ChampionsMovesResult>()
+
+export async function fetchChampionsMoves(
+  speciesSlug: string,
+): Promise<ChampionsMovesResult> {
+  const key = toSlug(speciesSlug)
+  const cached = championsMovesCache.get(key)
+  if (cached) return cached
+  const fallback: ChampionsMovesResult = { ok: false, moves: new Set() }
+  try {
+    const res = await fetch(
+      `https://championsbattledata.com/api/battle/Doubles/${key}?season=M9`,
+    )
+    if (!res.ok) throw new Error(`championsbattledata ${res.status}`)
+    const data = (await res.json()) as {
+      rows?: Array<{ category?: string; name?: string }>
+    }
+    const moves = new Set<string>()
+    for (const row of data.rows ?? []) {
+      if (row.category === 'move' && row.name) moves.add(row.name.toLowerCase())
+    }
+    const result: ChampionsMovesResult = { ok: moves.size > 0, moves }
+    championsMovesCache.set(key, result)
+    return result
+  } catch {
+    championsMovesCache.set(key, fallback)
+    return fallback
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/* 图片预加载                                                            */
+/* ------------------------------------------------------------------ */
+
+export function preloadImage(src: string): Promise<void> {
+  return new Promise((resolve) => {
+    if (!src) return resolve()
+    const img = new Image()
+    img.onload = () => resolve()
+    img.onerror = () => resolve()
+    img.src = src
+  })
+}

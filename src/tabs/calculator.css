@@ -1,0 +1,336 @@
+/* 计算器页签样式。只用 styles.css 的 var(--...) 令牌。 */
+
+.calc-subnav {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+
+.calc-subnav button {
+  min-height: 36px;
+  padding: 0 14px;
+  font-size: 14px;
+}
+
+.calc-panel[hidden] {
+  display: none;
+}
+
+.calc-sides {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 12px;
+}
+
+@media (min-width: 768px) {
+  .calc-sides {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+.calc-picker {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-input);
+  padding: 12px;
+  background: var(--bg);
+}
+
+.calc-picker-head {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  min-height: 72px;
+}
+
+.calc-picker-head img {
+  width: 64px;
+  height: 64px;
+  object-fit: contain;
+}
+
+.calc-picker-head .calc-picker-name {
+  font-weight: 800;
+  font-size: 16px;
+}
+
+.calc-picker-head .calc-picker-sub {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.calc-search-wrap {
+  position: relative;
+}
+
+.calc-search-wrap input {
+  width: 100%;
+}
+
+.calc-suggest {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: calc(100% + 4px);
+  z-index: 30;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-input);
+  box-shadow: var(--shadow-float);
+  overflow: hidden;
+}
+
+.calc-suggest button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 44px;
+  padding: 4px 12px;
+  background: transparent;
+  color: var(--text);
+  border: none;
+  border-radius: 0;
+  font-size: 14px;
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+}
+
+.calc-suggest button:hover {
+  background: var(--brand-soft);
+}
+
+.calc-suggest img {
+  width: 28px;
+  height: 28px;
+  object-fit: contain;
+}
+
+.calc-form-row {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-top: 8px;
+}
+
+.calc-form-row button {
+  min-height: 32px;
+  padding: 0 10px;
+  font-size: 13px;
+}
+
+.calc-points-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.calc-points-grid label {
+  display: block;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.calc-points-grid input {
+  width: 100%;
+  min-height: 40px;
+  margin-top: 2px;
+}
+
+.calc-points-total {
+  margin-top: 8px;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.calc-points-total.over {
+  color: var(--danger);
+}
+
+.calc-field {
+  margin-top: 10px;
+}
+
+.calc-field label {
+  display: block;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--muted);
+  margin-bottom: 2px;
+}
+
+.calc-field select,
+.calc-field input {
+  width: 100%;
+}
+
+.calc-field .calc-hint {
+  color: var(--muted);
+  font-size: 12px;
+  margin-top: 2px;
+}
+
+.calc-stat-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+  margin-top: 8px;
+}
+
+.calc-stat-table th,
+.calc-stat-table td {
+  padding: 6px 4px;
+  border-bottom: 1px solid var(--border);
+  text-align: right;
+}
+
+.calc-stat-table th:first-child,
+.calc-stat-table td:first-child {
+  text-align: left;
+}
+
+.calc-stat-table .calc-bar {
+  display: inline-block;
+  height: 8px;
+  border-radius: 999px;
+  background: var(--brand);
+  vertical-align: middle;
+}
+
+.calc-result {
+  margin-top: 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-input);
+  padding: 14px;
+  background: var(--bg);
+}
+
+.calc-result .calc-damage-big {
+  font-size: 24px;
+  font-weight: 800;
+}
+
+.calc-result .calc-damage-sub {
+  color: var(--muted);
+  font-size: 14px;
+  margin-top: 4px;
+}
+
+.calc-badge {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+  margin-left: 6px;
+  vertical-align: middle;
+}
+
+.calc-badge.verified {
+  background: var(--success);
+  color: #fff;
+}
+
+.calc-badge.core {
+  background: var(--brand-soft);
+  color: var(--brand);
+}
+
+.calc-badge.unverified {
+  background: var(--bg);
+  color: var(--muted);
+  border: 1px solid var(--border);
+}
+
+.calc-checks {
+  display: flex;
+  gap: 16px;
+  flex-wrap: wrap;
+  margin-top: 10px;
+  font-size: 14px;
+}
+
+.calc-checks label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+}
+
+.calc-checks input {
+  min-height: 0;
+}
+
+.calc-coverage-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+  margin-top: 8px;
+}
+
+.calc-coverage-table th,
+.calc-coverage-table td {
+  padding: 6px 6px;
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+}
+
+.calc-coverage-table td.mult {
+  font-weight: 800;
+  text-align: center;
+}
+
+.calc-coverage-table tr.quad {
+  outline: 2px solid var(--danger);
+  outline-offset: -2px;
+  background: var(--brand-soft);
+}
+
+.calc-coverage-table tr.quad td.mult {
+  color: var(--danger);
+}
+
+.calc-type-icon {
+  width: 22px;
+  height: 22px;
+  vertical-align: middle;
+}
+
+.calc-team-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 12px;
+}
+
+@media (min-width: 768px) {
+  .calc-team-grid {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+.calc-export {
+  width: 100%;
+  min-height: 220px;
+  font-family: ui-monospace, monospace;
+  font-size: 13px;
+  padding: 12px;
+  margin-top: 12px;
+}
+
+.calc-note {
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.calc-note strong {
+  color: var(--warning);
+}
+
+.calc-error {
+  color: var(--danger);
+  font-size: 14px;
+}

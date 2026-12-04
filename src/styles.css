@@ -1,0 +1,448 @@
+/* ------------------------------------------------------------------
+   宝冠军绘卷 — Modern Minimal 设计系统
+   规则：所有颜色/尺寸令牌只定义在这里。Tab 代码只用 var(--...)，
+   不得在组件里写死颜色值。信息密度优先：这是给高手用的工具，
+   不要为“留白”牺牲信息密度。
+   ------------------------------------------------------------------ */
+
+:root {
+  /* 颜色令牌 */
+  --brand: #e8382a; /* 橙红主色 */
+  --brand-soft: #fdecea; /* 品牌浅底 */
+  --bg: #f5f6f8; /* 浅灰白页面底 */
+  --card: #ffffff; /* 卡片白 */
+  --text: #1f2328; /* 深灰黑正文 */
+  --muted: #6b7280; /* 中性灰次要文字 */
+  --border: #e5e7eb; /* 细边框 */
+  --success: #16a34a; /* 绿色（胜率/成功） */
+  --warning: #d97706; /* 琥珀（提醒） */
+  --danger: #dc2626; /* 红色（弱点/危险） */
+
+  /* 尺寸令牌 */
+  --radius-card: 18px;
+  --radius-input: 12px;
+  --radius-btn: 12px;
+  --btn-height: 44px;
+  --icon-size: 20px;
+  --max-width: 1080px;
+
+  /* 柔和阴影（无重度 elevation） */
+  --shadow-card: 0 1px 3px rgb(31 35 40 / 0.06), 0 4px 12px rgb(31 35 40 / 0.04);
+  --shadow-float: 0 4px 16px rgb(31 35 40 / 0.1);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC",
+    "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+  font-size: 15px;
+  line-height: 1.55;
+}
+
+#app {
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+}
+
+/* ---------- 顶栏（桌面端主导航） ---------- */
+
+.topbar {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  background: var(--card);
+  border-bottom: 1px solid var(--border);
+}
+
+.topbar-inner {
+  max-width: var(--max-width);
+  margin: 0 auto;
+  padding: 0 16px;
+  height: 56px;
+  display: flex;
+  align-items: center;
+  gap: 24px;
+}
+
+.brand {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 800;
+  color: var(--brand);
+  white-space: nowrap;
+}
+
+.brand span {
+  color: var(--text);
+  font-weight: 700;
+  font-size: 15px;
+  margin-left: 6px;
+}
+
+.topnav {
+  display: flex;
+  gap: 4px;
+  margin-left: auto;
+}
+
+.topnav a {
+  padding: 8px 14px;
+  border-radius: var(--radius-btn);
+  color: var(--muted);
+  text-decoration: none;
+  font-weight: 600;
+  font-size: 14px;
+}
+
+.topnav a.active {
+  background: var(--brand-soft);
+  color: var(--brand);
+}
+
+/* ---------- 内容区 ---------- */
+
+.view {
+  flex: 1;
+  width: 100%;
+  max-width: var(--max-width);
+  margin: 0 auto;
+  padding: 16px 16px 24px;
+}
+
+.card {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-card);
+  padding: 16px;
+}
+
+.card + .card {
+  margin-top: 12px;
+}
+
+.card h2 {
+  margin: 0 0 4px;
+  font-size: 17px;
+}
+
+.card p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+/* ---------- 底部 Tab 栏（移动端主导航） ---------- */
+
+.tabbar {
+  display: none;
+  position: sticky;
+  bottom: 0;
+  z-index: 20;
+  background: var(--card);
+  border-top: 1px solid var(--border);
+  padding-bottom: env(safe-area-inset-bottom);
+}
+
+.tabbar a {
+  flex: 1;
+  padding: 10px 0 9px;
+  text-align: center;
+  color: var(--muted);
+  text-decoration: none;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.tabbar a.active {
+  color: var(--brand);
+}
+
+/* ---------- 页脚 ---------- */
+
+.footer {
+  padding: 16px;
+  text-align: center;
+  font-size: 12px;
+  color: var(--muted);
+  line-height: 1.6;
+}
+
+/* ---------- 通用控件 ---------- */
+
+button,
+.btn {
+  min-height: var(--btn-height);
+  padding: 0 18px;
+  border: none;
+  border-radius: var(--radius-btn);
+  background: var(--brand);
+  color: #fff;
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+button.secondary,
+.btn.secondary {
+  background: var(--card);
+  color: var(--text);
+  border: 1px solid var(--border);
+}
+
+input,
+select,
+textarea {
+  min-height: var(--btn-height);
+  padding: 0 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-input);
+  background: var(--card);
+  color: var(--text);
+  font-size: 15px;
+}
+
+input:focus,
+select:focus,
+textarea:focus,
+button:focus-visible,
+a:focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: 2px;
+}
+
+.icon {
+  width: var(--icon-size);
+  height: var(--icon-size);
+  flex: none;
+}
+
+/* ---------- 移动端：底部 Tab 栏，隐藏顶部导航 ---------- */
+
+@media (max-width: 767px) {
+  .topnav {
+    display: none;
+  }
+
+  .tabbar {
+    display: flex;
+  }
+
+  .view {
+    padding-bottom: 16px;
+  }
+
+  .footer {
+    padding-bottom: calc(16px + env(safe-area-inset-bottom));
+  }
+
+  .more-btn {
+    margin-left: auto;
+  }
+}
+
+/* ---------- 更多菜单 / 打赏 / 联系作者 ---------- */
+
+.more-btn {
+  margin-left: 12px;
+  min-height: 36px;
+  padding: 0 14px;
+  font-size: 14px;
+  background: var(--card);
+  color: var(--text);
+  border: 1px solid var(--border);
+}
+
+.sheet-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  background: rgb(31 35 40 / 0.4);
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+}
+
+.sheet {
+  width: 100%;
+  max-width: 480px;
+  background: var(--card);
+  border-radius: var(--radius-card) var(--radius-card) 0 0;
+  box-shadow: var(--shadow-float);
+  padding: 8px 8px calc(8px + env(safe-area-inset-bottom));
+}
+
+.sheet-item {
+  display: block;
+  width: 100%;
+  min-height: 48px;
+  padding: 0 16px;
+  border: none;
+  border-radius: var(--radius-btn);
+  background: transparent;
+  color: var(--text);
+  font-size: 15px;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+
+.sheet-item:active {
+  background: var(--bg);
+}
+
+.sheet-overlay--modal {
+  align-items: center;
+  padding: 16px;
+}
+
+.modal {
+  width: min(440px, 100%);
+  max-height: calc(100dvh - 48px);
+  overflow: auto;
+  background: var(--card);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-float);
+  padding: 20px;
+}
+
+.modal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 16px;
+}
+
+.modal-head h2 {
+  margin: 0;
+  font-size: 17px;
+}
+
+.modal-close {
+  min-height: 36px;
+  padding: 0 12px;
+  background: transparent;
+  color: var(--muted);
+  border: none;
+  font-size: 15px;
+}
+
+.modal-note {
+  margin: 16px 0 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.qr-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+.qr-card {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-input);
+  padding: 12px;
+  text-align: center;
+}
+
+.qr-label {
+  font-weight: 700;
+  margin-bottom: 8px;
+}
+
+.qr-card img {
+  display: block;
+  width: 100%;
+  max-width: 160px;
+  aspect-ratio: 1;
+  object-fit: contain;
+  margin: 0 auto;
+}
+
+.qr-empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  max-width: 160px;
+  aspect-ratio: 1;
+  margin: 0 auto;
+  border: 1.5px dashed var(--border);
+  border-radius: var(--radius-input);
+  color: var(--muted);
+  font-size: 13px;
+  padding: 8px;
+  text-align: center;
+}
+
+.kv-list {
+  display: grid;
+  gap: 10px;
+}
+
+.kv-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.kv-row > span:first-child {
+  color: var(--muted);
+}
+
+.kv-row a {
+  color: var(--brand);
+  font-weight: 600;
+  text-decoration: none;
+  word-break: break-all;
+}
+
+.muted {
+  color: var(--muted);
+}
+
+.btn-row {
+  display: flex;
+  gap: 10px;
+  margin-top: 16px;
+}
+
+.btn-row .btn,
+.btn-row button {
+  flex: 1;
+}
+
+/* 桌面端：更多菜单为右上角下拉卡片，弹窗居中。 */
+@media (min-width: 768px) {
+  .sheet-overlay {
+    align-items: flex-start;
+    justify-content: flex-end;
+    background: transparent;
+  }
+
+  .sheet {
+    width: 280px;
+    margin: 64px 16px 0 0;
+    border-radius: var(--radius-card);
+    padding: 8px;
+  }
+
+  .sheet-overlay--modal {
+    align-items: center;
+    justify-content: center;
+    background: rgb(31 35 40 / 0.4);
+  }
+}

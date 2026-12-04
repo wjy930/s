@@ -1,0 +1,916 @@
+/**
+ * 计算器页签 — 宝冠军 50 级规则。
+ * 子页：伤害计算 / 能力值 / 速度线 / 数据对比 / 打击联防盲点 / 队伍编辑。
+ * 种族值与习得表来自 PokeAPI；招式合法性分三档标注（见 calc.ts 的 moveLegality），
+ * 绝不把未核验的招式标成“宝冠军可学”。
+ */
+
+import './calculator.css'
+import {
+  calcDamage,
+  calcStats,
+  calcSpeed,
+  exportShowdown,
+  moveLegality,
+  pointsToOutspeed,
+  pointsTotal,
+  teamCoverage,
+  validatePoints,
+  type CoverageMember,
+  type ShowdownMember,
+} from '../lib/calc'
+import {
+  CHAMPIONS_CORE_MOVE_ZH,
+  HELD_ITEMS,
+  NATURES,
+  STAT_STAGE_MULT,
+  TYPE_ZH,
+  typeEffectiveness,
+} from '../lib/reference-data'
+import {
+  fetchChampionsMoves,
+  getMoveDetail,
+  getPokemonDetail,
+  knownZhName,
+  searchSpeciesCandidates,
+  toSlug,
+  type DexDetail,
+  type DexFormData,
+  type MoveDetail,
+} from '../lib/pokeapi'
+import type { EffortPoints } from '../lib/types'
+
+function esc(s: string): string {
+  return s
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+}
+
+function typeIcon(typeEn: string): string {
+  return `https://s-stats-platform-cdn.op.gg/pokemon/images/type/${typeEn}.svg`
+}
+
+const STAT_LABELS: Array<[keyof EffortPoints, string]> = [
+  ['hp', 'HP'],
+  ['atk', '攻击'],
+  ['def', '防御'],
+  ['spa', '特攻'],
+  ['spd', '特防'],
+  ['spe', '速度'],
+]
+
+const EMPTY_POINTS: EffortPoints = { hp: 0, atk: 0, def: 0, spa: 0, spd: 0, spe: 0 }
+
+/** 表单 key → Showdown 形态后缀（Tyranitar-Mega / Charizard-Mega-X …）。 */
+function formSuffix(formKey: string, speciesSlug: string): string {
+  const suffix = formKey.slice(speciesSlug.length)
+  if (suffix === '-mega') return '-Mega'
+  if (suffix === '-mega-x') return '-Mega-X'
+  if (suffix === '-mega-y') return '-Mega-Y'
+  if (suffix === '-mega-z') return '-Mega-Z'
+  if (suffix === '-gmax') return '-Gmax'
+  return ''
+}
+
+function currentForm(detail: DexDetail | null, formKey: string): DexFormData | undefined {
+  return detail?.forms.find((f) => f.key === formKey) ?? detail?.forms[0]
+}
+
+/** 该形态习得表去重后的招式（英文名）+ 中文名（核心表 / 已缓存的为准）。 */
+function learnsetMoves(form: DexFormData | undefined): Array<{ en: string; zh?: string }> {
+  if (!form) return []
+  const seen = new Set<string>()
+  const out: Array<{ en: string; zh?: string }> = []
+  for (const g of form.learnset) {
+    for (const e of g.entries) {
+      if (seen.has(e.moveEn)) continue
+      seen.add(e.moveEn)
+      out.push({ en: e.moveEn, zh: e.moveZh ?? knownZhName(e.moveEn) ?? CHAMPIONS_CORE_MOVE_ZH[e.moveEn] })
+    }
+  }
+  return out.sort((a, b) => (a.zh ?? a.en).localeCompare(b.zh ?? b.en, 'zh-Hans-CN'))
+}
+
+/* ------------------------------------------------------------------ */
+/* 宝可梦选择器（各面板共用）                                            */
+/* ------------------------------------------------------------------ */
+
+interface PickerState {
+  detail: DexDetail | null
+  formKey: string
+  speciesSlug: string
+  natureEn: string
+  points: EffortPoints
+  itemEn: string
+  abilityEn: string
+  moves: string[]
+}
+
+interface PickerOptions {
+  title: string
+  showNature: boolean
+  showPoints: boolean
+  showItem: boolean
+  showAbility: boolean
+  moveSlots: number
+  onChange: (state: PickerState) => void
+}
+
+function createPicker(host: HTMLElement, opts: PickerOptions): {
+  state: PickerState
+  selectSpecies: (idOrName: string | number) => Promise<void>
+} {
+  const state: PickerState = {
+    detail: null,
+    formKey: '',
+    speciesSlug: '',
+    natureEn: 'Hardy',
+    points: { ...EMPTY_POINTS },
+    itemEn: '',
+    abilityEn: '',
+    moves: Array.from({ length: opts.moveSlots }, () => ''),
+  }
+
+  host.innerHTML = `
+    <div class="calc-picker">
+      <div class="calc-field" style="margin-top:0">
+        <label>${esc(opts.title)}</label>
+        <div class="calc-search-wrap">
+          <input type="search" class="calc-poke-search" placeholder="输入宝可梦中文 / 英文名" autocomplete="off" aria-label="${esc(opts.title)}">
+          <div class="calc-suggest" hidden></div>
+        </div>
+      </div>
+      <div class="calc-picker-body"></div>
+    </div>`
+
+  const searchInput = host.querySelector('.calc-poke-search') as HTMLInputElement
+  const suggestBox = host.querySelector('.calc-suggest') as HTMLElement
+  const bodyEl = host.querySelector('.calc-picker-body') as HTMLElement
+
+  function emit(): void {
+    opts.onChange(state)
+  }
+
+  function renderBody(): void {
+    const detail = state.detail
+    if (!detail) {
+      bodyEl.innerHTML = '<p class="calc-note" style="margin-top:10px">先在上方搜索并选择一只宝可梦。</p>'
+      return
+    }
+    const form = currentForm(detail, state.formKey)
+    if (!form) {
+      bodyEl.innerHTML = '<p class="calc-error">该宝可梦暂无形态数据。</p>'
+      return
+    }
+    const moves = learnsetMoves(form)
+    bodyEl.innerHTML = `
+      <div class="calc-picker-head" style="margin-top:10px">
+        <img src="${form.sprite}" alt="${esc(detail.nameZh ?? detail.nameEn)}">
+        <div>
+          <div class="calc-picker-name">No.${detail.id} ${esc(detail.nameZh ?? detail.nameEn)}${form.isMega ? ' ★超级进化' : ''}</div>
+          <div class="calc-picker-sub">${esc(detail.nameEn)} · ${form.types.map((t) => TYPE_ZH[t] ?? t).join(' / ')}</div>
+          <div class="calc-picker-sub">种族值 ${form.baseStats.hp}/${form.baseStats.atk}/${form.baseStats.def}/${form.baseStats.spa}/${form.baseStats.spd}/${form.baseStats.spe}</div>
+        </div>
+      </div>
+      ${
+        detail.forms.length > 1
+          ? `<div class="calc-form-row">${detail.forms
+              .map(
+                (f) =>
+                  `<button type="button" data-form="${esc(f.key)}" class="${f.key === form.key ? '' : 'secondary'}">${esc(f.labelZh)}</button>`,
+              )
+              .join('')}</div>`
+          : ''
+      }
+      ${
+        opts.showNature
+          ? `<div class="calc-field"><label>性格</label>
+            <select class="calc-nature">
+              ${NATURES.map(
+                (n) =>
+                  `<option value="${n.en}" ${n.en === state.natureEn ? 'selected' : ''}>${esc(n.zh)} ${n.en}${n.plus ? `（+${STAT_LABELS.find(([k]) => k === n.plus)?.[1] ?? ''} −${STAT_LABELS.find(([k]) => k === n.minus)?.[1] ?? ''}）` : '（中性）'}</option>`,
+              ).join('')}
+            </select></div>`
+          : ''
+      }
+      ${
+        opts.showPoints
+          ? `<div class="calc-points-grid">
+              ${STAT_LABELS.map(
+                ([k, label]) => `
+                <label>${label}
+                  <input type="number" min="0" max="32" step="1" value="${state.points[k]}" data-point="${k}">
+                </label>`,
+              ).join('')}
+            </div>
+            <div class="calc-points-total" data-points-total>合计 ${pointsTotal(state.points)} / 66</div>`
+          : ''
+      }
+      ${
+        opts.showItem
+          ? `<div class="calc-field"><label>道具</label>
+            <select class="calc-item">
+              ${HELD_ITEMS.map(
+                (it) => `<option value="${esc(it.en)}" ${it.en === state.itemEn ? 'selected' : ''}>${esc(it.zh)}${it.en ? ` ${esc(it.en)}` : ''}</option>`,
+              ).join('')}
+            </select>
+            <div class="calc-hint" data-item-desc></div></div>`
+          : ''
+      }
+      ${
+        opts.showAbility
+          ? `<div class="calc-field"><label>特性</label>
+            <select class="calc-ability">
+              ${form.abilities
+                .map(
+                  (a) =>
+                    `<option value="${esc(a.nameEn)}" ${a.nameEn === state.abilityEn ? 'selected' : ''}>${esc(a.nameZh ?? a.nameEn)}${a.isHidden ? '（隐藏特性）' : ''}</option>`,
+                )
+                .join('')}
+            </select>
+            <div class="calc-hint">特性不参与伤害数值计算；有修正请在“其他倍率”里手动填。</div></div>`
+          : ''
+      }
+      ${
+        opts.moveSlots > 0
+          ? `<div class="calc-field"><label>招式（只列出该宝可梦主系列习得表里的招式）</label>
+            <input type="search" class="calc-move-filter" placeholder="筛选招式…" aria-label="筛选招式">
+            ${state.moves
+              .map(
+                (_, i) => `
+              <select class="calc-move" data-slot="${i}" style="margin-top:6px">
+                <option value="">— 招式 ${i + 1} —</option>
+                ${moves
+                  .map(
+                    (m) =>
+                      `<option value="${esc(m.en)}" ${m.en === state.moves[i] ? 'selected' : ''}>${esc(m.zh ?? m.en)}${m.zh ? ` ${esc(m.en)}` : ''}</option>`,
+                  )
+                  .join('')}
+              </select>`,
+              )
+              .join('')}
+            <div class="calc-hint">换宝可梦 / 形态后，不在新习得表里的招式会自动清除。</div></div>`
+          : ''
+      }`
+
+    bodyEl.querySelectorAll<HTMLButtonElement>('[data-form]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        state.formKey = btn.dataset.form ?? ''
+        // 形态切换：清除新形态习得表里没有的招式
+        const nextForm = currentForm(state.detail, state.formKey)
+        const legal = new Set(learnsetMoves(nextForm).map((m) => m.en))
+        state.moves = state.moves.map((m) => (m && legal.has(m) ? m : ''))
+        state.abilityEn = ''
+        renderBody()
+        emit()
+      })
+    })
+    const natureSel = bodyEl.querySelector('.calc-nature') as HTMLSelectElement | null
+    natureSel?.addEventListener('change', () => {
+      state.natureEn = natureSel.value
+      emit()
+    })
+    bodyEl.querySelectorAll<HTMLInputElement>('[data-point]').forEach((input) => {
+      input.addEventListener('input', () => {
+        const k = input.dataset.point as keyof EffortPoints
+        const v = Math.round(Number(input.value))
+        state.points[k] = Number.isFinite(v) ? Math.min(32, Math.max(0, v)) : 0
+        const totalEl = bodyEl.querySelector('[data-points-total]') as HTMLElement | null
+        if (totalEl) {
+          const total = pointsTotal(state.points)
+          totalEl.textContent = `合计 ${total} / 66${total > 66 ? '（超出上限！）' : ''}`
+          totalEl.classList.toggle('over', total > 66)
+        }
+        emit()
+      })
+    })
+    const itemSel = bodyEl.querySelector('.calc-item') as HTMLSelectElement | null
+    const itemDesc = bodyEl.querySelector('[data-item-desc]') as HTMLElement | null
+    const updateItemDesc = (): void => {
+      if (itemDesc && itemSel) {
+        const it = HELD_ITEMS.find((x) => x.en === itemSel.value)
+        itemDesc.textContent = it?.desc ?? ''
+      }
+    }
+    itemSel?.addEventListener('change', () => {
+      state.itemEn = itemSel.value
+      updateItemDesc()
+      emit()
+    })
+    updateItemDesc()
+    const abilitySel = bodyEl.querySelector('.calc-ability') as HTMLSelectElement | null
+    abilitySel?.addEventListener('change', () => {
+      state.abilityEn = abilitySel.value
+      emit()
+    })
+    const moveFilter = bodyEl.querySelector('.calc-move-filter') as HTMLInputElement | null
+    moveFilter?.addEventListener('input', () => {
+      const q = moveFilter.value.trim().toLowerCase()
+      bodyEl.querySelectorAll<HTMLSelectElement>('.calc-move').forEach((sel) => {
+        sel.querySelectorAll<HTMLOptionElement>('option').forEach((opt) => {
+          if (!opt.value) return
+          opt.hidden = q !== '' && !opt.textContent?.toLowerCase().includes(q)
+        })
+      })
+    })
+    bodyEl.querySelectorAll<HTMLSelectElement>('.calc-move').forEach((sel) => {
+      sel.addEventListener('change', () => {
+        state.moves[Number(sel.dataset.slot)] = sel.value
+        emit()
+      })
+    })
+  }
+
+  async function selectSpecies(idOrName: string | number): Promise<void> {
+    const prevMoves = [...state.moves]
+    searchInput.value = ''
+    suggestBox.hidden = true
+    bodyEl.innerHTML = '<p class="calc-note" style="margin-top:10px">正在加载宝可梦数据…</p>'
+    try {
+      const detail = await getPokemonDetail(idOrName)
+      state.detail = detail
+      state.speciesSlug = toSlug(
+        typeof idOrName === 'number' ? detail.nameEn : String(idOrName),
+      )
+      state.formKey = detail.defaultFormKey
+      state.abilityEn = currentForm(detail, state.formKey)?.abilities[0]?.nameEn ?? ''
+      // 保留仍在新习得表里的招式，其余清除
+      const legal = new Set(learnsetMoves(currentForm(detail, state.formKey)).map((m) => m.en))
+      state.moves = prevMoves.map((m) => (m && legal.has(m) ? m : ''))
+      renderBody()
+      emit()
+    } catch (e) {
+      bodyEl.innerHTML = `<p class="calc-error">加载失败：${esc(e instanceof Error ? e.message : String(e))}</p>`
+    }
+  }
+
+  let suggestTimer: number | undefined
+  searchInput.addEventListener('input', () => {
+    window.clearTimeout(suggestTimer)
+    const q = searchInput.value.trim()
+    if (!q) {
+      suggestBox.hidden = true
+      suggestBox.innerHTML = ''
+      return
+    }
+    suggestTimer = window.setTimeout(() => {
+      void (async () => {
+        try {
+          const results = await searchSpeciesCandidates(q, 8)
+          if (searchInput.value.trim() !== q) return
+          if (results.length === 0) {
+            suggestBox.hidden = true
+            suggestBox.innerHTML = ''
+            return
+          }
+          suggestBox.hidden = false
+          suggestBox.innerHTML = results
+            .map(
+              (r) => `
+            <button type="button" data-id="${r.id}">
+              <img src="${r.sprite}" alt="" loading="lazy">
+              <span>${esc(r.nameZh ?? r.nameEn)}</span>
+              <span class="calc-picker-sub">No.${r.id} · ${esc(r.nameEn)}</span>
+            </button>`,
+            )
+            .join('')
+          suggestBox.querySelectorAll<HTMLButtonElement>('button').forEach((btn) => {
+            btn.addEventListener('click', () => void selectSpecies(Number(btn.dataset.id)))
+          })
+        } catch {
+          suggestBox.hidden = true
+        }
+      })()
+    }, 200)
+  })
+
+  searchInput.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') {
+      const first = suggestBox.querySelector<HTMLButtonElement>('button')
+      if (first) {
+        e.preventDefault()
+        first.click()
+      }
+    }
+    if (e.key === 'Escape') suggestBox.hidden = true
+  })
+
+  renderBody()
+  return { state, selectSpecies }
+}
+
+/* ------------------------------------------------------------------ */
+/* 主挂载                                                                */
+/* ------------------------------------------------------------------ */
+
+export function mountCalculator(el: HTMLElement): void {
+  el.innerHTML = `
+    <section class="card">
+      <h2>计算器</h2>
+      <p>宝冠军 50 级规则：能力点数每项 0–32、合计 66，无个体值。HP = 种族值 + 75 + 点数；其他 = (种族值 + 20 + 点数) × 性格修正。</p>
+      <div class="calc-subnav" style="margin-top:12px">
+        <button type="button" data-panel="damage">伤害计算</button>
+        <button type="button" data-panel="stats" class="secondary">能力值</button>
+        <button type="button" data-panel="speed" class="secondary">速度线</button>
+        <button type="button" data-panel="compare" class="secondary">数据对比</button>
+        <button type="button" data-panel="coverage" class="secondary">打击联防盲点</button>
+        <button type="button" data-panel="team" class="secondary">队伍编辑</button>
+      </div>
+      <p class="calc-note">招式合法性标注：<span class="calc-badge verified">M9 实战出现</span> 该宝可梦在 M9 实战数据前 10 招式里出现过；<span class="calc-badge core">核心表收录</span> 手工核心招式参考表收录（常见招式，未逐一验证）；<span class="calc-badge unverified">未核验</span> 本站未核验，不代表不可学，请以游戏内为准。</p>
+    </section>
+    <div id="calcPanels" style="margin-top:12px"></div>
+  `
+
+  const panelsEl = el.querySelector('#calcPanels') as HTMLElement
+  panelsEl.innerHTML = `
+    <section class="card calc-panel" data-panel="damage"><h2>伤害计算</h2><div class="calc-sides" id="dmgSides"></div><div id="dmgOptions"></div><div id="dmgResult"></div></section>
+    <section class="card calc-panel" data-panel="stats" hidden><h2>能力值</h2><div id="statsPicker"></div><div id="statsResult"></div></section>
+    <section class="card calc-panel" data-panel="speed" hidden><h2>速度线</h2><div id="speedPicker"></div><div id="speedResult"></div></section>
+    <section class="card calc-panel" data-panel="compare" hidden><h2>数据对比</h2><div class="calc-sides"><div id="cmpA"></div><div id="cmpB"></div></div><div id="cmpResult"></div></section>
+    <section class="card calc-panel" data-panel="coverage" hidden><h2>打击联防盲点</h2><p class="calc-note">每行是某一攻击属性打向全队时的最高倍率（最怕的那只）。×4 的行会描红边，并在下方单独列出「最高 ×4！」。</p><div class="calc-team-grid" id="covSlots"></div><div id="covResult"></div></section>
+    <section class="card calc-panel" data-panel="team" hidden><h2>队伍编辑</h2><p class="calc-note">六只宝可梦，超级进化位至多一只。导出为 Showdown 格式，可直接粘贴到队伍配置页或游戏外工具。</p><div class="calc-team-grid" id="teamSlots"></div><div id="teamWarn"></div><button type="button" id="teamExportBtn" style="margin-top:12px">导出 Showdown 格式</button><textarea id="teamExport" class="calc-export" readonly placeholder="点「导出」后这里显示 Showdown 队伍文本"></textarea></section>
+  `
+
+  el.querySelectorAll<HTMLButtonElement>('.calc-subnav button').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const target = btn.dataset.panel
+      el.querySelectorAll<HTMLButtonElement>('.calc-subnav button').forEach((b) =>
+        b.classList.toggle('secondary', b.dataset.panel !== target),
+      )
+      panelsEl.querySelectorAll<HTMLElement>('.calc-panel').forEach((p) => {
+        p.hidden = p.dataset.panel !== target
+      })
+    })
+  })
+
+  /* ---------------- 伤害计算 ---------------- */
+
+  const dmgSides = panelsEl.querySelector('#dmgSides') as HTMLElement
+  const dmgOptionsEl = panelsEl.querySelector('#dmgOptions') as HTMLElement
+  const dmgResultEl = panelsEl.querySelector('#dmgResult') as HTMLElement
+  dmgSides.innerHTML = '<div id="dmgAtk"></div><div id="dmgDef"></div>'
+  dmgOptionsEl.innerHTML = `
+    <div class="calc-sides" style="margin-top:12px">
+      <div class="calc-field"><label>天气</label>
+        <select id="dmgWeather">
+          <option value="">无天气</option>
+          <option value="sun">晴天</option>
+          <option value="rain">雨天</option>
+          <option value="sand">沙暴</option>
+          <option value="snow">雪天</option>
+        </select>
+        <div class="calc-hint">晴天：火 ×1.5、水 ×0.5；雨天：水 ×1.5、火 ×0.5。</div>
+      </div>
+      <div class="calc-field"><label>其他倍率（特性 / 场地等，手动）</label>
+        <input type="number" id="dmgOtherMult" value="1" min="0" step="0.1">
+      </div>
+      <div class="calc-field"><label>攻击方攻击等级</label>
+        <select id="dmgAtkStage">${stageOptions()}</select>
+      </div>
+      <div class="calc-field"><label>防守方防御等级</label>
+        <select id="dmgDefStage">${stageOptions()}</select>
+      </div>
+    </div>
+    <div class="calc-checks">
+      <label><input type="checkbox" id="dmgCrit"> 会心一击（×1.5）</label>
+      <label><input type="checkbox" id="dmgBurn"> 灼伤（物理招式 ×0.5）</label>
+      <label><input type="checkbox" id="dmgScreen"> 防守方开了光墙 / 反射壁</label>
+      <label><input type="checkbox" id="dmgDoubles" checked> 双打（光墙/反射壁 ×2/3；单打 ×1/2）</label>
+    </div>
+    <p class="calc-note" style="margin-top:8px">伤害公式（50 级）：⌊⌊⌊2×50/5+2⌋×威力×攻/防⌋/50⌋+2，再乘各项修正，随机数 0.85–1.00。特性不自动计算，请在“其他倍率”里手动填。</p>`
+
+  function stageOptions(): string {
+    return Object.keys(STAT_STAGE_MULT)
+      .map((s) => `<option value="${s}" ${s === '0' ? 'selected' : ''}>${Number(s) >= 0 ? `+${s}` : s}</option>`)
+      .join('')
+  }
+
+  let atkMoveDetail: MoveDetail | null = null
+  let atkChampionsMoves = new Set<string>()
+  let lastAtkMoveEn = ''
+
+  const atkPicker = createPicker(dmgSides.querySelector('#dmgAtk') as HTMLElement, {
+    title: '攻击方',
+    showNature: true,
+    showPoints: true,
+    showItem: true,
+    showAbility: true,
+    moveSlots: 1,
+    onChange: () => void recomputeDamage(),
+  })
+  const defPicker = createPicker(dmgSides.querySelector('#dmgDef') as HTMLElement, {
+    title: '防守方',
+    showNature: true,
+    showPoints: true,
+    showItem: true,
+    showAbility: false,
+    moveSlots: 0,
+    onChange: () => void recomputeDamage(),
+  })
+
+  for (const id of ['dmgWeather', 'dmgOtherMult', 'dmgAtkStage', 'dmgDefStage', 'dmgCrit', 'dmgBurn', 'dmgScreen', 'dmgDoubles']) {
+    const node = dmgOptionsEl.querySelector(`#${id}`) as HTMLElement | null
+    node?.addEventListener('input', () => void recomputeDamage())
+    node?.addEventListener('change', () => void recomputeDamage())
+  }
+
+  function itemAttackMult(itemEn: string, category: string, eff: number): { statMult: number; dmgMult: number } {
+    const it = HELD_ITEMS.find((x) => x.en === itemEn)
+    if (!it) return { statMult: 1, dmgMult: 1 }
+    if (it.kind === 'atk-mult' && category === 'physical') return { statMult: it.mult, dmgMult: 1 }
+    if (it.kind === 'spa-mult' && category === 'special') return { statMult: it.mult, dmgMult: 1 }
+    if (it.kind === 'damage-mult') {
+      if (it.en === 'Expert Belt') return { statMult: 1, dmgMult: eff > 1 ? it.mult : 1 }
+      if (it.en === 'Muscle Band' && category === 'physical') return { statMult: 1, dmgMult: it.mult }
+      if (it.en === 'Wise Glasses' && category === 'special') return { statMult: 1, dmgMult: it.mult }
+      if (it.en === 'Life Orb') return { statMult: 1, dmgMult: it.mult }
+    }
+    return { statMult: 1, dmgMult: 1 }
+  }
+
+  async function recomputeDamage(): Promise<void> {
+    const atk = atkPicker.state
+    const def = defPicker.state
+    const atkForm = currentForm(atk.detail, atk.formKey)
+    const defForm = currentForm(def.detail, def.formKey)
+    if (!atk.detail || !atkForm || !def.detail || !defForm) {
+      dmgResultEl.innerHTML = '<p class="calc-note" style="margin-top:12px">请先在上方选好攻击方与防守方宝可梦。</p>'
+      return
+    }
+    const moveEn = atk.moves[0]
+    if (!moveEn) {
+      dmgResultEl.innerHTML = '<p class="calc-note" style="margin-top:12px">请在攻击方选一个招式（只列出其习得表里的招式）。</p>'
+      return
+    }
+    // 攻击方换了宝可梦时，重新拉 M9 实战招式用于合法性标注
+    const slug = atk.speciesSlug || toSlug(atk.detail.nameEn)
+    if (slug && slug !== lastAtkMoveEn) {
+      lastAtkMoveEn = slug
+      void fetchChampionsMoves(slug).then((r) => {
+        atkChampionsMoves = r.moves
+        void recomputeDamage()
+      })
+    }
+    if (!atkMoveDetail || atkMoveDetail.nameEn !== moveEn) {
+      dmgResultEl.innerHTML = '<p class="calc-note" style="margin-top:12px">正在加载招式数据…</p>'
+      try {
+        atkMoveDetail = await getMoveDetail(moveEn)
+      } catch (e) {
+        dmgResultEl.innerHTML = `<p class="calc-error">招式数据加载失败：${esc(e instanceof Error ? e.message : String(e))}</p>`
+        return
+      }
+    }
+    const move = atkMoveDetail
+    if (move.category === 'status' || move.power === null) {
+      dmgResultEl.innerHTML = `<div class="calc-result"><strong>${esc(move.nameZh ?? move.nameEn)}</strong> 是变化招式（或无固定威力），不计算伤害。</div>`
+      return
+    }
+    const atkStats = calcStats(atkForm.baseStats, atk.points, atk.natureEn)
+    const defStats = calcStats(defForm.baseStats, def.points, def.natureEn)
+    const eff = typeEffectiveness(move.type, defForm.types)
+    const isPhysical = move.category === 'physical'
+    const { statMult, dmgMult } = itemAttackMult(atk.itemEn, move.category, eff)
+    const attackStat = Math.floor((isPhysical ? atkStats.atk : atkStats.spa) * statMult)
+    let defenseStat = isPhysical ? defStats.def : defStats.spd
+    if (def.itemEn === 'Assault Vest' && !isPhysical) defenseStat = Math.floor(defenseStat * 1.5)
+    const weather = (dmgOptionsEl.querySelector('#dmgWeather') as HTMLSelectElement).value
+    let weatherMult = 1
+    if (weather === 'sun') weatherMult = move.type === 'fire' ? 1.5 : move.type === 'water' ? 0.5 : 1
+    if (weather === 'rain') weatherMult = move.type === 'water' ? 1.5 : move.type === 'fire' ? 0.5 : 1
+    const screenOn = (dmgOptionsEl.querySelector('#dmgScreen') as HTMLInputElement).checked
+    const doubles = (dmgOptionsEl.querySelector('#dmgDoubles') as HTMLInputElement).checked
+    const screenMult = screenOn ? (doubles ? 2 / 3 : 0.5) : 1
+    const otherMult =
+      Number((dmgOptionsEl.querySelector('#dmgOtherMult') as HTMLInputElement).value) || 1
+    const result = calcDamage({
+      attackStat,
+      defenseStat,
+      power: move.power,
+      defenderHp: defStats.hp,
+      stab: atkForm.types.includes(move.type),
+      effectiveness: eff,
+      crit: (dmgOptionsEl.querySelector('#dmgCrit') as HTMLInputElement).checked,
+      burn: (dmgOptionsEl.querySelector('#dmgBurn') as HTMLInputElement).checked && isPhysical,
+      weatherMult,
+      itemMult: dmgMult,
+      otherMult: screenMult * otherMult,
+      attackStage: Number((dmgOptionsEl.querySelector('#dmgAtkStage') as HTMLSelectElement).value),
+      defenseStage: Number((dmgOptionsEl.querySelector('#dmgDefStage') as HTMLSelectElement).value),
+    })
+    const legality = moveLegality(move.nameEn, atkChampionsMoves)
+    const effText =
+      eff === 0 ? '无效（×0）' : eff === 0.25 ? '效果微弱 ×0.25' : eff === 0.5 ? '效果不好 ×0.5' : eff === 1 ? '效果一般 ×1' : eff === 2 ? '效果绝佳 ×2' : '效果绝佳 ×4'
+    dmgResultEl.innerHTML = `
+      <div class="calc-result">
+        <div><strong>${esc(atk.detail.nameZh ?? atk.detail.nameEn)}</strong> 的 <strong>${esc(move.nameZh ?? move.nameEn)}</strong> 打 <strong>${esc(def.detail.nameZh ?? def.detail.nameEn)}</strong>
+          <span class="calc-badge ${legality.status === 'battle-verified' ? 'verified' : legality.status === 'core-listed' ? 'core' : 'unverified'}">${esc(legality.label)}</span>
+        </div>
+        <div class="calc-damage-big" style="margin-top:8px">${result.min} – ${result.max}</div>
+        <div class="calc-damage-sub">占防守方 HP ${result.minPct}% – ${result.maxPct}%（防守方 HP ${defStats.hp}）· ${effText}${atkForm.types.includes(move.type) ? ' · 本系加成 ×1.5' : ''}</div>
+        <div class="calc-damage-sub">${result.hitsToKo === null ? '无法造成伤害（属性无效）。' : result.hitsToKo === 1 ? '可一击击败（按最低伤害计）。' : `约 ${result.hitsToKo} 次攻击击败（按最高伤害计，忽略回复与随机数）。`}</div>
+        ${move.power !== null ? `<div class="calc-damage-sub">威力 ${move.power} · ${isPhysical ? '物理' : '特殊'} · ${TYPE_ZH[move.type] ?? move.type}属性 · 命中 ${move.accuracy ?? '—'} · 优先度 ${move.priority >= 0 ? `+${move.priority}` : move.priority}</div>` : ''}
+        <p class="calc-note" style="margin-top:8px">合法性说明：招式列表取自主系列习得表；「M9 实战出现」以 championsbattledata.com 的 M9 双打数据为准，「核心表收录」为本站手工整理。最终以游戏内习得表为准。</p>
+      </div>`
+  }
+
+  /* ---------------- 能力值 ---------------- */
+
+  const statsResultEl = panelsEl.querySelector('#statsResult') as HTMLElement
+  const statsPicker = createPicker(panelsEl.querySelector('#statsPicker') as HTMLElement, {
+    title: '宝可梦',
+    showNature: true,
+    showPoints: true,
+    showItem: true,
+    showAbility: false,
+    moveSlots: 0,
+    onChange: renderStats,
+  })
+
+  function renderStats(): void {
+    const s = statsPicker.state
+    const form = currentForm(s.detail, s.formKey)
+    if (!s.detail || !form) {
+      statsResultEl.innerHTML = ''
+      return
+    }
+    const errors = validatePoints(s.points)
+    const final = calcStats(form.baseStats, s.points, s.natureEn)
+    // 道具对最终能力值的直接修正（专爱系列 / 突击背心；进化奇石需未进化，暂不自动算）
+    let speNote = ''
+    let atkNote = ''
+    let spaNote = ''
+    let spdNote = ''
+    let spe = final.spe
+    let atk = final.atk
+    let spa = final.spa
+    let spd = final.spd
+    if (s.itemEn === 'Choice Scarf') { spe = Math.floor(spe * 1.5); speNote = '（专爱围巾 ×1.5）' }
+    if (s.itemEn === 'Choice Band') { atk = Math.floor(atk * 1.5); atkNote = '（专爱头带 ×1.5）' }
+    if (s.itemEn === 'Choice Specs') { spa = Math.floor(spa * 1.5); spaNote = '（专爱眼镜 ×1.5）' }
+    if (s.itemEn === 'Assault Vest') { spd = Math.floor(spd * 1.5); spdNote = '（突击背心 ×1.5）' }
+    const rows: Array<[string, number, number, string]> = [
+      ['HP', form.baseStats.hp, final.hp, ''],
+      ['攻击', form.baseStats.atk, atk, atkNote],
+      ['防御', form.baseStats.def, final.def, ''],
+      ['特攻', form.baseStats.spa, spa, spaNote],
+      ['特防', form.baseStats.spd, spd, spdNote],
+      ['速度', form.baseStats.spe, spe, speNote],
+    ]
+    statsResultEl.innerHTML = `
+      <table class="calc-stat-table">
+        <thead><tr><th>能力</th><th>种族值</th><th>点数</th><th>最终值</th></tr></thead>
+        <tbody>
+          ${rows
+            .map(
+              ([label, base, value, note], i) => `
+            <tr><td>${label}</td><td>${base}</td><td>${s.points[STAT_LABELS[i][0]]}</td>
+            <td><strong>${value}</strong> ${note ? `<span class="calc-note">${esc(note)}</span>` : ''}</td></tr>`,
+            )
+            .join('')}
+        </tbody>
+      </table>
+      ${errors.length > 0 ? `<p class="calc-error" style="margin-top:8px">${errors.map(esc).join('；')}</p>` : `<p class="calc-note" style="margin-top:8px">点数合计 ${pointsTotal(s.points)} / 66。性格：${esc(s.natureEn)}。</p>`}
+      <p class="calc-note">自验：轰擂金刚猩（种族 100/125/90/60/70/85）固执、点数 32/32/0/0/0/2 → HP 207 / 攻击 194 / 防御 110 / 特攻 72 / 特防 90 / 速度 107。</p>
+      <button type="button" class="secondary" id="statsExample">填入自验示例（轰擂金刚猩）</button>`
+    const exBtn = statsResultEl.querySelector('#statsExample') as HTMLButtonElement
+    exBtn.addEventListener('click', () => {
+      statsPicker.state.points = { hp: 32, atk: 32, def: 0, spa: 0, spd: 0, spe: 2 }
+      statsPicker.state.natureEn = 'Adamant'
+      void statsPicker.selectSpecies(812) // 轰擂金刚猩
+    })
+  }
+
+  /* ---------------- 速度线 ---------------- */
+
+  const speedResultEl = panelsEl.querySelector('#speedResult') as HTMLElement
+  const speedPicker = createPicker(panelsEl.querySelector('#speedPicker') as HTMLElement, {
+    title: '宝可梦',
+    showNature: true,
+    showPoints: true,
+    showItem: false,
+    showAbility: false,
+    moveSlots: 0,
+    onChange: renderSpeed,
+  })
+
+  function renderSpeed(): void {
+    const s = speedPicker.state
+    const form = currentForm(s.detail, s.formKey)
+    if (!s.detail || !form) {
+      speedResultEl.innerHTML = ''
+      return
+    }
+    const natureMult =
+      NATURES.find((n) => n.en === s.natureEn)?.plus === 'spe'
+        ? 1.1
+        : NATURES.find((n) => n.en === s.natureEn)?.minus === 'spe'
+          ? 0.9
+          : 1
+    const mySpeed = calcSpeed(form.baseStats.spe, s.points.spe, natureMult)
+    const targets = [100, 110, 120, 130, 140, 150, 160, 180, 200]
+    speedResultEl.innerHTML = `
+      <div class="calc-result">
+        <div>当前速度：<strong>${mySpeed}</strong>（种族 ${form.baseStats.spe} · 速度点数 ${s.points.spe} · 性格倍率 ×${natureMult}）</div>
+        <table class="calc-stat-table">
+          <thead><tr><th>想超过的目标速度</th><th>加速性格需点数</th><th>中性需点数</th><th>减速性格需点数</th></tr></thead>
+          <tbody>
+            ${targets
+              .map((t) => {
+                const a = pointsToOutspeed(t, form.baseStats.spe, 1.1)
+                const b = pointsToOutspeed(t, form.baseStats.spe, 1)
+                const c = pointsToOutspeed(t, form.baseStats.spe, 0.9)
+                const cell = (v: number | null): string => (v === null ? '超不出' : String(v))
+                return `<tr><td>${t}</td><td>${cell(a)}</td><td>${cell(b)}</td><td>${cell(c)}</td></tr>`
+              })
+              .join('')}
+          </tbody>
+        </table>
+        <p class="calc-note" style="margin-top:8px">“超过”指最终速度严格大于目标。顺风下速度 ×2，戏法空间内速度慢的先出手，专爱围巾 ×1.5——这些不在上表内，请自行换算。</p>
+      </div>`
+  }
+
+  /* ---------------- 数据对比 ---------------- */
+
+  const cmpResultEl = panelsEl.querySelector('#cmpResult') as HTMLElement
+  const cmpA = createPicker(panelsEl.querySelector('#cmpA') as HTMLElement, {
+    title: '宝可梦 A',
+    showNature: true,
+    showPoints: true,
+    showItem: false,
+    showAbility: false,
+    moveSlots: 0,
+    onChange: renderCompare,
+  })
+  const cmpB = createPicker(panelsEl.querySelector('#cmpB') as HTMLElement, {
+    title: '宝可梦 B',
+    showNature: true,
+    showPoints: true,
+    showItem: false,
+    showAbility: false,
+    moveSlots: 0,
+    onChange: renderCompare,
+  })
+
+  function renderCompare(): void {
+    const a = cmpA.state
+    const b = cmpB.state
+    const fa = currentForm(a.detail, a.formKey)
+    const fb = currentForm(b.detail, b.formKey)
+    if (!a.detail || !fa || !b.detail || !fb) {
+      cmpResultEl.innerHTML = '<p class="calc-note">请先选好 A、B 两只宝可梦。</p>'
+      return
+    }
+    const sa = calcStats(fa.baseStats, a.points, a.natureEn)
+    const sb = calcStats(fb.baseStats, b.points, b.natureEn)
+    const maxBase = 180
+    const aName = a.detail.nameZh ?? a.detail.nameEn
+    const bName = b.detail.nameZh ?? b.detail.nameEn
+    const matchup = (atkTypes: string[], defTypes: string[]): string =>
+      atkTypes
+        .map((t) => `${TYPE_ZH[t] ?? t} ×${typeEffectiveness(t, defTypes)}`)
+        .join('、')
+    cmpResultEl.innerHTML = `
+      <table class="calc-stat-table">
+        <thead><tr><th>能力</th><th>${esc(aName)} 种族 / 最终</th><th></th><th>${esc(bName)} 种族 / 最终</th></tr></thead>
+        <tbody>
+          ${STAT_LABELS.map(([k, label]) => {
+            const baseA = fa.baseStats[k]
+            const baseB = fb.baseStats[k]
+            const finA = sa[k]
+            const finB = sb[k]
+            return `<tr><td>${label}</td>
+              <td>${baseA} / <strong>${finA}</strong> <span class="calc-bar" style="width:${Math.round((finA / maxBase) * 60)}px"></span></td>
+              <td>${finA > finB ? '＞' : finA < finB ? '＜' : '='}</td>
+              <td>${baseB} / <strong>${finB}</strong> <span class="calc-bar" style="width:${Math.round((finB / maxBase) * 60)}px"></span></td></tr>`
+          }).join('')}
+        </tbody>
+      </table>
+      <p class="calc-note" style="margin-top:8px">属性克制：${esc(aName)} 打 ${esc(bName)}：${esc(matchup(fa.types, fb.types))}；${esc(bName)} 打 ${esc(aName)}：${esc(matchup(fb.types, fa.types))}。</p>`
+  }
+
+  /* ---------------- 打击联防盲点 ---------------- */
+
+  const covSlotsEl = panelsEl.querySelector('#covSlots') as HTMLElement
+  const covResultEl = panelsEl.querySelector('#covResult') as HTMLElement
+  const covPickers: Array<ReturnType<typeof createPicker>> = []
+  for (let i = 0; i < 6; i++) {
+    const slot = document.createElement('div')
+    slot.id = `covSlot${i}`
+    covSlotsEl.appendChild(slot)
+    covPickers.push(
+      createPicker(slot, {
+        title: `队伍成员 ${i + 1}`,
+        showNature: false,
+        showPoints: false,
+        showItem: false,
+        showAbility: false,
+        moveSlots: 0,
+        onChange: renderCoverage,
+      }),
+    )
+  }
+
+  function renderCoverage(): void {
+    const members: CoverageMember[] = []
+    for (const p of covPickers) {
+      const form = currentForm(p.state.detail, p.state.formKey)
+      if (p.state.detail && form) {
+        members.push({ nameZh: p.state.detail.nameZh ?? p.state.detail.nameEn, types: form.types })
+      }
+    }
+    if (members.length === 0) {
+      covResultEl.innerHTML = '<p class="calc-note">先在上方加入至少一只宝可梦。</p>'
+      return
+    }
+    const rows = teamCoverage(members).sort((x, y) => y.maxMult - x.maxMult)
+    const quad = rows.filter((r) => r.maxMult >= 4)
+    const allWeak = rows.filter((r) => r.allWeak)
+    covResultEl.innerHTML = `
+      ${quad.length > 0 ? `<div class="calc-result"><strong>最高 ×4！</strong> 以下攻击属性能对队内某只造成 4 倍伤害：${quad.map((r) => `${TYPE_ZH[r.attackType] ?? r.attackType}（${esc(r.worstMembers.join('、'))}）`).join('、')}。请优先补联防。</div>` : '<div class="calc-result">没有 ×4 弱点，联防底子不错。</div>'}
+      ${allWeak.length > 0 ? `<p class="calc-note" style="margin-top:8px">全队弱点（全员都被 ≥2 倍克制）：${allWeak.map((r) => TYPE_ZH[r.attackType] ?? r.attackType).join('、')}。</p>` : ''}
+      <table class="calc-coverage-table">
+        <thead><tr><th>攻击属性</th><th style="text-align:center">最高倍率</th><th>最怕的成员</th></tr></thead>
+        <tbody>
+          ${rows
+            .map(
+              (r) => `
+            <tr class="${r.maxMult >= 4 ? 'quad' : ''}">
+              <td><img class="calc-type-icon" src="${typeIcon(r.attackType)}" alt="${esc(TYPE_ZH[r.attackType] ?? r.attackType)}" loading="lazy" onerror="this.style.display='none'"> ${esc(TYPE_ZH[r.attackType] ?? r.attackType)}</td>
+              <td class="mult">×${r.maxMult}</td>
+              <td>${esc(r.worstMembers.join('、'))}</td>
+            </tr>`,
+            )
+            .join('')}
+        </tbody>
+      </table>`
+  }
+
+  /* ---------------- 队伍编辑 ---------------- */
+
+  const teamSlotsEl = panelsEl.querySelector('#teamSlots') as HTMLElement
+  const teamWarnEl = panelsEl.querySelector('#teamWarn') as HTMLElement
+  const teamExportEl = panelsEl.querySelector('#teamExport') as HTMLTextAreaElement
+  const teamPickers: Array<ReturnType<typeof createPicker>> = []
+  for (let i = 0; i < 6; i++) {
+    const slot = document.createElement('div')
+    teamSlotsEl.appendChild(slot)
+    teamPickers.push(
+      createPicker(slot, {
+        title: `成员 ${i + 1}`,
+        showNature: true,
+        showPoints: true,
+        showItem: true,
+        showAbility: true,
+        moveSlots: 4,
+        onChange: renderTeamWarn,
+      }),
+    )
+  }
+
+  function renderTeamWarn(): void {
+    const megaCount = teamPickers.filter((p) => {
+      const form = currentForm(p.state.detail, p.state.formKey)
+      return form?.isMega
+    }).length
+    teamWarnEl.innerHTML =
+      megaCount > 1
+        ? `<p class="calc-error" style="margin-top:8px">超级进化位超了：队里有 ${megaCount} 只超级进化，每场对战至多一只可以超级进化。</p>`
+        : ''
+  }
+
+  ;(panelsEl.querySelector('#teamExportBtn') as HTMLButtonElement).addEventListener(
+    'click',
+    () => {
+      const members: ShowdownMember[] = []
+      for (const p of teamPickers) {
+        const s = p.state
+        const form = currentForm(s.detail, s.formKey)
+        if (!s.detail || !form) continue
+        members.push({
+          speciesEn: s.detail.nameEn,
+          formSuffix: formSuffix(form.key, toSlug(s.detail.nameEn)),
+          itemEn: s.itemEn || undefined,
+          abilityEn: s.abilityEn || undefined,
+          natureEn: s.natureEn,
+          points: s.points,
+          movesEn: s.moves.filter(Boolean),
+        })
+      }
+      if (members.length === 0) {
+        teamExportEl.value = ''
+        teamExportEl.placeholder = '队伍还是空的：先在上方选至少一只宝可梦。'
+        return
+      }
+      teamExportEl.value = exportShowdown(members)
+      teamExportEl.select()
+      if (navigator.clipboard) {
+        void navigator.clipboard.writeText(teamExportEl.value).catch(() => undefined)
+      }
+    },
+  )
+
+  // 初始渲染
+  void recomputeDamage()
+}

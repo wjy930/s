@@ -1,0 +1,613 @@
+/**
+ * 常用资料静态数据 — 属性相克 / 性格 / 能力等级 / 优先度 / 状态 / 天气 / 场地 / 规则速记。
+ * 全部为第九世代标准规则。属性相克以 18 个标准属性为准（无 Stellar）。
+ *
+ * 招式合法性说明（重要）：
+ * - CHAMPIONS_CORE_MOVES 是手工整理的「核心招式参考表」，约 130 个在公开
+ *   对战数据中常见的招式。界面上只能标注为「核心表收录」，绝不能写成
+ *   「宝冠军可学」——本站未逐一在游戏内验证，表中没有的招式不代表不可学。
+ * - 更强的验证来自运行时：pokeapi.ts 的 fetchChampionsMoves() 会拉取
+ *   championsbattledata.com 的 M9 实战数据（该宝可梦前 10 招式），
+ *   出现在其中的招式可标注「M9 实战出现」。
+ */
+
+export interface TypeInfo {
+  en: string
+  zh: string
+  /** OP.GG CDN 官方宝冠军属性图标（裸 .svg，CORS *）。stellar 无图标，不在此列。 */
+  icon: string
+}
+
+const OPGG_TYPE_ICON = (t: string): string =>
+  `https://s-stats-platform-cdn.op.gg/pokemon/images/type/${t}.svg`
+
+export const TYPES: TypeInfo[] = [
+  { en: 'normal', zh: '一般', icon: OPGG_TYPE_ICON('normal') },
+  { en: 'fire', zh: '火', icon: OPGG_TYPE_ICON('fire') },
+  { en: 'water', zh: '水', icon: OPGG_TYPE_ICON('water') },
+  { en: 'electric', zh: '电', icon: OPGG_TYPE_ICON('electric') },
+  { en: 'grass', zh: '草', icon: OPGG_TYPE_ICON('grass') },
+  { en: 'ice', zh: '冰', icon: OPGG_TYPE_ICON('ice') },
+  { en: 'fighting', zh: '格斗', icon: OPGG_TYPE_ICON('fighting') },
+  { en: 'poison', zh: '毒', icon: OPGG_TYPE_ICON('poison') },
+  { en: 'ground', zh: '地面', icon: OPGG_TYPE_ICON('ground') },
+  { en: 'flying', zh: '飞行', icon: OPGG_TYPE_ICON('flying') },
+  { en: 'psychic', zh: '超能力', icon: OPGG_TYPE_ICON('psychic') },
+  { en: 'bug', zh: '虫', icon: OPGG_TYPE_ICON('bug') },
+  { en: 'rock', zh: '岩石', icon: OPGG_TYPE_ICON('rock') },
+  { en: 'ghost', zh: '幽灵', icon: OPGG_TYPE_ICON('ghost') },
+  { en: 'dragon', zh: '龙', icon: OPGG_TYPE_ICON('dragon') },
+  { en: 'dark', zh: '恶', icon: OPGG_TYPE_ICON('dark') },
+  { en: 'steel', zh: '钢', icon: OPGG_TYPE_ICON('steel') },
+  { en: 'fairy', zh: '妖精', icon: OPGG_TYPE_ICON('fairy') },
+]
+
+export const TYPE_ZH: Record<string, string> = Object.fromEntries(
+  TYPES.map((t) => [t.en, t.zh]),
+)
+
+export const TYPE_EN_LIST: string[] = TYPES.map((t) => t.en)
+
+/** 攻击方属性 → 2 倍 / 0.5 倍 / 无效的防守方属性（第九世代标准相克表）。 */
+const SUPER: Record<string, string[]> = {
+  normal: [],
+  fire: ['bug', 'steel', 'grass', 'ice'],
+  water: ['ground', 'rock', 'fire'],
+  electric: ['flying', 'water'],
+  grass: ['ground', 'rock', 'water'],
+  ice: ['flying', 'ground', 'grass', 'dragon'],
+  fighting: ['normal', 'rock', 'steel', 'ice', 'dark'],
+  poison: ['grass', 'fairy'],
+  ground: ['poison', 'rock', 'steel', 'fire', 'electric'],
+  flying: ['fighting', 'bug', 'grass'],
+  psychic: ['fighting', 'poison'],
+  bug: ['grass', 'psychic', 'dark'],
+  rock: ['flying', 'bug', 'fire', 'ice'],
+  ghost: ['ghost', 'psychic'],
+  dragon: ['dragon'],
+  dark: ['ghost', 'psychic'],
+  steel: ['rock', 'ice', 'fairy'],
+  fairy: ['fighting', 'dragon', 'dark'],
+}
+
+const NOT_VERY: Record<string, string[]> = {
+  normal: ['rock', 'steel'],
+  fire: ['rock', 'fire', 'water', 'dragon'],
+  water: ['water', 'grass', 'dragon'],
+  electric: ['grass', 'electric', 'dragon'],
+  grass: ['flying', 'poison', 'bug', 'steel', 'fire', 'grass', 'dragon'],
+  ice: ['steel', 'fire', 'water', 'ice'],
+  fighting: ['flying', 'poison', 'bug', 'psychic', 'fairy'],
+  poison: ['poison', 'ground', 'rock', 'ghost'],
+  ground: ['bug', 'grass'],
+  flying: ['rock', 'steel', 'electric'],
+  psychic: ['steel', 'psychic'],
+  bug: ['fighting', 'flying', 'poison', 'ghost', 'steel', 'fire', 'fairy'],
+  rock: ['fighting', 'ground', 'steel'],
+  ghost: ['dark'],
+  dragon: ['steel'],
+  dark: ['fighting', 'dark', 'fairy'],
+  steel: ['steel', 'fire', 'water', 'electric'],
+  fairy: ['poison', 'steel', 'fire'],
+}
+
+const NO_EFFECT: Record<string, string[]> = {
+  normal: ['ghost'],
+  fire: [],
+  water: [],
+  electric: ['ground'],
+  grass: [],
+  ice: [],
+  fighting: ['ghost'],
+  poison: ['steel'],
+  ground: ['flying'],
+  flying: [],
+  psychic: ['dark'],
+  bug: [],
+  rock: [],
+  ghost: ['normal'],
+  dragon: ['fairy'],
+  dark: [],
+  steel: [],
+  fairy: [],
+}
+
+/** 完整 18×18 相克表：TYPE_CHART[攻击][防守] = 倍率。 */
+export const TYPE_CHART: Record<string, Record<string, number>> = {}
+for (const atk of TYPE_EN_LIST) {
+  TYPE_CHART[atk] = {}
+  for (const def of TYPE_EN_LIST) {
+    let m = 1
+    if (SUPER[atk]?.includes(def)) m = 2
+    else if (NOT_VERY[atk]?.includes(def)) m = 0.5
+    else if (NO_EFFECT[atk]?.includes(def)) m = 0
+    TYPE_CHART[atk][def] = m
+  }
+}
+
+/** 单属性攻击对（至多双属性）防守方的总倍率。 */
+export function typeEffectiveness(
+  attackType: string,
+  defenderTypes: string[],
+): number {
+  let m = 1
+  for (const def of defenderTypes) {
+    m *= TYPE_CHART[attackType]?.[def] ?? 1
+  }
+  return m
+}
+
+/* ------------------------------------------------------------------ */
+/* 性格                                                                  */
+/* ------------------------------------------------------------------ */
+
+export interface NatureInfo {
+  en: string
+  zh: string
+  /** 提升的能力（hp 除外），无则为 null（中性性格）。 */
+  plus: string | null
+  minus: string | null
+}
+
+export const NATURES: NatureInfo[] = [
+  { en: 'Hardy', zh: '勤奋', plus: null, minus: null },
+  { en: 'Lonely', zh: '孤僻', plus: 'atk', minus: 'def' },
+  { en: 'Brave', zh: '勇敢', plus: 'atk', minus: 'spe' },
+  { en: 'Adamant', zh: '固执', plus: 'atk', minus: 'spa' },
+  { en: 'Naughty', zh: '顽皮', plus: 'atk', minus: 'spd' },
+  { en: 'Bold', zh: '大胆', plus: 'def', minus: 'atk' },
+  { en: 'Docile', zh: '坦率', plus: null, minus: null },
+  { en: 'Relaxed', zh: '悠闲', plus: 'def', minus: 'spe' },
+  { en: 'Impish', zh: '淘气', plus: 'def', minus: 'spa' },
+  { en: 'Lax', zh: '乐天', plus: 'def', minus: 'spd' },
+  { en: 'Timid', zh: '胆小', plus: 'spe', minus: 'atk' },
+  { en: 'Hasty', zh: '急躁', plus: 'spe', minus: 'def' },
+  { en: 'Serious', zh: '认真', plus: null, minus: null },
+  { en: 'Jolly', zh: '爽朗', plus: 'spe', minus: 'spa' },
+  { en: 'Naive', zh: '天真', plus: 'spe', minus: 'spd' },
+  { en: 'Modest', zh: '内敛', plus: 'spa', minus: 'atk' },
+  { en: 'Mild', zh: '慢吞吞', plus: 'spa', minus: 'def' },
+  { en: 'Quiet', zh: '冷静', plus: 'spa', minus: 'spe' },
+  { en: 'Bashful', zh: '害羞', plus: null, minus: null },
+  { en: 'Rash', zh: '浮躁', plus: 'spa', minus: 'spd' },
+  { en: 'Calm', zh: '温和', plus: 'spd', minus: 'atk' },
+  { en: 'Gentle', zh: '自大', plus: 'spd', minus: 'def' },
+  { en: 'Sassy', zh: '大胆', plus: 'spd', minus: 'spe' },
+  { en: 'Careful', zh: '慎重', plus: 'spd', minus: 'spa' },
+  { en: 'Quirky', zh: '古怪', plus: null, minus: null },
+]
+
+export const NATURE_MAP: Record<string, NatureInfo> = Object.fromEntries(
+  NATURES.map((n) => [n.en, n]),
+)
+
+/* ------------------------------------------------------------------ */
+/* 能力等级 / 优先度 / 异常状态 / 天气 / 场地                              */
+/* ------------------------------------------------------------------ */
+
+/** 能力等级 -6…+6 对攻击/防御/特攻/特防/速度的倍率（向下取整在计算器里做）。 */
+export const STAT_STAGE_MULT: Record<number, number> = {
+  '-6': 2 / 8,
+  '-5': 2 / 7,
+  '-4': 2 / 6,
+  '-3': 2 / 5,
+  '-2': 2 / 4,
+  '-1': 2 / 3,
+  '0': 1,
+  '1': 3 / 2,
+  '2': 4 / 2,
+  '3': 5 / 2,
+  '4': 6 / 2,
+  '5': 7 / 2,
+  '6': 8 / 2,
+}
+
+/** 命中率 / 闪避率等级倍率。 */
+export const ACC_STAGE_MULT: Record<number, number> = {
+  '-6': 3 / 9,
+  '-5': 3 / 8,
+  '-4': 3 / 7,
+  '-3': 3 / 6,
+  '-2': 3 / 5,
+  '-1': 3 / 4,
+  '0': 1,
+  '1': 4 / 3,
+  '2': 5 / 3,
+  '3': 6 / 3,
+  '4': 7 / 3,
+  '5': 8 / 3,
+  '6': 9 / 3,
+}
+
+export interface PriorityRow {
+  priority: number
+  movesZh: string
+  note: string
+}
+
+/** 招式优先度（第九世代）。同优先度内按速度决定出手顺序。 */
+export const PRIORITY_TABLE: PriorityRow[] = [
+  { priority: 5, movesZh: '帮助', note: '让队友本回合招式威力 ×1.5' },
+  { priority: 4, movesZh: '守住 / 看穿 / 屏障类 / 广域防守 / 快速防守', note: '先制防御类招式' },
+  { priority: 3, movesZh: '击掌奇袭', note: '仅出场首回合可用' },
+  { priority: 2, movesZh: '神速 / 交换场地 / 跟我来 / 愤怒粉 / 迎头一击', note: '迎头一击仅首回合可用' },
+  { priority: 1, movesZh: '电光一闪 / 水流喷射 / 子弹拳 / 影子偷袭 / 冰砾 / 真空波 / 突袭', note: '突袭仅对手用攻击招式时成功' },
+  { priority: 0, movesZh: '绝大多数招式', note: '按速度决定顺序' },
+  { priority: -1, movesZh: '延后（雪崩 / 报复）', note: '受到伤害后威力翻倍' },
+  { priority: -3, movesZh: '吸取拳', note: '蓄力后攻击' },
+  { priority: -4, movesZh: '雪崩 / 报复', note: '受到伤害后威力翻倍的先制度 -4 招式' },
+  { priority: -5, movesZh: '诅咒 / 掉包', note: '诅咒（非幽灵系为攻击+防御提升）；掉包交换双方道具' },
+  { priority: -6, movesZh: '吼叫 / 吹飞', note: '强制对手换下场' },
+  { priority: -7, movesZh: '戏法空间', note: '5 回合内速度慢的先出手' },
+]
+
+export interface StatusRow {
+  nameZh: string
+  nameEn: string
+  effect: string
+}
+
+export const STATUS_TABLE: StatusRow[] = [
+  { nameZh: '灼伤', nameEn: 'Burn', effect: '物理招式威力 ×0.5；每回合结束损失最大 HP 的 1/16' },
+  { nameZh: '中毒', nameEn: 'Poison', effect: '每回合结束损失最大 HP 的 1/8' },
+  { nameZh: '剧毒', nameEn: 'Badly Poisoned', effect: '每回合损失量递增（1/16、2/16、3/16……）' },
+  { nameZh: '麻痹', nameEn: 'Paralysis', effect: '速度 ×0.5；每回合 25% 无法行动' },
+  { nameZh: '睡眠', nameEn: 'Sleep', effect: '1–3 回合无法行动（提早醒来除外）；睡着时可用梦话、打鼾' },
+  { nameZh: '冰冻', nameEn: 'Freeze', effect: '无法行动；受到火属性招式攻击或使用火属性招式时解冻' },
+  { nameZh: '混乱', nameEn: 'Confusion', effect: '1–4 回合，33% 概率攻击自己（威力 40 的无属性物理招式）' },
+  { nameZh: '着迷', nameEn: 'Infatuation', effect: '50% 概率无法行动；换下场或对手离场后解除' },
+  { nameZh: '畏缩', nameEn: 'Flinch', effect: '本回合无法行动；仅当对手后出手且招式带畏缩效果时触发' },
+  { nameZh: '诅咒（幽灵系）', nameEn: 'Curse', effect: '每回合损失最大 HP 的 1/4；换下场后解除' },
+]
+
+export interface WeatherRow {
+  nameZh: string
+  nameEn: string
+  effect: string
+  note: string
+}
+
+/**
+ * 天气名称注意：「大晴天」是招式名，不是天气名。
+ * 天气统一叫 晴天 / 雨天 / 沙暴 / 雪天；原始天气另列。
+ */
+export const WEATHER_TABLE: WeatherRow[] = [
+  {
+    nameZh: '晴天',
+    nameEn: 'Harsh Sunlight / Sunny Day',
+    effect: '火属性招式威力 ×1.5，水属性 ×0.5；日光束无需蓄力；太阳之力等特性触发',
+    note: '由大晴天招式、干旱特性等引发，持续 5 回合（炽热岩石 8 回合）',
+  },
+  {
+    nameZh: '雨天',
+    nameEn: 'Rain',
+    effect: '水属性招式威力 ×1.5，火属性 ×0.5；打雷、暴风必定命中；太阳之力等特性失效',
+    note: '由求雨招式、降雨特性等引发，持续 5 回合（潮湿岩石 8 回合）',
+  },
+  {
+    nameZh: '沙暴',
+    nameEn: 'Sandstorm',
+    effect: '岩石属性宝可梦特防 ×1.5；钢 / 岩石 / 地面属性以外每回合损失最大 HP 的 1/16',
+    note: '由沙暴招式、扬沙特性等引发；太阳光束等不受影响',
+  },
+  {
+    nameZh: '雪天',
+    nameEn: 'Snow',
+    effect: '冰属性宝可梦防御 ×1.5；冰雹伤害机制已改为雪天（第九世代）',
+    note: '由雪景招式、降雪特性等引发；暴风雪在雪天必定命中',
+  },
+]
+
+export const PRIMAL_WEATHER_TABLE: WeatherRow[] = [
+  {
+    nameZh: '大日照',
+    nameEn: 'Extremely Harsh Sunlight',
+    effect: '水属性招式完全无效；火属性招式威力 ×1.5',
+    note: '原始固拉多的终结之地特性引发的原始天气，不会被普通天气覆盖',
+  },
+  {
+    nameZh: '大雨',
+    nameEn: 'Heavy Rain',
+    effect: '火属性招式完全无效；水属性招式威力 ×1.5',
+    note: '原始盖欧卡的始源之海特性引发的原始天气',
+  },
+  {
+    nameZh: '乱流',
+    nameEn: 'Strong Winds',
+    effect: '飞行属性宝可梦不受效果绝佳的招式克制影响（无视弱点）',
+    note: '原始烈空坐的气闸特性引发的原始天气；离场即消失',
+  },
+]
+
+export interface TerrainRow {
+  nameZh: string
+  nameEn: string
+  effect: string
+}
+
+export const TERRAIN_TABLE: TerrainRow[] = [
+  { nameZh: '电气场地', nameEn: 'Electric Terrain', effect: '地面上的宝可梦电属性招式威力 ×1.3，且不会陷入睡眠' },
+  { nameZh: '青草场地', nameEn: 'Grassy Terrain', effect: '地面上的宝可梦草属性招式威力 ×1.3，每回合恢复最大 HP 的 1/16；地震等招式威力 ×0.5' },
+  { nameZh: '薄雾场地', nameEn: 'Misty Terrain', effect: '地面上的宝可梦不会陷入异常状态；龙属性招式威力 ×0.5' },
+  { nameZh: '精神场地', nameEn: 'Psychic Terrain', effect: '地面上的宝可梦超能力招式威力 ×1.3，且不会受到优先度招式攻击' },
+]
+
+export interface RuleRow {
+  title: string
+  body: string
+}
+
+export const CHAMPIONS_RULES: RuleRow[] = [
+  { title: '等级', body: '对战统一按 50 级计算（宝可梦实际等级高于 50 级时下调，低于时不变）。' },
+  { title: '能力点数', body: '每项 0–32 点，六项合计 66 点；无个体值。HP = 种族值 + 75 + 点数；其他 = (种族值 + 20 + 点数) × 性格修正（1.1 / 0.9 / 1）。' },
+  { title: '赛季 / 规则', body: '当前赛季 M9，规则 M-D（2026-12-04 实测数据时点；规则与禁赛名单以游戏内公告为准）。' },
+  { title: '超级进化', body: '每场对战至多一只宝可梦可以超级进化；超级进化后种族值、属性、特性按 Mega 形态计算。' },
+  { title: '排位形式', body: '排位以双打为主，另有单打；使用率数据来自 Pokémon HOME 官方排位数据。' },
+  { title: '习得表', body: '本站图鉴习得表来自 PokeAPI，是主系列游戏的习得表，不是宝冠军习得表；宝冠军招式合法性请以游戏内为准。' },
+]
+
+/* ------------------------------------------------------------------ */
+/* 计算器用道具                                                          */
+/* ------------------------------------------------------------------ */
+
+export interface HeldItemInfo {
+  en: string
+  zh: string
+  /** 计算器里的作用类别。 */
+  kind:
+    | 'none'
+    | 'damage-mult' // 伤害倍率（如生命宝珠）
+    | 'atk-mult' // 攻击类倍率（专爱头带）
+    | 'spa-mult'
+    | 'spe-mult'
+    | 'spd-mult' // 突击背心
+    | 'def-mult' // 进化奇石（仅未进化）
+    | 'other'
+  mult: number
+  desc: string
+}
+
+export const HELD_ITEMS: HeldItemInfo[] = [
+  { en: '', zh: '无道具', kind: 'none', mult: 1, desc: '—' },
+  { en: 'Life Orb', zh: '生命宝珠', kind: 'damage-mult', mult: 1.3, desc: '招式威力 ×1.3，每次攻击后损失最大 HP 的 1/10' },
+  { en: 'Choice Band', zh: '专爱头带', kind: 'atk-mult', mult: 1.5, desc: '物攻 ×1.5，只能使用同一个招式' },
+  { en: 'Choice Specs', zh: '专爱眼镜', kind: 'spa-mult', mult: 1.5, desc: '特攻 ×1.5，只能使用同一个招式' },
+  { en: 'Choice Scarf', zh: '专爱围巾', kind: 'spe-mult', mult: 1.5, desc: '速度 ×1.5，只能使用同一个招式' },
+  { en: 'Assault Vest', zh: '突击背心', kind: 'spd-mult', mult: 1.5, desc: '特防 ×1.5，只能使用攻击招式' },
+  { en: 'Eviolite', zh: '进化奇石', kind: 'def-mult', mult: 1.5, desc: '未进化的宝可梦防御、特防 ×1.5' },
+  { en: 'Expert Belt', zh: '达人腰带', kind: 'damage-mult', mult: 1.2, desc: '效果绝佳时招式威力 ×1.2（计算器按效果绝佳时估算）' },
+  { en: 'Muscle Band', zh: '力量头带', kind: 'damage-mult', mult: 1.1, desc: '物理招式威力 ×1.1' },
+  { en: 'Wise Glasses', zh: '博识眼镜', kind: 'damage-mult', mult: 1.1, desc: '特殊招式威力 ×1.1' },
+  { en: 'Focus Sash', zh: '气势披带', kind: 'other', mult: 1, desc: '满 HP 时受到致命伤害保留 1 点 HP' },
+  { en: 'Leftovers', zh: '剩饭', kind: 'other', mult: 1, desc: '每回合恢复最大 HP 的 1/16' },
+  { en: 'Rocky Helmet', zh: '凸凸头盔', kind: 'other', mult: 1, desc: '受到接触类招式攻击时，对手损失最大 HP 的 1/6' },
+  { en: 'Weakness Policy', zh: '弱点保险', kind: 'other', mult: 1, desc: '受到效果绝佳招式攻击时，攻击、特攻各 +2 级' },
+  { en: 'Light Clay', zh: '光之黏土', kind: 'other', mult: 1, desc: '光墙、反射壁持续时间延长至 8 回合' },
+  { en: 'Safety Goggles', zh: '防尘护目镜', kind: 'other', mult: 1, desc: '不受天气伤害与粉末类招式影响' },
+  { en: 'Mental Herb', zh: '心灵香草', kind: 'other', mult: 1, desc: '一次性解除挑衅、着迷、再来一次等状态' },
+  { en: 'Sitrus Berry', zh: '文柚果', kind: 'other', mult: 1, desc: 'HP 低于一半时恢复最大 HP 的 1/4' },
+]
+
+/* ------------------------------------------------------------------ */
+/* 核心招式参考表（手工整理）                                            */
+/* ------------------------------------------------------------------ */
+
+export interface CoreMove {
+  en: string
+  zh: string
+}
+
+export const CHAMPIONS_CORE_MOVES: CoreMove[] = [
+  { en: 'Protect', zh: '守住' },
+  { en: 'Fake Out', zh: '击掌奇袭' },
+  { en: 'Follow Me', zh: '跟我来' },
+  { en: 'Rage Powder', zh: '愤怒粉' },
+  { en: 'Tailwind', zh: '顺风' },
+  { en: 'Trick Room', zh: '戏法空间' },
+  { en: 'Wide Guard', zh: '广域防守' },
+  { en: 'Helping Hand', zh: '帮助' },
+  { en: 'Ally Switch', zh: '交换场地' },
+  { en: 'Taunt', zh: '挑衅' },
+  { en: 'Encore', zh: '再来一次' },
+  { en: 'Will-O-Wisp', zh: '鬼火' },
+  { en: 'Thunder Wave', zh: '电磁波' },
+  { en: 'Toxic', zh: '剧毒' },
+  { en: 'Spore', zh: '蘑菇孢子' },
+  { en: 'Sleep Powder', zh: '催眠粉' },
+  { en: 'Yawn', zh: '哈欠' },
+  { en: 'Leech Seed', zh: '寄生种子' },
+  { en: 'Substitute', zh: '替身' },
+  { en: 'Swords Dance', zh: '剑舞' },
+  { en: 'Nasty Plot', zh: '诡计' },
+  { en: 'Dragon Dance', zh: '龙之舞' },
+  { en: 'Calm Mind', zh: '冥想' },
+  { en: 'Bulk Up', zh: '健美' },
+  { en: 'Quiver Dance', zh: '蝶舞' },
+  { en: 'Agility', zh: '高速移动' },
+  { en: 'Iron Defense', zh: '铁壁' },
+  { en: 'Shell Smash', zh: '破壳' },
+  { en: 'Belly Drum', zh: '腹鼓' },
+  { en: 'Shift Gear', zh: '换挡' },
+  { en: 'Recover', zh: '自我再生' },
+  { en: 'Roost', zh: '羽栖' },
+  { en: 'Slack Off', zh: '偷懒' },
+  { en: 'Synthesis', zh: '光合作用' },
+  { en: 'Moonlight', zh: '月光' },
+  { en: 'Morning Sun', zh: '晨光' },
+  { en: 'Wish', zh: '许愿' },
+  { en: 'Pollen Puff', zh: '花粉团' },
+  { en: 'Draining Kiss', zh: '吸取之吻' },
+  { en: 'Giga Drain', zh: '终极吸取' },
+  { en: 'Leech Life', zh: '吸血' },
+  { en: 'Drain Punch', zh: '吸取拳' },
+  { en: 'Horn Leech', zh: '木角' },
+  { en: 'Wood Hammer', zh: '木槌' },
+  { en: 'Grassy Glide', zh: '青草滑梯' },
+  { en: 'Leaf Blade', zh: '叶刃' },
+  { en: 'Power Whip', zh: '强力鞭打' },
+  { en: 'Seed Bomb', zh: '种子炸弹' },
+  { en: 'Energy Ball', zh: '能量球' },
+  { en: 'Leaf Storm', zh: '飞叶风暴' },
+  { en: 'Solar Beam', zh: '日光束' },
+  { en: 'Grass Knot', zh: '打草结' },
+  { en: 'Bullet Seed', zh: '种子机关枪' },
+  { en: 'Flare Blitz', zh: '闪焰冲锋' },
+  { en: 'Fire Blast', zh: '大字爆炎' },
+  { en: 'Flamethrower', zh: '喷射火焰' },
+  { en: 'Fire Punch', zh: '火焰拳' },
+  { en: 'Heat Wave', zh: '热风' },
+  { en: 'Overheat', zh: '过热' },
+  { en: 'Lava Plume', zh: '熔岩风暴' },
+  { en: 'Flame Charge', zh: '蓄能焰袭' },
+  { en: 'Hydro Pump', zh: '水炮' },
+  { en: 'Surf', zh: '冲浪' },
+  { en: 'Scald', zh: '热水' },
+  { en: 'Waterfall', zh: '攀瀑' },
+  { en: 'Liquidation', zh: '水流裂破' },
+  { en: 'Aqua Jet', zh: '水流喷射' },
+  { en: 'Flip Turn', zh: '快速折返' },
+  { en: 'Muddy Water', zh: '浊流' },
+  { en: 'Origin Pulse', zh: '根源波动' },
+  { en: 'Thunderbolt', zh: '十万伏特' },
+  { en: 'Thunder', zh: '打雷' },
+  { en: 'Volt Switch', zh: '伏特替换' },
+  { en: 'Wild Charge', zh: '疯狂伏特' },
+  { en: 'Thunder Punch', zh: '雷电拳' },
+  { en: 'Electroweb', zh: '电网' },
+  { en: 'Discharge', zh: '放电' },
+  { en: 'Ice Beam', zh: '冰冻光束' },
+  { en: 'Blizzard', zh: '暴风雪' },
+  { en: 'Ice Punch', zh: '冰冻拳' },
+  { en: 'Icicle Crash', zh: '冰柱坠击' },
+  { en: 'Ice Shard', zh: '冰砾' },
+  { en: 'Freeze-Dry', zh: '冷冻干燥' },
+  { en: 'Triple Axel', zh: '三旋击' },
+  { en: 'Icicle Spear', zh: '冰锥' },
+  { en: 'Earthquake', zh: '地震' },
+  { en: 'Earth Power', zh: '大地之力' },
+  { en: 'High Horsepower', zh: '十万马力' },
+  { en: 'Bulldoze', zh: '重踏' },
+  { en: 'Drill Run', zh: '直冲钻' },
+  { en: 'Stomping Tantrum', zh: '跺脚' },
+  { en: 'Close Combat', zh: '近身战' },
+  { en: 'Brick Break', zh: '瓦割' },
+  { en: 'Low Kick', zh: '下盘踢' },
+  { en: 'Superpower', zh: '蛮力' },
+  { en: 'Body Press', zh: '扑击' },
+  { en: 'Focus Blast', zh: '真气弹' },
+  { en: 'Aura Sphere', zh: '波导弹' },
+  { en: 'Vacuum Wave', zh: '真空波' },
+  { en: 'Mach Punch', zh: '音速拳' },
+  { en: 'Brave Bird', zh: '勇鸟猛攻' },
+  { en: 'Hurricane', zh: '暴风' },
+  { en: 'Air Slash', zh: '空气斩' },
+  { en: 'Acrobatics', zh: '杂技' },
+  { en: 'Dual Wingbeat', zh: '双翼' },
+  { en: 'Drill Peck', zh: '啄钻' },
+  { en: 'Psychic', zh: '精神强念' },
+  { en: 'Psyshock', zh: '精神冲击' },
+  { en: 'Zen Headbutt', zh: '意念头锤' },
+  { en: 'Expanding Force', zh: '广域战力' },
+  { en: 'Stored Power', zh: '辅助力量' },
+  { en: 'Trick', zh: '戏法' },
+  { en: 'Light Screen', zh: '光墙' },
+  { en: 'Reflect', zh: '反射壁' },
+  { en: 'Shadow Ball', zh: '影子球' },
+  { en: 'Shadow Claw', zh: '影子钩爪' },
+  { en: 'Shadow Sneak', zh: '影子偷袭' },
+  { en: 'Phantom Force', zh: '潜灵奇袭' },
+  { en: 'Poltergeist', zh: '灵骚' },
+  { en: 'Draco Meteor', zh: '流星群' },
+  { en: 'Dragon Claw', zh: '龙爪' },
+  { en: 'Dragon Pulse', zh: '龙之波动' },
+  { en: 'Outrage', zh: '逆鳞' },
+  { en: 'Dragon Darts', zh: '龙箭' },
+  { en: 'Dragon Tail', zh: '龙尾' },
+  { en: 'Crunch', zh: '咬碎' },
+  { en: 'Knock Off', zh: '拍落' },
+  { en: 'Sucker Punch', zh: '突袭' },
+  { en: 'Throat Chop', zh: '地狱突刺' },
+  { en: 'Dark Pulse', zh: '恶之波动' },
+  { en: 'Foul Play', zh: '欺诈' },
+  { en: 'Lash Out', zh: '发泄不满' },
+  { en: 'Iron Head', zh: '铁头' },
+  { en: 'Flash Cannon', zh: '加农光炮' },
+  { en: 'Steel Beam', zh: '钢炮' },
+  { en: 'Gyro Ball', zh: '陀螺球' },
+  { en: 'Heavy Slam', zh: '重磅冲撞' },
+  { en: 'Moonblast', zh: '月亮之力' },
+  { en: 'Dazzling Gleam', zh: '魔法闪耀' },
+  { en: 'Play Rough', zh: '嬉闹' },
+  { en: 'Spirit Break', zh: '灵魂冲击' },
+  { en: 'Rock Slide', zh: '岩崩' },
+  { en: 'Stone Edge', zh: '尖石攻击' },
+  { en: 'Rock Blast', zh: '岩石爆击' },
+  { en: 'Power Gem', zh: '力量宝石' },
+  { en: 'Stealth Rock', zh: '隐形岩' },
+  { en: 'Sludge Bomb', zh: '污泥炸弹' },
+  { en: 'Sludge Wave', zh: '污泥波' },
+  { en: 'Gunk Shot', zh: '垃圾射击' },
+  { en: 'Poison Jab', zh: '毒击' },
+  { en: 'Toxic Spikes', zh: '毒菱' },
+  { en: 'Bug Buzz', zh: '虫鸣' },
+  { en: 'X-Scissor', zh: '十字剪' },
+  { en: 'U-turn', zh: '急速折返' },
+  { en: 'First Impression', zh: '迎头一击' },
+  { en: 'Lunge', zh: '猛扑' },
+  { en: 'Extreme Speed', zh: '神速' },
+  { en: 'Quick Attack', zh: '电光一闪' },
+  { en: 'Double-Edge', zh: '舍身冲撞' },
+  { en: 'Body Slam', zh: '泰山压顶' },
+  { en: 'Hyper Voice', zh: '巨声' },
+  { en: 'Boomburst', zh: '爆音波' },
+  { en: 'Explosion', zh: '大爆炸' },
+  { en: 'Self-Destruct', zh: '自爆' },
+  { en: 'Hyper Beam', zh: '破坏光线' },
+  { en: 'Giga Impact', zh: '终极冲击' },
+  { en: 'Meteor Beam', zh: '陨石光束' },
+  { en: 'Thunder Fang', zh: '雷电牙' },
+  { en: 'Fire Fang', zh: '火焰牙' },
+  { en: 'Ice Fang', zh: '冰冻牙' },
+  { en: 'Poison Fang', zh: '毒牙' },
+  { en: 'Psychic Fangs', zh: '精神之牙' },
+  { en: 'Fire Spin', zh: '火焰旋涡' },
+  { en: 'Whirlpool', zh: '漩涡' },
+  { en: 'Infestation', zh: '纠缠' },
+  { en: 'Sand Tomb', zh: '流沙地狱' },
+  { en: 'Wrap', zh: '紧束' },
+  { en: 'Perish Song', zh: '灭亡之歌' },
+  { en: 'Destiny Bond', zh: '同命' },
+  { en: 'Haze', zh: '黑雾' },
+  { en: 'Clear Smog', zh: '清除之烟' },
+  { en: 'Rapid Spin', zh: '高速旋转' },
+  { en: 'Parting Shot', zh: '抛下狠话' },
+  { en: 'Memento', zh: '临别礼物' },
+  { en: 'Healing Wish', zh: '治愈之愿' },
+  { en: 'Lunar Dance', zh: '月亮之舞' },
+  { en: 'Skill Swap', zh: '特性互换' },
+  { en: 'Role Play', zh: '扮演' },
+  { en: 'Worry Seed', zh: '烦恼种子' },
+  { en: 'Gastro Acid', zh: '胃液' },
+  { en: 'Soak', zh: '浸水' },
+  { en: 'Magic Room', zh: '魔术空间' },
+  { en: 'Wonder Room', zh: '奇妙空间' },
+  { en: 'Gravity', zh: '重力' },
+  { en: 'Sunny Day', zh: '大晴天' },
+  { en: 'Rain Dance', zh: '求雨' },
+  { en: 'Sandstorm', zh: '沙暴' },
+  { en: 'Snowscape', zh: '雪景' },
+  { en: 'Electric Terrain', zh: '电气场地' },
+  { en: 'Grassy Terrain', zh: '青草场地' },
+  { en: 'Misty Terrain', zh: '薄雾场地' },
+  { en: 'Psychic Terrain', zh: '精神场地' },
+]
+
+/** 核心表按英文名索引（去重后约 190 条，以导出集合为准）。 */
+export const CHAMPIONS_CORE_MOVE_SET: Set<string> = new Set(
+  CHAMPIONS_CORE_MOVES.map((m) => m.en.toLowerCase()),
+)
+
+export const CHAMPIONS_CORE_MOVE_ZH: Record<string, string> = {}
+for (const m of CHAMPIONS_CORE_MOVES) {
+  if (!CHAMPIONS_CORE_MOVE_ZH[m.en]) CHAMPIONS_CORE_MOVE_ZH[m.en] = m.zh
+}

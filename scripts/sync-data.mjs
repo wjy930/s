@@ -1,0 +1,1119 @@
+#!/usr/bin/env node
+/**
+ * 数据同步脚本 — 从三个高手队伍来源拉取最新队伍，写入 src/data/seed/。
+ *
+ * 来源（见 docs/data-sources.md，2026-12-04 实测）：
+ *  1. MetaPulse — https://metapulse.minim-labs.app/en/usage/vgc-reg-md/teams
+ *     列表页枚举队伍 slug，详情页解析 <pre id="paste"> 里的完整 Showdown 文本
+ *     + 胜率 / 对局数 / 使用人数。无 JSON API，无 CORS，只能构建时拉取。
+ *  2. poch.ms — https://poch.ms/en/leaderboard
+ *     从 Next.js flight payload（self.__next_f）提取队伍 JSON。
+ *     注意：poch 不公布能力点数，队伍的 points 记为未知（UI 显示“未公布”）。
+ *  3. pokemonchamp.club — https://www.pokemonchamp.club/en/teams/ + /page/N/
+ *     列表页枚举队伍 id 与元数据（赛制/名次/更新日期/租借码），详情页解析
+ *     member-card（道具/特性/性格/能力点数/招式）。必须发浏览器 UA（默认
+ *     curl UA 会 403）。绝对不碰 /api/（robots.txt 明确禁止）。
+ *
+ * 中文名：构建时查 PokeAPI 的 names[]（zh-hans）做映射，查不到用英文原文
+ * 并记入 zhUnmapped。映射结果缓存在 _zh-name-cache.json，重复运行不再重复请求。
+ *
+ * 校验：每队恰好 6 只；能力点数每项 0–32、合计 66——只在来源公布时校验，
+ * 来源没公布的字段绝不编造，存为未知。校验失败的队伍跳过并记入 _sync-status.json。
+ *
+ * 输出：src/data/seed/teams.json、_sync-status.json、_zh-name-cache.json。
+ * 用法：npm run sync-data
+ */
+
+import { mkdir, readFile, writeFile } from 'node:fs/promises'
+import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+const root = join(dirname(fileURLToPath(import.meta.url)), '..')
+const seedDir = join(root, 'src', 'data', 'seed')
+const generatedAt = new Date().toISOString()
+
+const BROWSER_UA =
+  'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36'
+const FETCH_TIMEOUT_MS = 30_000
+
+const failures = { metapulse: [], poch: [], pokemonchamp: [] }
+function fail(source, message) {
+  failures[source].push(message)
+  console.warn(`[sync-data:${source}] ${message}`)
+}
+
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
+
+/** 带超时与重试的文本抓取。 */
+async function fetchText(url, { ua = BROWSER_UA, retries = 2 } = {}) {
+  let lastError
+  for (let attempt = 0; attempt <= retries; attempt++) {
+    try {
+      const ctrl = new AbortController()
+      const timer = setTimeout(() => ctrl.abort(), FETCH_TIMEOUT_MS)
+      try {
+        const res = await fetch(url, {
+          headers: { 'User-Agent': ua, Accept: 'text/html,application/json,*/*' },
+          signal: ctrl.signal,
+        })
+        if (!res.ok) throw new Error(`HTTP ${res.status}`)
+        return await res.text()
+      } finally {
+        clearTimeout(timer)
+      }
+    } catch (e) {
+      lastError = e
+      if (attempt < retries) await sleep(800 * (attempt + 1))
+    }
+  }
+  throw lastError
+}
+
+/** 带超时与重试的 JSON 抓取（PokeAPI 用）。404 返回 null。同一 URL 只请求一次。 */
+const fetchJsonCache = new Map()
+async function fetchJson(url, { retries = 2 } = {}) {
+  if (fetchJsonCache.has(url)) return fetchJsonCache.get(url)
+  let lastError
+  for (let attempt = 0; attempt <= retries; attempt++) {
+    try {
+      const ctrl = new AbortController()
+      const timer = setTimeout(() => ctrl.abort(), FETCH_TIMEOUT_MS)
+      try {
+        const res = await fetch(url, { signal: ctrl.signal })
+        if (res.status === 404) {
+          fetchJsonCache.set(url, null)
+          return null
+        }
+        if (!res.ok) throw new Error(`HTTP ${res.status}`)
+        const data = await res.json()
+        fetchJsonCache.set(url, data)
+        return data
+      } finally {
+        clearTimeout(timer)
+      }
+    } catch (e) {
+      lastError = e
+      if (attempt < retries) await sleep(600 * (attempt + 1))
+    }
+  }
+  throw lastError
+}
+
+function decodeEntities(s) {
+  return s
+    .replace(/&amp;/g, '&')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;|&apos;/g, "'")
+    .replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(Number(n)))
+    .replace(/&#x([0-9a-fA-F]+);/g, (_, n) => String.fromCodePoint(parseInt(n, 16)))
+}
+
+function slugifyEnglish(name) {
+  return name
+    .toLowerCase()
+    .replace(/[’']/g, '')
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+}
+
+// ---------------------------------------------------------------------------
+// 中文名映射（PokeAPI names[] zh-hans，带磁盘缓存）
+// ---------------------------------------------------------------------------
+
+const NAME_CACHE_FILE = join(seedDir, '_zh-name-cache.json')
+/** @type {Record<string, Record<string, string | null>>} */
+let nameCache = { species: {}, item: {}, ability: {}, nature: {}, move: {} }
+
+async function loadNameCache() {
+  try {
+    const raw = await readFile(NAME_CACHE_FILE, 'utf8')
+    const parsed = JSON.parse(raw)
+    for (const k of Object.keys(nameCache)) {
+      if (parsed[k] && typeof parsed[k] === 'object') nameCache[k] = parsed[k]
+    }
+    console.log('[sync-data] 已加载中文名缓存')
+  } catch {
+    // 首次运行无缓存文件，正常。
+  }
+}
+
+async function saveNameCache() {
+  // 只落盘查到的中文名：查不到的 null 不写盘——PokeAPI 偶发 404 会把
+  // “暂时查不到”写死；下次运行重查即可（未命中项只有一百来个，成本可忽略）。
+  const positive = {}
+  for (const [kind, map] of Object.entries(nameCache)) {
+    positive[kind] = {}
+    for (const [key, value] of Object.entries(map)) {
+      if (value) positive[kind][key] = value
+    }
+  }
+  await writeFile(NAME_CACHE_FILE, JSON.stringify(positive, null, 2) + '\n', 'utf8')
+}
+
+const POKEAPI_KIND_PATH = {
+  species: 'pokemon-species',
+  item: 'item',
+  ability: 'ability',
+  nature: 'nature',
+  move: 'move',
+}
+
+/**
+ * 查一个英文名的中文名。返回中文名，或 null（查不到 / 无中文译名）。
+ * key 是用于缓存与请求的标识（物种可用图鉴编号，招式/道具等用 slug）。
+ * 只有拿到确定结果（查到译名、或 404/无中文名）才写缓存；网络异常不缓存，
+ * 避免一次抖动把“查不到”永久写死。
+ */
+async function zhName(kind, key) {
+  if (key in nameCache[kind]) return nameCache[kind][key]
+  let zh = null
+  let definitive = false
+  try {
+    const data = await fetchJson(`https://pokeapi.co/api/v2/${POKEAPI_KIND_PATH[kind]}/${key}`)
+    definitive = true
+    if (data && Array.isArray(data.names)) {
+      const hit = data.names.find(
+        (n) => n.language && n.language.name.toLowerCase() === 'zh-hans',
+      )
+      if (hit) zh = hit.name
+    }
+  } catch (e) {
+    console.warn(`[sync-data] PokeAPI ${kind}/${key} 查询失败（不缓存）：${e.message}`)
+  }
+  if (definitive) nameCache[kind][key] = zh // 内存去重用；落盘时见 saveNameCache 会去掉 null
+  return zh
+}
+
+/** 物种中文名：优先用图鉴编号（无歧义），否则用英文名 slug 逐段回退。 */
+async function zhSpeciesName(speciesEn, dexNum) {
+  if (dexNum) {
+    const zh = await zhName('species', String(dexNum))
+    if (zh) return zh
+  }
+  return (await speciesInfo(speciesEn)).zh
+}
+
+/**
+ * 物种信息（中文名 + 全国图鉴编号），形态后缀逐段剥离重试，
+ * 如 charizard-mega-y → charizard。供 names.json 生成用。
+ */
+async function speciesInfo(speciesEn) {
+  let slug = slugifyEnglish(speciesEn)
+  // 形态后缀逐段剥离重试：charizard-mega-y → charizard-mega → charizard
+  for (let i = 0; i < 5 && slug; i++) {
+    const data = await fetchJson(`https://pokeapi.co/api/v2/pokemon-species/${slug}`)
+    if (data) {
+      const hit = (data.names ?? []).find(
+        (n) => n.language && n.language.name.toLowerCase() === 'zh-hans',
+      )
+      return { zh: hit ? hit.name : null, id: typeof data.id === 'number' ? data.id : 0 }
+    }
+    const cut = slug.lastIndexOf('-')
+    if (cut <= 0) break
+    slug = slug.slice(0, cut)
+  }
+  // 最后尝试去掉全部连字符（如 sirfetch-d → sirfetchd）
+  const flat = slugifyEnglish(speciesEn).replace(/-/g, '')
+  if (flat && flat !== slugifyEnglish(speciesEn)) {
+    const data = await fetchJson(`https://pokeapi.co/api/v2/pokemon-species/${flat}`)
+    if (data) {
+      const hit = (data.names ?? []).find(
+        (n) => n.language && n.language.name.toLowerCase() === 'zh-hans',
+      )
+      return { zh: hit ? hit.name : null, id: typeof data.id === 'number' ? data.id : 0 }
+    }
+  }
+  return { zh: null, id: 0 }
+}
+
+/** 简单并发池：对 tasks 依次执行 worker，限制并发数。 */
+async function runPool(tasks, concurrency, worker) {
+  const queue = [...tasks]
+  const runners = Array.from({ length: concurrency }, async () => {
+    while (queue.length > 0) {
+      const task = queue.shift()
+      await worker(task)
+    }
+  })
+  await Promise.all(runners)
+}
+
+// ---------------------------------------------------------------------------
+// 形态 / 超级进化判定
+// ---------------------------------------------------------------------------
+
+/** 只有洗翠形态的物种（Showdown 名无后缀，仍须标“洗翠的样子”）。 */
+const HISUI_ONLY = new Set([
+  'sneasler',
+  'basculegion',
+  'overqwil',
+  'wyrdeer',
+  'kleavor',
+  'ursaluna',
+  'enamorus',
+])
+
+/** 已知形态后缀 → 中文形态名。 */
+const FORM_SUFFIX_ZH = {
+  'mega-x': '超级进化X',
+  'mega-y': '超级进化Y',
+  alola: '阿罗拉的样子',
+  galar: '伽勒尔的样子',
+  hisui: '洗翠的样子',
+  paldea: '帕底亚的样子',
+  'rapid-strike': '连击流',
+  'single-strike': '一击流',
+  'dawn-wings': '拂晓之翼',
+  'dusk-mane': '黄昏之鬃',
+  ultra: '究极形态',
+  eternamax: '无极巨那',
+  gmax: '超极巨化',
+  heat: '加热形态',
+  wash: '清洗形态',
+  frost: '结冰形态',
+  fan: '旋转形态',
+  mow: '切割形态',
+  f: '雌性',
+  m: '雄性',
+}
+
+/**
+ * 从英文名推断形态。返回 { speciesEn, form?, isMega? }。
+ * 未知后缀时不猜形态，保留完整英文名。
+ */
+function parseForm(speciesEnRaw) {
+  const raw = speciesEnRaw.trim()
+  // "Mega Charizard Y" / "Mega Golisopod"（pokemonchamp.club 的写法）
+  const megaPrefix = raw.match(/^Mega\s+(.+?)(?:\s+([XYZ]))?$/)
+  if (megaPrefix) {
+    return {
+      speciesEn: megaPrefix[1],
+      form: megaPrefix[2] ? `超级进化${megaPrefix[2]}` : '超级进化',
+      isMega: true,
+    }
+  }
+  // "Basculegion (Male)" / "Indeedee(Female)" / "Basculegion (F)"
+  const genderMatch = raw.match(/^(.*?)\s*\((F|M|Male|Female)\)$/)
+  if (genderMatch) {
+    const g = genderMatch[2]
+    return {
+      speciesEn: genderMatch[1].trim(),
+      form: g === 'F' || g === 'Female' ? '雌性' : '雄性',
+      isMega: false,
+    }
+  }
+  const lower = raw.toLowerCase()
+  for (const [suffix, formZh] of Object.entries(FORM_SUFFIX_ZH)) {
+    if (lower.endsWith(`-${suffix}`)) {
+      const base = raw.slice(0, raw.length - suffix.length - 1)
+      return {
+        speciesEn: base,
+        form: formZh,
+        isMega: suffix === 'mega-x' || suffix === 'mega-y',
+      }
+    }
+  }
+  if (HISUI_ONLY.has(lower)) {
+    return { speciesEn: raw, form: '洗翠的样子', isMega: false }
+  }
+  return { speciesEn: raw, form: undefined, isMega: false }
+}
+
+/** 从道具名判定超级进化（如 Charizardite Y、Greninjite、Greninja Mega Stone）。 */
+function megaFromItem(itemEn) {
+  if (!itemEn) return null
+  if (itemEn === 'Eviolite') return null // 进化奇石不是超级石
+  const m = itemEn.match(/ ([XY])$/)
+  if (/ite( [XY])?$/i.test(itemEn) || /mega stone$/i.test(itemEn)) {
+    return m ? `超级进化${m[1]}` : '超级进化'
+  }
+  return null
+}
+
+// ---------------------------------------------------------------------------
+// 能力点数
+// ---------------------------------------------------------------------------
+
+const STAT_KEYS = ['hp', 'atk', 'def', 'spa', 'spd', 'spe']
+const ZERO_POINTS = { hp: 0, atk: 0, def: 0, spa: 0, spd: 0, spe: 0 }
+
+function validPoints(p) {
+  if (!p) return false
+  let sum = 0
+  for (const k of STAT_KEYS) {
+    const v = p[k]
+    if (!Number.isInteger(v) || v < 0 || v > 32) return false
+    sum += v
+  }
+  return sum === 66
+}
+
+// ---------------------------------------------------------------------------
+// 成员归一化：英文原始数据 → TeamMember（含中文名映射）
+// ---------------------------------------------------------------------------
+
+/**
+ * 来源站点的名称写法修正（缩写/笔误/直译），只收录能确认的项；
+ * 不确定的原样保留并记入 zhUnmapped，绝不猜测。
+ * 招式：Help = Helping Hand（帮助）、Badly poisoned = Toxic（剧毒）、
+ * Kowtow = Kowtow Cleave（仆刀）、DD金勾臂 = Darkest Lariat（暗黑金勾臂）、
+ * Electro Beam = Electro Shot（电炮，桥龙专属）、Grassy Slide = Grassy Glide、
+ * Ironroller = Steel Roller（铁滚轮）、地狱突刺 = Throat Chop、
+ * Shadow Tag = Spirit Shackle（缝影，狙射树枭专属）、Sniper = Snipe Shot（狙击，千面避役专属）。
+ * 特性：Adatability = Adaptability（笔误）、Hazard Avoidance = Emergency Exit
+ * （危险回避）、Toxic Spikes = Toxic Debris（毒满地，格利莫拉特性被错写成招式名）、
+ * Rain = Drizzle（降雨）、诅咒之躯 = Cursed Body。
+ * 道具：King = King's Rock（王者之证，常配投掷）、凸凹头盔 = Rocky Helmet。
+ */
+const NAME_FIXES = {
+  move: {
+    Ironroller: 'Steel Roller',
+    'Grassy Slide': 'Grassy Glide',
+    'Electro Beam': 'Electro Shot',
+    DD金勾臂: 'Darkest Lariat',
+    Help: 'Helping Hand',
+    'Badly poisoned': 'Toxic',
+    Kowtow: 'Kowtow Cleave',
+    地狱突刺: 'Throat Chop',
+    'Shadow Tag': 'Spirit Shackle',
+    Sniper: 'Snipe Shot',
+  },
+  ability: {
+    Adatability: 'Adaptability',
+    'Hazard Avoidance': 'Emergency Exit',
+    'Toxic Spikes': 'Toxic Debris',
+    Rain: 'Drizzle',
+    诅咒之躯: 'Cursed Body',
+  },
+  item: {
+    King: "King's Rock",
+    凸凹头盔: 'Rocky Helmet',
+  },
+}
+
+/** 来源公布的能力点数无效（每项 0–32 但合计 ≠66，源站自己也标注数据存疑）时，
+ *  不展示错误数值，改按“未公布”处理；计数汇总到 _sync-status.json。 */
+const invalidPointsBySource = { metapulse: 0, poch: 0, pokemonchamp: 0 }
+
+/**
+ * @param raw { speciesEn, dexNum?, itemEn?, abilityEn?, natureEn?, points?, pointsUnknown?, movesEn }
+ */
+async function buildMember(raw) {
+  const { speciesEn, form, isMega: megaFromName } = parseForm(raw.speciesEn)
+  const unmapped = []
+
+  const speciesZh = (await zhSpeciesName(speciesEn, raw.dexNum)) ?? null
+  if (!speciesZh) unmapped.push(raw.speciesEn)
+
+  let itemZh
+  const itemEn = raw.itemEn ? (NAME_FIXES.item[raw.itemEn] ?? raw.itemEn) : undefined
+  if (itemEn) {
+    itemZh = await zhName('item', slugifyEnglish(itemEn))
+    if (!itemZh) unmapped.push(itemEn)
+  }
+  const abilityEn = raw.abilityEn ? (NAME_FIXES.ability[raw.abilityEn] ?? raw.abilityEn) : undefined
+  let abilityZh
+  if (abilityEn) {
+    abilityZh = await zhName('ability', slugifyEnglish(abilityEn))
+    if (!abilityZh) unmapped.push(abilityEn)
+  }
+  let natureZh
+  if (raw.natureEn) {
+    natureZh = await zhName('nature', slugifyEnglish(raw.natureEn))
+    if (!natureZh) unmapped.push(raw.natureEn)
+  }
+  const movesEn = (raw.movesEn ?? []).map((mv) => NAME_FIXES.move[mv] ?? mv)
+  const movesZh = []
+  for (const mv of movesEn) {
+    const zh = await zhName('move', slugifyEnglish(mv))
+    movesZh.push(zh ?? mv)
+    if (!zh) unmapped.push(mv)
+  }
+
+  // 超级进化：优先道具判定（道具名含 X/Y 时能区分），其次物种名后缀。
+  const megaForm = megaFromItem(raw.itemEn)
+  const isMega = Boolean(megaForm || megaFromName)
+  const finalForm = megaForm ?? form
+
+  const member = {
+    speciesZh: speciesZh ?? speciesEn,
+    speciesEn,
+    ...(finalForm ? { form: finalForm } : {}),
+    ...(raw.itemEn ? { itemZh: itemZh ?? itemEn, itemEn } : {}),
+    ...(abilityEn ? { abilityZh: abilityZh ?? abilityEn, abilityEn } : {}),
+    ...(raw.natureEn
+      ? { natureZh: natureZh ?? raw.natureEn, natureEn: raw.natureEn }
+      : {}),
+    points: raw.pointsUnknown ? { ...ZERO_POINTS } : raw.points,
+    movesZh,
+    movesEn: [...movesEn],
+    ...(isMega ? { isMega: true } : {}),
+    ...(raw.pointsUnknown ? { pointsUnknown: true } : {}),
+    ...(unmapped.length > 0 ? { zhUnmapped: unmapped } : {}),
+  }
+  return member
+}
+
+/**
+ * 组装一支队伍并校验。校验失败返回 null（调用方记入 failures）。
+ * points 只在来源公布时校验；公布值无效（合计 ≠66）时该只按“未公布”处理，
+ * 队伍本身保留——招式/道具/特性/性格仍是有效信息。
+ */
+async function buildTeam({ id, title, format, source, rank, winRate, battles, players, rentalCode, regulation, updatedAt, rawMembers }) {
+  if (!Array.isArray(rawMembers) || rawMembers.length !== 6) {
+    fail(source, `${id}：成员数不是 6（${rawMembers?.length}），跳过`)
+    return null
+  }
+  for (const [i, m] of rawMembers.entries()) {
+    if (!m.speciesEn) {
+      fail(source, `${id}：第 ${i + 1} 只无物种名，跳过`)
+      return null
+    }
+    if (!Array.isArray(m.movesEn) || m.movesEn.length === 0 || m.movesEn.length > 4) {
+      fail(source, `${id}：${m.speciesEn} 招式数异常（${m.movesEn?.length}），跳过`)
+      return null
+    }
+    if (!m.pointsUnknown && !validPoints(m.points)) {
+      invalidPointsBySource[source]++
+      console.warn(
+        `[sync-data:${source}] ${id}：${m.speciesEn} 能力点数 ${JSON.stringify(m.points)} 合计≠66，按未公布处理`,
+      )
+      m.pointsUnknown = true
+      m.points = { ...ZERO_POINTS }
+    }
+  }
+  const members = []
+  for (const m of rawMembers) members.push(await buildMember(m))
+  return {
+    id,
+    title,
+    format,
+    source,
+    ...(rank ? { rank } : {}),
+    ...(winRate != null ? { winRate } : {}),
+    ...(battles != null ? { battles } : {}),
+    ...(players != null ? { players } : {}),
+    ...(rentalCode ? { rentalCode } : {}),
+    ...(regulation ? { regulation } : {}),
+    members,
+    updatedAt,
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Showdown 文本解析（MetaPulse <pre id="paste">）
+// ---------------------------------------------------------------------------
+
+const SHOWDOWN_STAT = { HP: 'hp', Atk: 'atk', Def: 'def', SpA: 'spa', SpD: 'spd', Spe: 'spe' }
+
+/** 解析一段 Showdown 文本为 rawMembers（pointsUnknown 表示来源未公布）。 */
+function parseShowdownPaste(paste) {
+  const blocks = paste
+    .split(/\n\s*\n/)
+    .map((b) => b.trim())
+    .filter(Boolean)
+  const members = []
+  for (const block of blocks) {
+    const lines = block.split('\n').map((l) => l.trim()).filter(Boolean)
+    if (lines.length === 0) continue
+    // 首行：Species @ Item / Species / Nickname (Species) @ Item
+    let first = lines[0]
+    let speciesEn = first
+    let itemEn
+    const nickMatch = first.match(/^.*\(([^()]*)\)\s*@\s*(.+)$/)
+    const atMatch = first.match(/^(.+?)\s*@\s*(.+)$/)
+    if (nickMatch) {
+      speciesEn = nickMatch[1].trim()
+      itemEn = nickMatch[2].trim()
+    } else if (atMatch) {
+      speciesEn = atMatch[1].trim()
+      itemEn = atMatch[2].trim()
+    }
+    let abilityEn
+    let natureEn
+    let points
+    let pointsUnknown = true
+    const movesEn = []
+    for (const line of lines.slice(1)) {
+      if (line.startsWith('Ability:')) abilityEn = line.slice('Ability:'.length).trim()
+      else if (/^(.+) Nature$/.test(line)) natureEn = line.replace(/ Nature$/, '').trim()
+      else if (line.startsWith('EVs:')) {
+        const p = { ...ZERO_POINTS }
+        let ok = false
+        for (const part of line.slice('EVs:'.length).split('/')) {
+          const m = part.trim().match(/^(\d+)\s+(HP|Atk|Def|SpA|SpD|Spe)$/)
+          if (m) {
+            p[SHOWDOWN_STAT[m[2]]] = Number(m[1])
+            ok = true
+          }
+        }
+        if (ok) {
+          points = p
+          pointsUnknown = false
+        }
+      } else if (line.startsWith('- ')) {
+        const mv = line.slice(2).trim()
+        if (mv) movesEn.push(mv)
+      }
+      // Level / IVs / Shiny / Tera Type 等行忽略
+    }
+    members.push({
+      speciesEn,
+      ...(itemEn ? { itemEn } : {}),
+      ...(abilityEn ? { abilityEn } : {}),
+      ...(natureEn ? { natureEn } : {}),
+      ...(pointsUnknown ? { pointsUnknown: true } : { points }),
+      movesEn,
+    })
+  }
+  return members
+}
+
+// ---------------------------------------------------------------------------
+// 来源 1：MetaPulse
+// ---------------------------------------------------------------------------
+
+async function fetchMetapulse() {
+  const teams = []
+  const listUrl = 'https://metapulse.minim-labs.app/en/usage/vgc-reg-md/teams'
+  let listHtml
+  try {
+    listHtml = await fetchText(listUrl)
+  } catch (e) {
+    fail('metapulse', `列表页抓取失败：${e.message}`)
+    return teams
+  }
+  const slugs = [
+    ...new Set(
+      [...listHtml.matchAll(/href="\/en\/usage\/vgc-reg-md\/teams\/([a-z0-9-]+)"/g)].map(
+        (m) => m[1],
+      ),
+    ),
+  ]
+  console.log(`[sync-data:metapulse] 列表页发现 ${slugs.length} 支队伍`)
+  const descriptors = []
+  for (const [i, slug] of slugs.entries()) {
+    const detailUrl = `https://metapulse.minim-labs.app/en/usage/vgc-reg-md/teams/${slug}`
+    try {
+      const html = await fetchText(detailUrl)
+      const pre = html.match(/<pre[^>]*id="paste"[^>]*>([\s\S]*?)<\/pre>/)
+      if (!pre) {
+        fail('metapulse', `${slug}：详情页无 <pre id="paste">，跳过`)
+        continue
+      }
+      const paste = decodeEntities(pre[1])
+      const rawMembers = parseShowdownPaste(paste)
+      const winMatch = html.match(/(\d+(?:\.\d+)?)% win/)
+      const gamesMatch = html.match(/(\d+)\s*players\s*·\s*(\d+)\s*games/)
+      descriptors.push({
+        id: `metapulse-${slug}`,
+        title: '',
+        format: 'double', // VGC 规则即双打
+        source: 'metapulse',
+        rank: i + 1,
+        winRate: winMatch ? Number(winMatch[1]) : undefined,
+        players: gamesMatch ? Number(gamesMatch[1]) : undefined,
+        battles: gamesMatch ? Number(gamesMatch[2]) : undefined,
+        regulation: 'M-D',
+        updatedAt: generatedAt,
+        rawMembers,
+      })
+    } catch (e) {
+      fail('metapulse', `${slug}：详情页抓取失败：${e.message}`)
+    }
+  }
+  return assembleTeams(descriptors)
+}
+
+/**
+ * 预取一批原始队伍涉及的全部中文名（并发 5，命中磁盘缓存的不再请求），
+ * 再逐支校验并组装。返回成功组装的 Team[]。
+ */
+async function prefetchZhNames(descriptors) {
+  const speciesKeys = new Map() // key: speciesEn|dexNum
+  const simpleKeys = new Set() // kind:key
+  for (const d of descriptors) {
+    for (const m of d.rawMembers ?? []) {
+      if (m.speciesEn) speciesKeys.set(`${m.speciesEn}|${m.dexNum ?? ''}`, m)
+      if (m.itemEn) simpleKeys.add(`item:${slugifyEnglish(m.itemEn)}`)
+      if (m.abilityEn) simpleKeys.add(`ability:${slugifyEnglish(m.abilityEn)}`)
+      if (m.natureEn) simpleKeys.add(`nature:${slugifyEnglish(m.natureEn)}`)
+      for (const mv of m.movesEn ?? []) simpleKeys.add(`move:${slugifyEnglish(mv)}`)
+    }
+  }
+  const tasks = [
+    ...[...speciesKeys.values()].map((m) => ({ type: 'species', member: m })),
+    ...[...simpleKeys].map((s) => {
+      const [kind, key] = s.split(':')
+      return { type: 'simple', kind, key }
+    }),
+  ]
+  await runPool(tasks, 5, async (t) => {
+    try {
+      if (t.type === 'species') {
+        await zhSpeciesName(t.member.speciesEn, t.member.dexNum)
+      } else {
+        await zhName(t.kind, t.key)
+      }
+    } catch (e) {
+      console.warn(`[sync-data] 中文名预取失败 ${t.type}: ${e.message}`)
+    }
+  })
+}
+
+/** 校验 + 组装一批原始队伍描述。 */
+async function assembleTeams(descriptors) {
+  await prefetchZhNames(descriptors)
+  const teams = []
+  for (const d of descriptors) {
+    const team = await buildTeam(d)
+    if (team) {
+      if (!team.title) team.title = team.members.map((m) => m.speciesZh).join('、')
+      teams.push(team)
+    }
+  }
+  return teams
+}
+
+// ---------------------------------------------------------------------------
+// 来源 2：poch.ms（Next.js flight payload）
+// ---------------------------------------------------------------------------
+
+/** 从指定位置做花括号配对扫描，返回完整 JSON 对象文本（含字符串转义处理）。 */
+function extractJsonObject(text, start) {
+  let depth = 0
+  let inStr = false
+  let esc = false
+  for (let i = start; i < text.length; i++) {
+    const ch = text[i]
+    if (inStr) {
+      if (esc) esc = false
+      else if (ch === '\\') esc = true
+      else if (ch === '"') inStr = false
+    } else if (ch === '"') {
+      inStr = true
+    } else if (ch === '{') {
+      depth++
+    } else if (ch === '}') {
+      depth--
+      if (depth === 0) return text.slice(start, i + 1)
+    }
+  }
+  return null
+}
+
+function pochMemberFromRaw(m) {
+  return {
+    speciesEn: m.name ?? m.slug ?? '',
+    dexNum: typeof m.num === 'number' ? m.num : undefined,
+    ...(m.item ? { itemEn: m.item } : {}),
+    ...(m.ability ? { abilityEn: m.ability } : {}),
+    ...(m.nature ? { natureEn: m.nature } : {}),
+    pointsUnknown: true, // poch 不公布能力点数，绝不编造
+    movesEn: Array.isArray(m.moves) ? m.moves.filter((x) => typeof x === 'string') : [],
+  }
+}
+
+function pochSignature(rawMembers) {
+  return rawMembers
+    .map(
+      (m) =>
+        `${m.speciesEn}|${m.itemEn ?? ''}|${m.abilityEn ?? ''}|${m.natureEn ?? ''}|${m.movesEn.join(',')}`,
+    )
+    .join(';')
+}
+
+async function fetchPoch() {
+  const descriptors = []
+  let html
+  try {
+    html = await fetchText('https://poch.ms/en/leaderboard')
+  } catch (e) {
+    fail('poch', `排行榜页抓取失败：${e.message}`)
+    return { teams: [], rawEntries: 0, deduped: 0, rosterOnly: 0 }
+  }
+  // 解码 Next.js flight payload：self.__next_f.push([1,"..."]) 里的 JS 字符串。
+  const chunks = []
+  const chunkRe = /self\.__next_f\.push\(\[1,"((?:[^"\\]|\\.)*)"\]\)/g
+  for (const m of html.matchAll(chunkRe)) {
+    try {
+      chunks.push(JSON.parse(`"${m[1]}"`))
+    } catch {
+      // 损坏的 chunk 直接跳过
+    }
+  }
+  const payload = chunks.join('')
+  const entryRe = /\{"id":"[^"]+","(?:event|handle)":/g
+  const seenEntryIds = new Set()
+  let rawEntries = 0
+  for (const m of payload.matchAll(entryRe)) {
+    const objText = extractJsonObject(payload, m.index)
+    if (!objText) continue
+    let entry
+    try {
+      entry = JSON.parse(objText)
+    } catch {
+      continue
+    }
+    if (seenEntryIds.has(entry.id)) continue
+    seenEntryIds.add(entry.id)
+    const rawList = Array.isArray(entry.team)
+      ? entry.team
+      : Array.isArray(entry.mons)
+        ? entry.mons
+        : null
+    if (!rawList || rawList.length !== 6) continue
+    rawEntries++
+    const rawMembers = rawList.map(pochMemberFromRaw)
+    const isTournament = Array.isArray(entry.team)
+    const rule = entry.rule === 'single' ? 'single' : 'double'
+    let title
+    if (isTournament) {
+      const event = String(entry.event ?? '赛事').trim()
+      title = `${event} · 第${entry.placement ?? '?'}名（${entry.player ?? '未知选手'}）`
+    } else {
+      const tier = entry.tier ? String(entry.tier) : '大师球'
+      title = `${String(entry.displayName ?? entry.handle ?? '未知选手').trim()} · ${tier}${rule === 'single' ? '单打' : '双打'}`
+    }
+    descriptors.push({
+      id: `poch-${entry.id}`,
+      title: title.slice(0, 80),
+      format: rule,
+      source: 'poch',
+      ...(isTournament && entry.placement ? { rank: entry.placement } : {}),
+      ...(entry.code ? { rentalCode: String(entry.code) } : {}),
+      ...(entry.format ? { regulation: String(entry.format) } : {}),
+      updatedAt: entry.date ? new Date(entry.date).toISOString() : generatedAt,
+      rawMembers,
+      _signature: pochSignature(rawMembers),
+    })
+  }
+  console.log(`[sync-data:poch] flight payload 解析出 ${rawEntries} 条队伍记录`)
+  // 同一构筑去重：优先保留带租借码的记录。
+  const bySignature = new Map()
+  let deduped = 0
+  for (const d of descriptors) {
+    const prev = bySignature.get(d._signature)
+    if (!prev) {
+      bySignature.set(d._signature, d)
+    } else {
+      deduped++
+      if (d.rentalCode && !prev.rentalCode) bySignature.set(d._signature, d)
+    }
+  }
+  const unique = [...bySignature.values()]
+  // 仅阵容队伍（X 帖只发了六只成员，未公布招式/特性/道具/性格）不是完整配置，
+  // 不进种子，单独计数，不记为失败。
+  let rosterOnly = 0
+  const full = unique.filter((d) => {
+    const ok = d.rawMembers.every((m) => Array.isArray(m.movesEn) && m.movesEn.length > 0)
+    if (!ok) rosterOnly++
+    return ok
+  })
+  for (const d of full) delete d._signature
+  const teams = await assembleTeams(full)
+  return { teams, rawEntries, deduped, rosterOnly }
+}
+
+
+// ---------------------------------------------------------------------------
+// 来源 3：pokemonchamp.club（浏览器 UA；只爬公开 HTML 队伍页，绝不碰 /api/）
+// ---------------------------------------------------------------------------
+
+const PCC_BASE = 'https://www.pokemonchamp.club'
+const PCC_LIST_META = /<article class="content-card team-list-card"[\s\S]*?<\/article>/g
+
+function parsePccListCard(cardHtml) {
+  const idMatch = cardHtml.match(/\/en\/teams\/(\d+)\//)
+  if (!idMatch) return null
+  const titleMatch = cardHtml.match(/<h3><a href="\/en\/teams\/\d+\/">([\s\S]*?)<\/a><\/h3>/)
+  const formatMatch =
+    cardHtml.match(/<span>Format<\/span><b>(Doubles|Singles)<\/b>/) ??
+    cardHtml.match(/team-season-badge">M-\d+ · (Doubles|Singles)</)
+  const rankMatch = cardHtml.match(/<span>Rank<\/span><(?:strong|b)>Rank (\d+)<\/(?:strong|b)>/)
+  const updatedMatch = cardHtml.match(/<span>Updated<\/span><b>([\d-]+)<\/b>/)
+  const rentalMatch = cardHtml.match(/team-rental[\s\S]*?<b>([A-Z0-9]{10})<\/b>/)
+  const playerMatch = cardHtml.match(/team-list-card__player[\s\S]*?data-no-i18n>([^<]+)</)
+  return {
+    id: idMatch[1],
+    title: titleMatch ? decodeEntities(titleMatch[1]).trim() : '',
+    format: formatMatch ? (formatMatch[1] === 'Singles' ? 'single' : 'double') : null,
+    rank: rankMatch ? Number(rankMatch[1]) : undefined,
+    updated: updatedMatch ? updatedMatch[1] : undefined,
+    rentalCode: rentalMatch ? rentalMatch[1] : undefined,
+    player: playerMatch ? playerMatch[1].trim() : undefined,
+  }
+}
+
+const PCC_EV_RE = {
+  hp: /HP\s*(\d+)/,
+  atk: /Attack\s*(\d+)/,
+  def: /Defense\s*(\d+)/,
+  spa: /Sp\. Atk\s*(\d+)/,
+  spd: /Sp\. Def\s*(\d+)/,
+  spe: /Speed\s*(\d+)/,
+}
+
+/** 解析详情页 HTML 为原始队伍描述（format/rank 等来自列表页元数据）。 */
+function parsePccDetail(html, meta) {
+  const heroMatch = html.match(/<section class="detail-hero team-hero"([^>]*)>/)
+  const heroAttrs = heroMatch ? heroMatch[1] : ''
+  const attr = (name) => {
+    const m = heroAttrs.match(new RegExp(`data-team-${name}="([^"]*)"`))
+    return m ? decodeEntities(m[1]) : undefined
+  }
+  const regulation = attr('regulation')
+  const dateStr = attr('date')
+  const winRateRaw = attr('win-rate')
+  const rankingRaw = attr('ranking')
+
+  const rentalMatch = html.match(/<div class="rental-box">[\s\S]*?<strong>([A-Z0-9]{10})<\/strong>/)
+  const rentalCode = rentalMatch ? rentalMatch[1] : meta.rentalCode
+
+  const titleRaw = attr('title') ?? meta.title
+  const title = titleRaw.replace(/\s*\|\s*《Pokémon Champions》.*$/, '').trim()
+
+  const rawMembers = []
+  for (const card of html.matchAll(/<article class="member-card"[^>]*>([\s\S]*?)<\/article>/g)) {
+    const body = card[1]
+    const nameMatch = body.match(/<h2><a[^>]*>([^<]+)<\/a><\/h2>/)
+    if (!nameMatch) continue
+    const field = (label) => {
+      const m = body.match(new RegExp(`<dt>${label}<\\/dt><dd>([^<]*)<\\/dd>`))
+      return m ? decodeEntities(m[1]).trim() : ''
+    }
+    // 性格/特性有时带括号注解，如 "Adamant（Attack↑、Sp. Atk↓）"，只取名前半部分。
+    const cleanName = (s) => s.replace(/\s*[（(].*$/, '').trim()
+    const evText = field('EVs')
+    let points
+    let pointsUnknown = true
+    if (evText) {
+      const p = { ...ZERO_POINTS }
+      let ok = true
+      for (const k of STAT_KEYS) {
+        const m = evText.match(PCC_EV_RE[k])
+        if (!m) {
+          ok = false
+          break
+        }
+        p[k] = Number(m[1])
+      }
+      if (ok) {
+        points = p
+        pointsUnknown = false
+      }
+    }
+    const movesMatch = body.match(/<div class="move-pills">([\s\S]*?)<\/div>/)
+    const movesEn = movesMatch
+      ? [...movesMatch[1].matchAll(/<span>([^<]+)<\/span>/g)]
+          .map((m) => decodeEntities(m[1]).trim())
+          // “None”是站内空招式位的占位符，不是招式，直接去掉
+          .filter((mv) => mv && mv.toLowerCase() !== 'none')
+      : []
+    rawMembers.push({
+      speciesEn: decodeEntities(nameMatch[1]).trim(),
+      ...(field('Items') ? { itemEn: field('Items') } : {}),
+      ...(field('Ability') ? { abilityEn: cleanName(field('Ability')) } : {}),
+      ...(field('Nature') ? { natureEn: cleanName(field('Nature')) } : {}),
+      ...(pointsUnknown ? { pointsUnknown: true } : { points }),
+      movesEn,
+    })
+  }
+
+  const format = meta.format ?? null
+  if (!format) {
+    // 最早的一批归档队伍站内未核验赛制（data-filter 显示“待核验”），无法确定则跳过。
+    fail('pokemonchamp', `${meta.id}：赛制未公布（站内标注待核验），跳过`)
+    return null
+  }
+  const updatedAt = dateStr
+    ? new Date(`${dateStr}T00:00:00Z`).toISOString()
+    : meta.updated
+      ? new Date(`${meta.updated}T00:00:00Z`).toISOString()
+      : generatedAt
+  return {
+    id: `pokemonchamp-${meta.id}`,
+    title,
+    format,
+    source: 'pokemonchamp',
+    rank: rankingRaw && Number(rankingRaw) > 0 ? Number(rankingRaw) : meta.rank,
+    winRate: winRateRaw && Number(winRateRaw) > 0 ? Number(winRateRaw) : undefined,
+    rentalCode,
+    regulation,
+    updatedAt,
+    rawMembers,
+  }
+}
+
+async function fetchPokemonchamp() {
+  // 枚举列表页：/en/teams/ 与 /en/teams/page/N/，直到 404 或无队伍卡片。
+  const metas = new Map()
+  let page = 1
+  let totalPages = 0
+  for (;;) {
+    const url = page === 1 ? `${PCC_BASE}/en/teams/` : `${PCC_BASE}/en/teams/page/${page}/`
+    let html
+    try {
+      html = await fetchText(url)
+    } catch (e) {
+      if (page > 1 && /HTTP 404/.test(e.message)) break // 翻到头了
+      fail('pokemonchamp', `列表页 ${url} 抓取失败：${e.message}`)
+      break
+    }
+    const cards = [...html.matchAll(PCC_LIST_META)]
+    if (cards.length === 0) break
+    totalPages = page
+    for (const c of cards) {
+      const meta = parsePccListCard(c[0])
+      if (meta && !metas.has(meta.id)) metas.set(meta.id, meta)
+    }
+    console.log(`[sync-data:pokemonchamp] 列表页 ${page}：${cards.length} 支队伍`)
+    page++
+    if (page > 50) break // 安全上限
+    await sleep(200)
+  }
+  console.log(`[sync-data:pokemonchamp] 共 ${totalPages} 页，${metas.size} 个队伍 id`)
+
+  // 逐个拉详情页（并发 3，带间隔，礼貌爬取）。
+  const descriptors = []
+  const metaList = [...metas.values()]
+  let done = 0
+  await runPool(metaList, 3, async (meta) => {
+    try {
+      const html = await fetchText(`${PCC_BASE}/en/teams/${meta.id}/`)
+      const d = parsePccDetail(html, meta)
+      if (d) descriptors.push(d)
+    } catch (e) {
+      fail('pokemonchamp', `${meta.id}：详情页抓取失败：${e.message}`)
+    } finally {
+      done++
+      if (done % 25 === 0) console.log(`[sync-data:pokemonchamp] 详情页进度 ${done}/${metaList.length}`)
+      await sleep(120)
+    }
+  })
+  const teams = await assembleTeams(descriptors)
+  return { teams, pages: totalPages, ids: metas.size }
+}
+
+// ---------------------------------------------------------------------------
+// 附加：上榜宝可梦中文名 / 图鉴编号（供使用率页签离线显示中文名）
+// ---------------------------------------------------------------------------
+
+/** 拉当前赛季双打+单打榜单，生成 names.json（{slug, nameEn, nameZh, id}）。 */
+async function fetchRankedNames() {
+  const seen = new Set()
+  const pokemon = []
+  for (const format of ['Doubles', 'Singles']) {
+    let data
+    try {
+      const res = await fetch(
+        `https://championsbattledata.com/api/rankings?format=${format}&season=Current`,
+      )
+      if (!res.ok) throw new Error(`HTTP ${res.status}`)
+      data = await res.json()
+    } catch (e) {
+      console.warn(`[sync-data] 上榜名单（${format}）拉取失败：${e.message}`)
+      continue
+    }
+    const rankings = Array.isArray(data.rankings) ? data.rankings : []
+    const tasks = rankings
+      .filter((r) => typeof r.slug === 'string' && !seen.has(r.slug))
+      .map((r) => {
+        seen.add(r.slug)
+        return r
+      })
+    await runPool(tasks, 5, async (r) => {
+      try {
+        // 用 slug 查物种（name 里的特殊字符如 Flabébé 的 é 会干扰 slug 化）
+        const info = await speciesInfo(r.slug)
+        pokemon.push({
+          slug: r.slug,
+          nameEn: r.name,
+          nameZh: info.zh,
+          id: info.id,
+        })
+      } catch (e) {
+        console.warn(`[sync-data] ${r.slug} 物种信息查询失败：${e.message}`)
+        pokemon.push({ slug: r.slug, nameEn: r.name, nameZh: null, id: 0 })
+      }
+    })
+  }
+  pokemon.sort((a, b) => a.slug.localeCompare(b.slug))
+  return pokemon
+}
+
+// ---------------------------------------------------------------------------
+// 主流程
+// ---------------------------------------------------------------------------
+
+console.log(`[sync-data] 开始同步（generatedAt: ${generatedAt}）`)
+await mkdir(seedDir, { recursive: true })
+await loadNameCache()
+
+const metapulseTeams = await fetchMetapulse()
+console.log(`[sync-data:metapulse] 成功 ${metapulseTeams.length} 支`)
+const pochResult = await fetchPoch()
+console.log(
+  `[sync-data:poch] 成功 ${pochResult.teams.length} 支（原始 ${pochResult.rawEntries} 条，去重 ${pochResult.deduped} 条，仅阵容跳过 ${pochResult.rosterOnly} 条）`,
+)
+const pccResult = await fetchPokemonchamp()
+console.log(`[sync-data:pokemonchamp] 成功 ${pccResult.teams.length} 支（${pccResult.pages} 页，${pccResult.ids} 个 id）`)
+
+const allTeams = [...metapulseTeams, ...pochResult.teams, ...pccResult.teams]
+
+// 汇总未找到中文译名的英文名（去重，供复核）。
+const zhUnmappedSet = new Set()
+for (const t of allTeams) {
+  for (const m of t.members) {
+    for (const s of m.zhUnmapped ?? []) zhUnmappedSet.add(s)
+  }
+}
+const zhUnmapped = [...zhUnmappedSet].sort()
+
+await writeFile(join(seedDir, 'teams.json'), JSON.stringify(allTeams) + '\n', 'utf8')
+
+const rankedNames = await fetchRankedNames()
+await writeFile(
+  join(seedDir, 'names.json'),
+  JSON.stringify({ generatedAt, pokemon: rankedNames }, null, 2) + '\n',
+  'utf8',
+)
+console.log(`[sync-data] 上榜宝可梦中文名 ${rankedNames.length} 条 → src/data/seed/names.json`)
+
+const status = {
+  generatedAt,
+  season: 'M9',
+  regulation: 'M-D',
+  status: failures.metapulse.length + failures.poch.length + failures.pokemonchamp.length > 0 ? 'partial' : 'ok',
+  sources: {
+    metapulse: { teams: metapulseTeams.length, failures: failures.metapulse },
+    poch: {
+      teams: pochResult.teams.length,
+      rawEntries: pochResult.rawEntries,
+      deduped: pochResult.deduped,
+      rosterOnlySkipped: pochResult.rosterOnly,
+      failures: failures.poch,
+    },
+    pokemonchamp: {
+      teams: pccResult.teams.length,
+      pages: pccResult.pages,
+      ids: pccResult.ids,
+      failures: failures.pokemonchamp,
+    },
+  },
+  totalTeams: allTeams.length,
+  rankedNames: rankedNames.length,
+  /** 来源公布的能力点数合计≠66、已按“未公布”处理的成员数（队伍本身保留）。 */
+  invalidPointsMembers: invalidPointsBySource,
+  zhUnmapped: { count: zhUnmapped.length, sample: zhUnmapped.slice(0, 100) },
+}
+await writeFile(join(seedDir, '_sync-status.json'), JSON.stringify(status, null, 2) + '\n', 'utf8')
+await saveNameCache()
+
+console.log(`[sync-data] 完成：共 ${allTeams.length} 支队伍 → src/data/seed/teams.json`)
+console.log(`[sync-data] 未找到中文译名：${zhUnmapped.length} 个（见 _sync-status.json）`)
+console.log(
+  `[sync-data] 失败记录：MetaPulse ${failures.metapulse.length} / poch ${failures.poch.length} / pokemonchamp ${failures.pokemonchamp.length}`,
+)

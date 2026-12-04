@@ -1,0 +1,260 @@
+/**
+ * 使用率页签：浏览器直接拉 championsbattledata.com API（CORS *，
+ * 官方 Pokémon HOME 排位数据，每日快照）。
+ * 赛季选择器：M9·当前、M8 … M1；双打/单打切换。
+ * 榜单只有名次，没有每只宝可梦的使用率百分比——绝不编造百分比。
+ * 点一只宝可梦看详情：招式/道具/特性/性格（带占比）、最常见能力点数
+ * 分配、队友（只有名次，无占比）。数据积极缓存（会话内）。
+ * 离线 / CORS 失败时给友好提示。
+ */
+
+import './usage.css'
+import { fetchUsage, fetchUsageDetail, isCorsError } from '../lib/api'
+import { loadSeedNames, zhForMany } from '../lib/names'
+import type { UsageEntry } from '../lib/types'
+
+const SEASONS = ['Current', 'M9', 'M8', 'M7', 'M6', 'M5', 'M4', 'M3', 'M2', 'M1'] as const
+
+type Season = (typeof SEASONS)[number]
+type FormatFilter = 'double' | 'single'
+
+function seasonLabel(s: Season): string {
+  return s === 'Current' ? 'M9 · 当前' : s
+}
+
+function escapeHtml(s: string): string {
+  return s
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;')
+}
+
+interface ResolvedDetail {
+  entry: UsageEntry
+  movesZh: string[]
+  itemsZh: string[]
+  abilitiesZh: string[]
+  naturesZh: string[]
+  teammatesZh: string[]
+}
+
+const STAT_LABELS = ['体力', '攻击', '防御', '特攻', '特防', '速度']
+
+function shareBarHtml(name: string, share: number): string {
+  const pct = Math.max(0, Math.min(100, share))
+  return `
+    <div class="share-row">
+      <span class="share-name">${escapeHtml(name)}</span>
+      <span class="share-bar"><span style="width:${pct}%"></span></span>
+      <span class="share-pct">${share.toFixed(1)}%</span>
+    </div>
+  `
+}
+
+export function mountUsage(el: HTMLElement): void {
+  let season: Season = 'Current'
+  let format: FormatFilter = 'double'
+  let entries: UsageEntry[] = []
+  let rankByName = new Map<string, number>()
+  let selectedSlug: string | null = null
+  let detail: ResolvedDetail | null = null
+  let detailLoading = false
+  let error: string | null = null
+  let loading = true
+
+  const cache = new Map<string, UsageEntry[]>()
+
+  const render = () => {
+    const selected = selectedSlug
+      ? entries.find((e) => slugOf(e) === selectedSlug)
+      : undefined
+    el.innerHTML = `
+      <section class="card usage-toolbar">
+        <h2>使用率</h2>
+        <p class="usage-note">官方 Pokémon HOME 排位数据（每日快照）。榜单只有名次，没有每只宝可梦的使用率百分比。</p>
+        <div class="usage-controls">
+          <div class="filter-group" role="group" aria-label="赛季">
+            ${SEASONS.map(
+              (s) =>
+                `<button type="button" class="filter-chip ${season === s ? 'active' : ''}" data-season="${s}">${seasonLabel(s)}</button>`,
+            ).join('')}
+          </div>
+          <div class="filter-group" role="group" aria-label="赛制">
+            <button type="button" class="filter-chip ${format === 'double' ? 'active' : ''}" data-format="double">双打</button>
+            <button type="button" class="filter-chip ${format === 'single' ? 'active' : ''}" data-format="single">单打</button>
+          </div>
+        </div>
+      </section>
+
+      ${error ? `<section class="card usage-error"><p>${escapeHtml(error)}</p><button type="button" class="secondary usage-retry">重试</button></section>` : ''}
+
+      ${detailLoading ? '<section class="card"><p>正在加载使用详情……</p></section>' : ''}
+      ${detail ? detailHtml(detail, selected) : ''}
+
+      <section class="card usage-list-card">
+        <h3>榜单 <span class="muted">（${entries.length ? `共 ${entries.length} 只` : loading ? '加载中……' : '暂无数据'}）</span></h3>
+        ${
+          loading
+            ? '<p class="muted">正在加载榜单……</p>'
+            : entries.length === 0
+              ? '<p class="muted">暂无榜单数据。</p>'
+              : `<ol class="usage-list">
+                  ${entries
+                    .map(
+                      (e) => `
+                    <li>
+                      <button type="button" class="usage-row ${slugOf(e) === selectedSlug ? 'active' : ''}" data-slug="${escapeHtml(slugOf(e))}">
+                        <span class="usage-rank">#${e.rank}</span>
+                        <span class="usage-name">${escapeHtml(e.nameZh)}${e.nameZh !== e.nameEn ? ` <span class="member-en">${escapeHtml(e.nameEn)}</span>` : ''}</span>
+                        ${e.id ? `<span class="usage-id">#${e.id}</span>` : ''}
+                      </button>
+                    </li>`,
+                    )
+                    .join('')}
+                </ol>`
+        }
+      </section>
+    `
+
+    el.querySelectorAll('[data-season]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        season = (btn as HTMLElement).dataset.season as Season
+        selectedSlug = null
+        detail = null
+        loadRankings()
+      })
+    })
+    el.querySelectorAll('[data-format]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        format = (btn as HTMLElement).dataset.format as FormatFilter
+        selectedSlug = null
+        detail = null
+        loadRankings()
+      })
+    })
+    el.querySelector('.usage-retry')?.addEventListener('click', () => loadRankings())
+    el.querySelectorAll('[data-slug]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        selectedSlug = (btn as HTMLElement).dataset.slug as string
+        loadDetail(selectedSlug)
+      })
+    })
+    el.querySelector('.detail-close')?.addEventListener('click', () => {
+      selectedSlug = null
+      detail = null
+      render()
+    })
+  }
+
+  const detailHtml = (d: ResolvedDetail, selected: UsageEntry | undefined): string => {
+    const e = d.entry
+    const points = e.pointsDist
+      ? `<div class="detail-section"><h4>最常见能力点数分配</h4><p>${e.pointsDist.map((v, i) => `${STAT_LABELS[i]}${v}`).join(' / ')}</p></div>`
+      : ''
+    const teammates = (e.teammates ?? []).length
+      ? `<div class="detail-section"><h4>常见队友（只有名次，无占比）</h4><div class="teammate-list">${(e.teammates ?? [])
+          .map((name, i) => {
+            const rank = rankByName.get(name.toLowerCase())
+            return `<span class="teammate-chip">${escapeHtml(d.teammatesZh[i] ?? name)}${rank ? ` #${rank}` : ''}</span>`
+          })
+          .join('')}</div></div>`
+      : ''
+    const section = (title: string, items: { nameZh: string; share: number }[], zh: string[]) =>
+      items.length
+        ? `<div class="detail-section"><h4>${title}</h4>${items
+            .map((item, i) => shareBarHtml(zh[i] ?? item.nameZh, item.share))
+            .join('')}</div>`
+        : ''
+    return `
+      <section class="card usage-detail">
+        <div class="detail-head">
+          <h3>${escapeHtml(e.nameZh)}${e.nameZh !== e.nameEn ? ` <span class="member-en">${escapeHtml(e.nameEn)}</span>` : ''}</h3>
+          ${selected ? `<span class="rank-badge">#${selected.rank}</span>` : ''}
+          <button type="button" class="secondary detail-close">关闭</button>
+        </div>
+        ${section('常见招式', e.moves ?? [], d.movesZh)}
+        ${section('常见道具', e.items ?? [], d.itemsZh)}
+        ${section('常见特性', e.abilities ?? [], d.abilitiesZh)}
+        ${section('常见性格', e.natures ?? [], d.naturesZh)}
+        ${points}
+        ${teammates}
+      </section>
+    `
+  }
+
+  const loadRankings = async () => {
+    const key = `${season}|${format}`
+    const cached = cache.get(key)
+    if (cached) {
+      entries = cached
+      rankByName = new Map(cached.map((e) => [e.nameEn.toLowerCase(), e.rank]))
+      error = null
+      loading = false
+      render()
+      return
+    }
+    loading = true
+    error = null
+    render()
+    try {
+      const { entries: list } = await fetchUsage(season, format)
+      entries = list
+      rankByName = new Map(list.map((e) => [e.nameEn.toLowerCase(), e.rank]))
+      cache.set(key, list)
+      loading = false
+      render()
+    } catch (e) {
+      loading = false
+      error = friendlyError(e)
+      render()
+    }
+  }
+
+  const loadDetail = async (slug: string) => {
+    detailLoading = true
+    detail = null
+    render()
+    try {
+      const entry = await fetchUsageDetail(season, format, slug)
+      const [movesZh, itemsZh, abilitiesZh, naturesZh, teammatesZh] = await Promise.all([
+        zhForMany((entry.moves ?? []).map((m) => ({ kind: 'move' as const, en: m.nameZh }))),
+        zhForMany((entry.items ?? []).map((m) => ({ kind: 'item' as const, en: m.nameZh }))),
+        zhForMany((entry.abilities ?? []).map((m) => ({ kind: 'ability' as const, en: m.nameZh }))),
+        zhForMany((entry.natures ?? []).map((m) => ({ kind: 'nature' as const, en: m.nameZh }))),
+        zhForMany((entry.teammates ?? []).map((name) => ({ kind: 'species' as const, en: name }))),
+      ])
+      detail = { entry, movesZh, itemsZh, abilitiesZh, naturesZh, teammatesZh }
+      detailLoading = false
+      render()
+      const detailEl = el.querySelector('.usage-detail')
+      detailEl?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    } catch (e) {
+      detailLoading = false
+      error = friendlyError(e)
+      render()
+    }
+  }
+
+  render()
+  void loadSeedNames()
+  loadRankings()
+}
+
+/** 榜单 slug：优先用接口返回的 slug，缺失时从英文名推导（兜底）。 */
+function slugOf(e: UsageEntry): string {
+  if (e.slug) return e.slug
+  return e.nameEn
+    .toLowerCase()
+    .replace(/[’']/g, '')
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+}
+
+function friendlyError(e: unknown): string {
+  if (isCorsError(e)) {
+    return '网络连接失败：请检查网络后重试。使用率数据需联网获取，离线时无法查看。'
+  }
+  return e instanceof Error ? e.message : '加载失败，请稍后重试。'
+}

@@ -1,0 +1,191 @@
+/**
+ * 中文名解析：种子优先，缺失时懒加载 PokeAPI。
+ *
+ * 种子：
+ *  - src/data/seed/names.json（同步脚本生成）：上榜宝可梦 {slug, nameEn, nameZh, id}
+ *  - src/data/seed/_zh-name-cache.json（同步脚本生成）：物种/道具/特性/性格/招式
+ *    的中文名映射（slug → 中文名或 null），构建时已查过 PokeAPI。
+ * 两者都以 ?url 方式打包为静态资源，离线可用。
+ * 种子里没有的名字才走 PokeAPI 实时查询，结果缓存在 localStorage。
+ */
+
+import namesUrl from '../data/seed/names.json?url'
+import zhCacheUrl from '../data/seed/_zh-name-cache.json?url'
+
+export interface RankedName {
+  slug: string
+  nameEn: string
+  nameZh: string | null
+  /** 全国图鉴编号。 */
+  id: number
+}
+
+export type NameKind = 'species' | 'item' | 'ability' | 'nature' | 'move'
+
+const LAZY_CACHE_KEY = 'pca:lazyNames'
+
+let namesPromise: Promise<Map<string, RankedName>> | null = null
+let dictPromise: Promise<Record<NameKind, Record<string, string | null>>> | null = null
+
+async function loadRankedNames(): Promise<Map<string, RankedName>> {
+  if (!namesPromise) {
+    namesPromise = (async () => {
+      const map = new Map<string, RankedName>()
+      try {
+        const res = await fetch(namesUrl)
+        if (!res.ok) return map
+        const data: unknown = await res.json()
+        const list = (data as { pokemon?: unknown[] }).pokemon
+        if (Array.isArray(list)) {
+          for (const item of list) {
+            const p = item as Partial<RankedName>
+            if (typeof p.slug === 'string' && typeof p.id === 'number') {
+              map.set(p.slug, {
+                slug: p.slug,
+                nameEn: typeof p.nameEn === 'string' ? p.nameEn : p.slug,
+                nameZh: typeof p.nameZh === 'string' ? p.nameZh : null,
+                id: p.id,
+              })
+            }
+          }
+        }
+      } catch {
+        // 种子不可用时返回空表，调用方用英文名兜底
+      }
+      return map
+    })()
+  }
+  return namesPromise
+}
+
+/** 上榜宝可梦的中文名与图鉴编号（种子未覆盖时返回 undefined）。 */
+export async function getRankedName(slug: string): Promise<RankedName | undefined> {
+  const map = await loadRankedNames()
+  return map.get(slug)
+}
+
+/** 预热种子中文名与中文名字典（页签挂载时调用一次）。 */
+export async function loadSeedNames(): Promise<void> {
+  await loadRankedNames()
+  await loadDict()
+}
+
+async function loadDict(): Promise<Record<NameKind, Record<string, string | null>>> {
+  if (!dictPromise) {
+    dictPromise = (async () => {
+      const empty: Record<NameKind, Record<string, string | null>> = {
+        species: {},
+        item: {},
+        ability: {},
+        nature: {},
+        move: {},
+      }
+      try {
+        const res = await fetch(zhCacheUrl)
+        if (!res.ok) return empty
+        const data: unknown = await res.json()
+        if (data && typeof data === 'object') {
+          const d = data as Record<string, Record<string, string | null>>
+          for (const k of Object.keys(empty) as NameKind[]) {
+            if (d[k] && typeof d[k] === 'object') empty[k] = d[k]
+          }
+        }
+      } catch {
+        // 字典不可用时返回空表
+      }
+      return empty
+    })()
+  }
+  return dictPromise
+}
+
+function slugifyEnglish(name: string): string {
+  return name
+    .toLowerCase()
+    .replace(/[’']/g, '')
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+}
+
+function readLazyCache(): Record<string, string> {
+  try {
+    const raw = localStorage.getItem(LAZY_CACHE_KEY)
+    if (!raw) return {}
+    const parsed: unknown = JSON.parse(raw)
+    return parsed && typeof parsed === 'object' ? (parsed as Record<string, string>) : {}
+  } catch {
+    return {}
+  }
+}
+
+function writeLazyCache(key: string, zh: string): void {
+  try {
+    const cache = readLazyCache()
+    cache[key] = zh
+    localStorage.setItem(LAZY_CACHE_KEY, JSON.stringify(cache))
+  } catch {
+    // 存储满 / 隐私模式：静默失败
+  }
+}
+
+const POKEAPI_KIND_PATH: Record<NameKind, string> = {
+  species: 'pokemon-species',
+  item: 'item',
+  ability: 'ability',
+  nature: 'nature',
+  move: 'move',
+}
+
+/**
+ * 查一个英文名的中文名：种子字典 → localStorage 懒缓存 → PokeAPI。
+ * 查不到返回英文原文。PokeAPI 查询失败不缓存、不抛错。
+ */
+export async function zhFor(kind: NameKind, enName: string): Promise<string> {
+  const slug = slugifyEnglish(enName)
+  if (!slug) return enName
+  const dict = await loadDict()
+  if (slug in dict[kind]) {
+    const hit = dict[kind][slug]
+    if (hit) return hit
+    // 种子已确认无中文名：直接返回原文，不再请求
+    return enName
+  }
+  const lazyKey = `${kind}:${slug}`
+  const lazy = readLazyCache()
+  if (lazy[lazyKey]) return lazy[lazyKey]
+  try {
+    const res = await fetch(`https://pokeapi.co/api/v2/${POKEAPI_KIND_PATH[kind]}/${slug}`)
+    if (!res.ok) return enName
+    const data: unknown = await res.json()
+    const names = (data as { names?: Array<{ name: string; language: { name: string } }> }).names
+    const hit = Array.isArray(names)
+      ? names.find((n) => n.language?.name.toLowerCase() === 'zh-hans')
+      : undefined
+    if (hit) {
+      writeLazyCache(lazyKey, hit.name)
+      return hit.name
+    }
+  } catch {
+    // 离线 / CORS 失败：返回原文
+  }
+  return enName
+}
+
+/**
+ * 批量解析中文名（并发 4），按输入顺序返回结果。
+ * 用于详情面板一次性解析多个招式/道具/特性名。
+ */
+export async function zhForMany(
+  items: Array<{ kind: NameKind; en: string }>,
+): Promise<string[]> {
+  const results: string[] = new Array(items.length)
+  let index = 0
+  const workers = Array.from({ length: Math.min(4, items.length) }, async () => {
+    while (index < items.length) {
+      const i = index++
+      results[i] = await zhFor(items[i].kind, items[i].en)
+    }
+  })
+  await Promise.all(workers)
+  return results
+}

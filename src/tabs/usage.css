@@ -1,0 +1,210 @@
+/* 使用率页签样式（只用 styles.css 的 var(--...) 令牌）。 */
+
+.usage-toolbar h2 {
+  margin: 0 0 4px;
+}
+
+.usage-note {
+  margin: 0 0 12px;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.usage-controls {
+  display: grid;
+  gap: 8px;
+}
+
+.filter-group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.filter-chip {
+  min-height: 36px;
+  padding: 0 12px;
+  background: var(--card);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.filter-chip.active {
+  background: var(--brand-soft);
+  color: var(--brand);
+  border-color: var(--brand);
+}
+
+.usage-error {
+  margin-top: 12px;
+}
+
+.usage-error p {
+  margin: 0 0 12px;
+  color: var(--danger);
+  font-size: 14px;
+}
+
+.usage-list-card {
+  margin-top: 12px;
+}
+
+.usage-list-card h3 {
+  margin: 0 0 8px;
+  font-size: 16px;
+}
+
+.usage-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.usage-list li + li {
+  border-top: 1px solid var(--border);
+}
+
+.usage-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 48px;
+  padding: 6px 4px;
+  background: transparent;
+  color: var(--text);
+  border: none;
+  border-radius: 0;
+  text-align: left;
+  font-size: 15px;
+}
+
+.usage-row.active {
+  color: var(--brand);
+}
+
+.usage-rank {
+  flex: none;
+  width: 44px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.usage-name {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.usage-id {
+  flex: none;
+  color: var(--muted);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+.usage-detail {
+  margin-top: 12px;
+}
+
+.detail-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.detail-head h3 {
+  margin: 0;
+  flex: 1;
+  font-size: 17px;
+}
+
+.detail-head .detail-close {
+  min-height: 36px;
+  padding: 0 12px;
+  font-size: 14px;
+}
+
+.rank-badge {
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 800;
+  background: var(--brand);
+  color: #fff;
+}
+
+.detail-section {
+  margin-top: 14px;
+}
+
+.detail-section h4 {
+  margin: 0 0 8px;
+  font-size: 14px;
+  color: var(--muted);
+}
+
+.detail-section p {
+  margin: 0;
+  font-size: 14px;
+}
+
+.share-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 3px 0;
+  font-size: 14px;
+}
+
+.share-name {
+  flex: none;
+  width: 38%;
+  overflow-wrap: anywhere;
+}
+
+.share-bar {
+  flex: 1;
+  height: 8px;
+  border-radius: 999px;
+  background: var(--bg);
+  overflow: hidden;
+}
+
+.share-bar span {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: var(--brand);
+}
+
+.share-pct {
+  flex: none;
+  width: 52px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+
+.teammate-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.teammate-chip {
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+@media (max-width: 560px) {
+  .share-name {
+    width: 44%;
+  }
+}

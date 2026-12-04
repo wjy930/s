@@ -1,0 +1,157 @@
+/* 常用资料页签样式。只用 styles.css 的 var(--...) 令牌。 */
+
+.ref-section {
+  margin-top: 12px;
+}
+
+.ref-section h2 {
+  margin: 0 0 4px;
+  font-size: 17px;
+}
+
+.ref-type-chart {
+  width: 100%;
+  display: grid;
+  grid-template-columns: repeat(19, minmax(0, 1fr));
+  gap: 1px;
+  background: var(--border);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-input);
+  overflow: hidden;
+  margin-top: 8px;
+  font-size: 11px;
+  line-height: 1.2;
+}
+
+.ref-type-cell {
+  background: var(--card);
+  min-height: 26px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 1px;
+  color: var(--muted);
+}
+
+.ref-type-cell.head {
+  background: var(--bg);
+  cursor: pointer;
+  padding: 2px 0;
+}
+
+.ref-type-cell.head:hover {
+  background: var(--brand-soft);
+}
+
+.ref-type-cell.head.selected {
+  background: var(--brand-soft);
+  outline: 2px solid var(--brand);
+  outline-offset: -2px;
+}
+
+.ref-type-cell.super {
+  background: var(--brand-soft);
+  color: var(--danger);
+  font-weight: 800;
+}
+
+.ref-type-cell.resist {
+  color: var(--muted);
+}
+
+.ref-type-cell.immune {
+  background: var(--bg);
+  color: var(--text);
+  font-weight: 800;
+}
+
+.ref-type-cell.ref-row-selected {
+  background: var(--brand-soft);
+}
+
+.ref-type-icon {
+  position: relative;
+  display: inline-flex;
+  width: 20px;
+  height: 20px;
+  align-items: center;
+  justify-content: center;
+}
+
+.ref-type-icon img {
+  position: absolute;
+  inset: 0;
+  width: 20px;
+  height: 20px;
+}
+
+.ref-type-icon .ref-type-fallback {
+  font-size: 11px;
+  font-weight: 800;
+  color: var(--text);
+}
+
+.ref-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+  margin-top: 8px;
+}
+
+.ref-table th,
+.ref-table td {
+  padding: 7px 8px;
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+  vertical-align: top;
+}
+
+.ref-table th {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.ref-nature-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 6px;
+  margin-top: 8px;
+  font-size: 13px;
+}
+
+.ref-nature-grid div {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-input);
+  padding: 6px 10px;
+  background: var(--bg);
+}
+
+.ref-nature-grid .up {
+  color: var(--success);
+  font-weight: 700;
+}
+
+.ref-nature-grid .down {
+  color: var(--danger);
+  font-weight: 700;
+}
+
+.ref-note {
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.ref-note strong {
+  color: var(--warning);
+}
+
+/* 板块标题道具图标（游戏内道具像素图，与空间一致）。 */
+.ref-section-icon {
+  width: 28px;
+  height: 28px;
+  vertical-align: -6px;
+  margin-right: 6px;
+  image-rendering: pixelated;
+}
