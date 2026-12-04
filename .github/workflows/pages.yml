@@ -38,6 +38,9 @@ jobs:
 
       - name: Setup Pages
         uses: actions/configure-pages@v5
+        with:
+          # 仓库尚未启用 Pages 时让 action 自己开通（否则报 Get Pages site failed / Not Found），不用手动去 Settings 里开。
+          enablement: true
 
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v3
