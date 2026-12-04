@@ -39,7 +39,7 @@ export interface TeamMember {
 
 export type TeamFormat = 'double' | 'single'
 
-export type TeamSource = 'metapulse' | 'poch' | 'pokemonchamp' | 'user'
+export type TeamSource = 'metapulse' | 'poch' | 'pokemonchamp' | 'pokefeed' | 'user'
 
 export interface Team {
   id: string
@@ -52,6 +52,8 @@ export interface Team {
   winRate?: number
   battles?: number
   players?: number
+  /** poch 天梯评分（如 1920），排行榜原始记录里有才带；赛事队伍没有。 */
+  rating?: number
   /** 游戏内租借队伍码。 */
   rentalCode?: string
   /** 规则版本，如 "M-D" / "M-C"，来源公布时才有。 */

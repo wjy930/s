@@ -17,6 +17,8 @@
   --success: #16a34a; /* 绿色（胜率/成功） */
   --warning: #d97706; /* 琥珀（提醒） */
   --danger: #dc2626; /* 红色（弱点/危险） */
+  --gold: #f2b33d; /* 金色（第一名/闪光/收藏） */
+  --gold-soft: #fdf6e3; /* 金色浅底（选中行高亮） */
 
   /* 尺寸令牌 */
   --radius-card: 18px;
@@ -24,7 +26,7 @@
   --radius-btn: 12px;
   --btn-height: 44px;
   --icon-size: 20px;
-  --max-width: 1080px;
+  --max-width: 768px;
 
   /* 柔和阴影（无重度 elevation） */
   --shadow-card: 0 1px 3px rgb(31 35 40 / 0.06), 0 4px 12px rgb(31 35 40 / 0.04);
@@ -92,22 +94,37 @@ body {
 
 .topnav {
   display: flex;
-  gap: 4px;
+  gap: 2px;
   margin-left: auto;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 4px;
+  box-shadow: var(--shadow-card);
 }
 
 .topnav a {
-  padding: 8px 14px;
-  border-radius: var(--radius-btn);
-  color: var(--muted);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 12px;
+  border-radius: 999px;
+  color: #68707c;
   text-decoration: none;
-  font-weight: 600;
-  font-size: 14px;
+  font-weight: 700;
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.topnav a svg {
+  width: 17px;
+  height: 17px;
+  flex: none;
 }
 
 .topnav a.active {
-  background: var(--brand-soft);
-  color: var(--brand);
+  background: var(--brand);
+  color: #fff;
 }
 
 /* ---------- 内容区 ---------- */
@@ -143,30 +160,46 @@ body {
   font-size: 14px;
 }
 
-/* ---------- 底部 Tab 栏（移动端主导航） ---------- */
+/* ---------- 底部 Tab 栏（移动端主导航，悬浮胶囊） ---------- */
 
 .tabbar {
   display: none;
-  position: sticky;
-  bottom: 0;
+  position: fixed;
+  left: 12px;
+  right: 12px;
+  bottom: calc(12px + env(safe-area-inset-bottom));
   z-index: 20;
   background: var(--card);
-  border-top: 1px solid var(--border);
-  padding-bottom: env(safe-area-inset-bottom);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  box-shadow: var(--shadow-float);
+  padding: 4px;
 }
 
 .tabbar a {
   flex: 1;
-  padding: 10px 0 9px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 7px 0 6px;
+  border-radius: 999px;
   text-align: center;
-  color: var(--muted);
+  color: #68707c;
   text-decoration: none;
-  font-size: 12px;
-  font-weight: 600;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.tabbar a svg {
+  width: 20px;
+  height: 20px;
+  flex: none;
 }
 
 .tabbar a.active {
-  color: var(--brand);
+  background: var(--brand);
+  color: #fff;
 }
 
 /* ---------- 页脚 ---------- */
@@ -244,7 +277,7 @@ a:focus-visible {
   }
 
   .footer {
-    padding-bottom: calc(16px + env(safe-area-inset-bottom));
+    padding-bottom: calc(96px + env(safe-area-inset-bottom));
   }
 
   .more-btn {

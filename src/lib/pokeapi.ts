@@ -24,25 +24,34 @@ const MAX_CONCURRENT = 4
 /* ------------------------------------------------------------------ */
 
 let active = 0
-const queue: Array<() => void> = []
+/** 等待队列：priority 越小越优先（0=前台交互，1=后台补名）。 */
+const queue: Array<{ run: () => void; priority: number }> = []
 
-function acquire(): Promise<void> {
+function acquire(priority = 0): Promise<void> {
   if (active < MAX_CONCURRENT) {
     active++
     return Promise.resolve()
   }
   return new Promise((resolve) => {
-    queue.push(() => {
-      active++
-      resolve()
+    queue.push({
+      run: () => {
+        active++
+        resolve()
+      },
+      priority,
     })
   })
 }
 
 function release(): void {
   active--
-  const next = queue.shift()
-  if (next) next()
+  // 前台请求优先：取优先级最小的等待者；同优先级按先进先出。
+  let idx = 0
+  for (let i = 1; i < queue.length; i++) {
+    if (queue[i].priority < queue[idx].priority) idx = i
+  }
+  const next = queue.splice(idx, 1)[0]
+  if (next) next.run()
 }
 
 interface CacheEntry {
@@ -91,7 +100,7 @@ function writeDiskCache(url: string, entry: CacheEntry): void {
   }
 }
 
-async function fetchJson<T>(url: string): Promise<T> {
+async function fetchJson<T>(url: string, opts?: { background?: boolean }): Promise<T> {
   const now = Date.now()
   const mem = memoryCache.get(url)
   if (mem && now - mem.t < CACHE_TTL_MS) return mem.data as T
@@ -101,7 +110,9 @@ async function fetchJson<T>(url: string): Promise<T> {
     memoryCache.set(url, disk)
     return disk.data as T
   }
-  await acquire()
+  // 后台补名用低优先级：前台交互（开详情、联想搜索）的请求插队先行，
+  // 避免后台上百个补名请求把前台请求堵在队列后。
+  await acquire(opts?.background ? 1 : 0)
   try {
     const res = await fetch(url)
     if (!res.ok) throw new Error(`PokeAPI ${res.status}: ${url}`)
@@ -148,6 +159,25 @@ export function rememberZhName(nameEn: string, nameZh: string): void {
 
 export function knownZhName(nameEn: string): string | undefined {
   return getZhMap()[nameEn] ?? CHAMPIONS_CORE_MOVE_ZH[nameEn]
+}
+
+/** 把种子中文名映射并入持久化映射（只补缺失项，一次持久化）。 */
+export function importZhNames(map: Record<string, string | null>): void {
+  const zhMap = getZhMap()
+  let changed = false
+  for (const [k, v] of Object.entries(map)) {
+    if (typeof v === 'string' && v && !zhMap[k]) {
+      zhMap[k] = v
+      changed = true
+    }
+  }
+  if (changed) {
+    try {
+      localStorage.setItem(ZH_NAMES_KEY, JSON.stringify(zhMap))
+    } catch {
+      /* 静默失败 */
+    }
+  }
 }
 
 /** 从 names[] 取中文名（优先 zh-hans，其次 zh-hant）。 */
@@ -197,6 +227,8 @@ interface ApiSprites {
 interface ApiPokemon {
   id: number
   name: string
+  height: number
+  weight: number
   types: Array<{ type: ApiNamed }>
   stats: Array<{ base_stat: number; stat: ApiNamed }>
   abilities: Array<{ ability: ApiNamed; is_hidden: boolean }>
@@ -303,31 +335,46 @@ export function spriteUrl(id: number): string {
   return `https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/${id}.png`
 }
 
-/** 取某一世代的全部宝可梦（含中文名；首次加载会批量拉取 species，带缓存）。 */
-export async function getGenerationSpecies(genId: number): Promise<SpeciesListItem[]> {
+/**
+ * 取某一世代的宝可梦列表（只 1 次请求；中文名取自本地映射，缺失的留空、后台再补）。
+ * 网格先渲染，再用 fillSpeciesZhNames 在后台逐个补名，避免冷启动时 ~150 个
+ * /pokemon-species/ 请求把开世代拖到 20 秒。
+ */
+export async function getGenerationSpeciesList(genId: number): Promise<SpeciesListItem[]> {
   const gen = await fetchJson<ApiGeneration>(`${BASE}/generation/${genId}/`)
-  const items = gen.pokemon_species
-    .map((s) => ({ id: idFromUrl(s.url), nameEn: s.name }))
+  const map = getZhMap()
+  return gen.pokemon_species
+    .map((s) => {
+      const id = idFromUrl(s.url)
+      return { id, nameEn: s.name, nameZh: map[s.name], sprite: spriteUrl(id) }
+    })
     .sort((a, b) => a.id - b.id)
-  const withZh = await Promise.all(
-    items.map(async (item) => {
-      const map = getZhMap()
-      if (map[item.nameEn]) {
-        return { ...item, nameZh: map[item.nameEn], sprite: spriteUrl(item.id) }
-      }
+}
+
+/** 后台补齐列表里缺失的中文名（每补一个调一次 onFilled；并发走 fetchJson 的限流器）。 */
+export async function fillSpeciesZhNames(
+  items: SpeciesListItem[],
+  onFilled?: (item: SpeciesListItem) => void,
+): Promise<void> {
+  const missing = items.filter((i) => !i.nameZh)
+  if (missing.length === 0) return
+  await Promise.all(
+    missing.map(async (item) => {
       try {
-        const species = await fetchJson<ApiSpecies>(
-          `${BASE}/pokemon-species/${item.id}/`,
-        )
+        const species = await fetchJson<ApiSpecies>(`${BASE}/pokemon-species/${item.id}/`, {
+          background: true,
+        })
         const zh = pickZhName(species.names)
-        if (zh) rememberZhName(item.nameEn, zh)
-        return { ...item, nameZh: zh, sprite: spriteUrl(item.id) }
+        if (zh) {
+          item.nameZh = zh
+          rememberZhName(item.nameEn, zh)
+          onFilled?.(item)
+        }
       } catch {
-        return { ...item, sprite: spriteUrl(item.id) }
+        /* 缺失的名字保持英文兜底 */
       }
     }),
   )
-  return withZh
 }
 
 /* ------------------------------------------------------------------ */
@@ -400,6 +447,9 @@ export interface DexFormData {
   labelZh: string
   isMega: boolean
   pokemonId: number
+  /** 身高（米）、体重（千克），PokeAPI 原值分别为分米 / 百克。 */
+  heightM: number
+  weightKg: number
   types: string[]
   baseStats: { hp: number; atk: number; def: number; spa: number; spd: number; spe: number }
   abilities: DexAbility[]
@@ -604,6 +654,8 @@ export async function getPokemonDetail(
         labelZh,
         isMega,
         pokemonId: mon.id,
+        heightM: mon.height / 10,
+        weightKg: mon.weight / 10,
         types: mon.types.map((t) => t.type.name),
         baseStats,
         abilities,
@@ -653,27 +705,41 @@ export interface MoveDetail {
   effectEn?: string
 }
 
+/** 招式详情在途去重：同一招式并发调用只发一次请求（结算后由 fetchJson 的缓存接管）。 */
+const moveDetailInflight = new Map<string, Promise<MoveDetail>>()
+
 export async function getMoveDetail(moveEn: string): Promise<MoveDetail> {
   const slug = toSlug(moveEn)
-  const move = await fetchJson<ApiMove>(`${BASE}/move/${slug}/`)
-  const nameZh = pickZhName(move.names)
-  if (nameZh) rememberZhName(displayMoveName(move.name), nameZh)
-  const effectZh = move.effect_entries.find(
-    (e) => e.language.name === 'zh-hans' || e.language.name === 'zh-hant',
-  )?.effect
-  const effectEn = move.effect_entries.find((e) => e.language.name === 'en')?.effect
-  return {
-    nameEn: displayMoveName(move.name),
-    nameZh,
-    type: move.type.name,
-    category: move.damage_class.name as MoveDetail['category'],
-    power: move.power,
-    accuracy: move.accuracy,
-    pp: move.pp,
-    priority: move.priority,
-    effectZh,
-    effectEn,
-  }
+  const inflight = moveDetailInflight.get(slug)
+  if (inflight) return inflight
+  const p = (async (): Promise<MoveDetail> => {
+    const move = await fetchJson<ApiMove>(`${BASE}/move/${slug}/`)
+    const nameZh = pickZhName(move.names)
+    if (nameZh) rememberZhName(displayMoveName(move.name), nameZh)
+    const effectZh = move.effect_entries.find(
+      (e) => e.language.name === 'zh-hans' || e.language.name === 'zh-hant',
+    )?.effect
+    const effectEn = move.effect_entries.find((e) => e.language.name === 'en')?.effect
+    return {
+      nameEn: displayMoveName(move.name),
+      nameZh,
+      type: move.type.name,
+      category: move.damage_class.name as MoveDetail['category'],
+      power: move.power,
+      accuracy: move.accuracy,
+      pp: move.pp,
+      priority: move.priority,
+      effectZh,
+      effectEn,
+    }
+  })()
+  moveDetailInflight.set(slug, p)
+  // 结算后即清掉，只去重“同时在途”的调用；跨时间复用走 fetchJson 的 24h 缓存。
+  void p.then(
+    () => moveDetailInflight.delete(slug),
+    () => moveDetailInflight.delete(slug),
+  )
+  return p
 }
 
 /* ------------------------------------------------------------------ */

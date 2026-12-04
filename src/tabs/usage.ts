@@ -11,15 +11,16 @@
 import './usage.css'
 import { fetchUsage, fetchUsageDetail, isCorsError } from '../lib/api'
 import { loadSeedNames, zhForMany } from '../lib/names'
+import { spriteUrl } from '../lib/pokeapi'
 import type { UsageEntry } from '../lib/types'
 
-const SEASONS = ['Current', 'M9', 'M8', 'M7', 'M6', 'M5', 'M4', 'M3', 'M2', 'M1'] as const
+const SEASONS = ['Current', 'M8', 'M7', 'M6', 'M5', 'M4', 'M3', 'M2', 'M1'] as const
 
 type Season = (typeof SEASONS)[number]
 type FormatFilter = 'double' | 'single'
 
 function seasonLabel(s: Season): string {
-  return s === 'Current' ? 'M9 · 当前' : s
+  return s === 'Current' ? 'M-9 · 当前' : `M-${s.slice(1)}`
 }
 
 function escapeHtml(s: string): string {
@@ -57,6 +58,7 @@ export function mountUsage(el: HTMLElement): void {
   let season: Season = 'Current'
   let format: FormatFilter = 'double'
   let entries: UsageEntry[] = []
+  let fetchedAt: string | null = null
   let rankByName = new Map<string, number>()
   let selectedSlug: string | null = null
   let detail: ResolvedDetail | null = null
@@ -73,18 +75,21 @@ export function mountUsage(el: HTMLElement): void {
     el.innerHTML = `
       <section class="card usage-toolbar">
         <h2>使用率</h2>
-        <p class="usage-note">官方 Pokémon HOME 排位数据（每日快照）。榜单只有名次，没有每只宝可梦的使用率百分比。</p>
         <div class="usage-controls">
-          <div class="filter-group" role="group" aria-label="赛季">
+          <div class="usage-top-row">
+            <div class="usage-segmented" role="group" aria-label="赛制">
+              <button type="button" class="filter-chip ${format === 'double' ? 'active' : ''}" data-format="double">双打</button>
+              <button type="button" class="filter-chip ${format === 'single' ? 'active' : ''}" data-format="single">单打</button>
+            </div>
+            <button type="button" class="usage-refresh" data-refresh>↻ 刷新</button>
+          </div>
+          <div class="filter-group usage-seasons" role="group" aria-label="赛季">
             ${SEASONS.map(
               (s) =>
                 `<button type="button" class="filter-chip ${season === s ? 'active' : ''}" data-season="${s}">${seasonLabel(s)}</button>`,
             ).join('')}
           </div>
-          <div class="filter-group" role="group" aria-label="赛制">
-            <button type="button" class="filter-chip ${format === 'double' ? 'active' : ''}" data-format="double">双打</button>
-            <button type="button" class="filter-chip ${format === 'single' ? 'active' : ''}" data-format="single">单打</button>
-          </div>
+          ${!loading && entries.length > 0 ? `<p class="usage-info">官方排位排名 · 赛季 ${seasonLabel(season)} · 共 ${entries.length} 只上榜${fetchedAt ? ` · 更新于 ${new Date(fetchedAt).toLocaleString('zh-CN', { hour12: false })}` : ''} · 数据：<a href="https://championsbattledata.com" target="_blank" rel="noreferrer">Pokémon Champions Battle Data</a></p>` : ''}
         </div>
       </section>
 
@@ -105,10 +110,12 @@ export function mountUsage(el: HTMLElement): void {
                     .map(
                       (e) => `
                     <li>
-                      <button type="button" class="usage-row ${slugOf(e) === selectedSlug ? 'active' : ''}" data-slug="${escapeHtml(slugOf(e))}">
+                      <button type="button" class="usage-row ${slugOf(e) === selectedSlug ? 'active' : ''} ${e.rank <= 3 ? 'top3' : ''}" data-slug="${escapeHtml(slugOf(e))}">
                         <span class="usage-rank">#${e.rank}</span>
+                        ${e.id ? `<img class="usage-sprite" src="${spriteUrl(e.id)}" alt="" loading="lazy">` : ''}
                         <span class="usage-name">${escapeHtml(e.nameZh)}${e.nameZh !== e.nameEn ? ` <span class="member-en">${escapeHtml(e.nameEn)}</span>` : ''}</span>
                         ${e.id ? `<span class="usage-id">#${e.id}</span>` : ''}
+                        <span class="usage-detail-link">官方详情 ›</span>
                       </button>
                     </li>`,
                     )
@@ -135,6 +142,7 @@ export function mountUsage(el: HTMLElement): void {
       })
     })
     el.querySelector('.usage-retry')?.addEventListener('click', () => loadRankings())
+    el.querySelector('[data-refresh]')?.addEventListener('click', () => loadRankings(true))
     el.querySelectorAll('[data-slug]').forEach((btn) => {
       btn.addEventListener('click', () => {
         selectedSlug = (btn as HTMLElement).dataset.slug as string
@@ -174,18 +182,21 @@ export function mountUsage(el: HTMLElement): void {
           ${selected ? `<span class="rank-badge">#${selected.rank}</span>` : ''}
           <button type="button" class="secondary detail-close">关闭</button>
         </div>
-        ${section('常见招式', e.moves ?? [], d.movesZh)}
-        ${section('常见道具', e.items ?? [], d.itemsZh)}
-        ${section('常见特性', e.abilities ?? [], d.abilitiesZh)}
-        ${section('常见性格', e.natures ?? [], d.naturesZh)}
-        ${points}
-        ${teammates}
+        <div class="detail-grid">
+          ${section('常见招式', e.moves ?? [], d.movesZh)}
+          ${section('常见道具', e.items ?? [], d.itemsZh)}
+          ${section('常见特性', e.abilities ?? [], d.abilitiesZh)}
+          ${section('常见性格', e.natures ?? [], d.naturesZh)}
+          ${points}
+          ${teammates}
+        </div>
       </section>
     `
   }
 
-  const loadRankings = async () => {
+  const loadRankings = async (force = false) => {
     const key = `${season}|${format}`
+    if (force) cache.delete(key)
     const cached = cache.get(key)
     if (cached) {
       entries = cached
@@ -199,8 +210,9 @@ export function mountUsage(el: HTMLElement): void {
     error = null
     render()
     try {
-      const { entries: list } = await fetchUsage(season, format)
+      const { entries: list, status } = await fetchUsage(season, format, force)
       entries = list
+      fetchedAt = status.fetchedAt ?? null
       rankByName = new Map(list.map((e) => [e.nameEn.toLowerCase(), e.rank]))
       cache.set(key, list)
       loading = false

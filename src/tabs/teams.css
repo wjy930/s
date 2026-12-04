@@ -5,6 +5,28 @@
   gap: 12px;
 }
 
+.teams-segmented {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  background: var(--bg);
+  border-radius: 14px;
+  padding: 4px;
+  gap: 4px;
+}
+
+.teams-segmented .filter-chip {
+  background: transparent;
+  border-radius: 10px;
+  min-height: 36px;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.teams-segmented .filter-chip.active {
+  background: var(--brand);
+  color: #fff;
+}
+
 .teams-toolbar-row {
   display: flex;
   gap: 10px;
@@ -15,16 +37,42 @@
   min-width: 0;
 }
 
-.teams-upload {
+.teams-refresh {
   flex: none;
   min-height: 44px;
   padding: 0 16px;
+}
+
+.teams-upload {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 52px;
+  padding: 8px 12px;
   border: 1.5px dashed #d4a017;
   border-radius: var(--radius-btn);
   background: #fffbeb;
   color: #92600a;
   font-size: 14px;
   font-weight: 700;
+}
+
+.teams-upload-icon {
+  flex: none;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: var(--gold);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.teams-upload-icon svg {
+  width: 20px;
+  height: 20px;
+  color: #fff;
 }
 
 .teams-more {
@@ -53,18 +101,48 @@
 .filter-chip {
   min-height: 36px;
   padding: 0 12px;
-  background: var(--card);
+  background: var(--bg);
   color: var(--text);
-  border: 1px solid var(--border);
-  border-radius: 999px;
+  border: none;
+  border-radius: 10px;
   font-size: 13px;
   font-weight: 600;
 }
 
 .filter-chip.active {
+  background: var(--brand);
+  color: #fff;
+}
+
+.filter-chip[data-source='favorites'].active {
+  background: var(--gold);
+  color: #5c3d00;
+}
+
+/* 每日推荐栏：日期 + 换一批。 */
+.teams-daily-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 12px;
+  border-radius: var(--radius-input);
   background: var(--brand-soft);
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.teams-reshuffle {
+  flex: none;
+  min-height: 32px;
+  padding: 0 12px;
+  background: #fff;
   color: var(--brand);
-  border-color: var(--brand);
+  border: 1px solid var(--brand);
+  border-radius: 9px;
+  font-size: 13px;
+  font-weight: 700;
 }
 
 .teams-warn {
@@ -76,10 +154,14 @@
   font-size: 14px;
 }
 
-.teams-count {
+.teams-status {
   margin: 0;
+  padding: 8px 12px;
+  border-radius: var(--radius-input);
+  background: var(--bg);
   color: var(--muted);
-  font-size: 13px;
+  font-size: 12px;
+  line-height: 1.6;
 }
 
 .teams-list {
@@ -88,9 +170,20 @@
   margin-top: 12px;
 }
 
+.team-card-top1 {
+  border: 1.5px solid var(--gold);
+}
+
+.team-top1 {
+  color: #b8860b;
+  font-weight: 800;
+  font-size: 14px;
+  margin-bottom: 8px;
+}
+
 .team-card h3 {
   margin: 0;
-  font-size: 16px;
+  font-size: 18px;
   line-height: 1.4;
   overflow-wrap: anywhere;
 }
@@ -108,8 +201,31 @@
 .team-card-head {
   display: flex;
   align-items: flex-start;
-  justify-content: space-between;
-  gap: 8px;
+  gap: 10px;
+}
+
+.team-card-title {
+  flex: 1;
+  min-width: 0;
+}
+
+.rank-block {
+  flex: none;
+  width: 44px;
+  height: 48px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--bg);
+  border-radius: 10px;
+  font-size: 18px;
+  font-weight: 800;
+  color: var(--muted);
+}
+
+.rank-block.top1 {
+  background: var(--gold);
+  color: #fff;
 }
 
 .fav-btn {
@@ -183,49 +299,72 @@
 }
 
 .team-stats {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px 16px;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
   margin-top: 10px;
-  padding: 8px 12px;
+  padding: 10px 12px;
   border-radius: var(--radius-input);
   background: var(--bg);
-  font-size: 13px;
-  font-weight: 600;
+  text-align: center;
 }
 
-.team-stats span {
-  white-space: nowrap;
+.team-stats .stat-v {
+  display: block;
+  font-size: 15px;
+  font-weight: 800;
+}
+
+.team-stats .stat-v.gold {
+  color: #d4a017;
+}
+
+.team-stats .stat-l {
+  display: block;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
 }
 
 .team-members {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 4px;
   margin-top: 10px;
+  padding: 8px;
+  border-radius: var(--radius-input);
+  background: var(--bg);
 }
 
 .member-chip {
-  display: inline-flex;
+  display: flex;
+  flex-direction: column;
   align-items: center;
-  gap: 4px;
-  padding: 2px 10px 2px 2px;
-  border-radius: 999px;
-  border: 1px solid var(--border);
-  font-size: 13px;
+  gap: 2px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  border-radius: 0;
+  font-size: 11px;
   font-weight: 600;
+  text-align: center;
+  overflow-wrap: anywhere;
+  line-height: 1.3;
 }
 
 .member-sprite {
-  width: 52px;
+  width: 100%;
+  max-width: 52px;
   height: 52px;
   flex: none;
+  object-fit: contain;
 }
 
 .member-detail-sprite {
-  width: 40px;
-  height: 40px;
+  width: 56px;
+  height: 56px;
   flex: none;
+  object-fit: contain;
 }
 
 .team-actions {
@@ -238,7 +377,12 @@
 
 .team-actions .team-expand {
   min-height: 40px;
+  padding: 0;
+  background: transparent;
+  border: none;
+  color: var(--brand);
   font-size: 14px;
+  font-weight: 700;
 }
 
 .rental-code {

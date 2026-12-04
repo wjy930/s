@@ -6,7 +6,102 @@
 
 .ref-section h2 {
   margin: 0 0 4px;
-  font-size: 17px;
+  font-size: 15px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.ref-type-selector {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 2px;
+  background: var(--bg);
+  border-radius: var(--radius-input);
+  padding: 6px;
+  margin-top: 8px;
+}
+
+@media (min-width: 640px) {
+  .ref-type-selector {
+    grid-template-columns: repeat(9, 1fr);
+  }
+}
+
+.ref-type-pick {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 6px 2px;
+  background: transparent;
+  border: 2px solid transparent;
+  border-radius: 10px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text);
+  min-height: 0;
+  cursor: pointer;
+}
+
+.ref-type-pick.selected {
+  background: var(--gold-soft);
+  border-color: var(--gold);
+}
+
+.ref-type-pick .ref-type-icon {
+  width: 26px;
+  height: 26px;
+}
+
+.ref-type-pick .ref-type-icon img {
+  width: 26px;
+  height: 26px;
+}
+
+.ref-type-summary {
+  display: grid;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+@media (min-width: 640px) {
+  .ref-type-summary {
+    grid-template-columns: repeat(3, 1fr);
+  }
+}
+
+.ref-sum-group {
+  background: var(--bg);
+  border-radius: var(--radius-input);
+  padding: 8px 10px;
+  font-size: 13px;
+}
+
+.ref-sum-group h3 {
+  margin: 0 0 6px;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.ref-sum-group h3.super {
+  color: #2dd4bf;
+}
+
+.ref-sum-group h3.resist {
+  color: var(--brand);
+}
+
+.ref-sum-group h3.immune {
+  color: var(--muted);
+}
+
+.ref-sum-type {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin: 0 8px 4px 0;
+  font-weight: 600;
 }
 
 .ref-type-chart {
@@ -19,18 +114,18 @@
   border-radius: var(--radius-input);
   overflow: hidden;
   margin-top: 8px;
-  font-size: 11px;
-  line-height: 1.2;
+  font-size: 10px;
+  line-height: 1;
 }
 
 .ref-type-cell {
   background: var(--card);
-  min-height: 26px;
+  min-height: 20px;
   display: flex;
   align-items: center;
   justify-content: center;
   text-align: center;
-  padding: 1px;
+  padding: 2px 0;
   color: var(--muted);
 }
 
@@ -45,49 +140,68 @@
 }
 
 .ref-type-cell.head.selected {
-  background: var(--brand-soft);
-  outline: 2px solid var(--brand);
+  background: var(--gold-soft);
+  outline: 2px solid var(--gold);
   outline-offset: -2px;
 }
 
+.ref-type-cell.corner {
+  font-size: 9px;
+  cursor: default;
+}
+
 .ref-type-cell.super {
-  background: var(--brand-soft);
-  color: var(--danger);
+  color: #2dd4bf;
   font-weight: 800;
 }
 
 .ref-type-cell.resist {
-  color: var(--muted);
-}
-
-.ref-type-cell.immune {
-  background: var(--bg);
-  color: var(--text);
+  color: var(--brand);
   font-weight: 800;
 }
 
+.ref-type-cell.immune {
+  color: #b8bcc4;
+  font-weight: 800;
+}
+
+.ref-type-cell.neutral {
+  color: var(--muted);
+  opacity: 0.45;
+}
+
+.ref-type-cell.ref-row-alt {
+  background: var(--bg);
+}
+
 .ref-type-cell.ref-row-selected {
-  background: var(--brand-soft);
+  background: var(--gold-soft);
 }
 
 .ref-type-icon {
   position: relative;
   display: inline-flex;
-  width: 20px;
-  height: 20px;
+  width: 16px;
+  height: 16px;
   align-items: center;
   justify-content: center;
+  flex: none;
 }
 
 .ref-type-icon img {
   position: absolute;
   inset: 0;
-  width: 20px;
-  height: 20px;
+  width: 16px;
+  height: 16px;
 }
 
 .ref-type-icon .ref-type-fallback {
-  font-size: 11px;
+  display: none;
+  position: absolute;
+  inset: 0;
+  align-items: center;
+  justify-content: center;
+  font-size: 9px;
   font-weight: 800;
   color: var(--text);
 }
@@ -148,10 +262,19 @@
 }
 
 /* 板块标题道具图标（游戏内道具像素图，与空间一致）。 */
+.ref-section-icon-wrap {
+  flex: none;
+  width: 40px;
+  height: 40px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--bg);
+  border-radius: 8px;
+}
+
 .ref-section-icon {
-  width: 28px;
-  height: 28px;
-  vertical-align: -6px;
-  margin-right: 6px;
+  width: 30px;
+  height: 30px;
   image-rendering: pixelated;
 }

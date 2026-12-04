@@ -137,9 +137,12 @@ function createPicker(host: HTMLElement, opts: PickerOptions): {
     <div class="calc-picker">
       <div class="calc-field" style="margin-top:0">
         <label>${esc(opts.title)}</label>
-        <div class="calc-search-wrap">
-          <input type="search" class="calc-poke-search" placeholder="输入宝可梦中文 / 英文名" autocomplete="off" aria-label="${esc(opts.title)}">
-          <div class="calc-suggest" hidden></div>
+        <div class="calc-search-row">
+          <div class="calc-search-wrap">
+            <input type="search" class="calc-poke-search" autocomplete="off" aria-label="${esc(opts.title)}">
+            <div class="calc-suggest" hidden></div>
+          </div>
+          <button type="button" class="calc-load-btn">载入</button>
         </div>
       </div>
       <div class="calc-picker-body"></div>
@@ -230,7 +233,7 @@ function createPicker(host: HTMLElement, opts: PickerOptions): {
                 )
                 .join('')}
             </select>
-            <div class="calc-hint">特性不参与伤害数值计算；有修正请在“其他倍率”里手动填。</div></div>`
+            </div>`
           : ''
       }
       ${
@@ -251,7 +254,7 @@ function createPicker(host: HTMLElement, opts: PickerOptions): {
               </select>`,
               )
               .join('')}
-            <div class="calc-hint">换宝可梦 / 形态后，不在新习得表里的招式会自动清除。</div></div>`
+            </div>`
           : ''
       }`
 
@@ -397,6 +400,30 @@ function createPicker(host: HTMLElement, opts: PickerOptions): {
     if (e.key === 'Escape') suggestBox.hidden = true
   })
 
+  const loadBtn = host.querySelector('.calc-load-btn') as HTMLButtonElement | null
+  loadBtn?.addEventListener('click', () => {
+    const first = suggestBox.querySelector<HTMLButtonElement>('button')
+    if (first) {
+      first.click()
+      return
+    }
+    const q = searchInput.value.trim()
+    if (!q) return
+    const n = Number(q)
+    if (Number.isInteger(n) && n > 0) {
+      void selectSpecies(n)
+      return
+    }
+    void (async () => {
+      try {
+        const results = await searchSpeciesCandidates(q, 1)
+        if (results.length > 0) void selectSpecies(results[0].id)
+      } catch {
+        /* ignore */
+      }
+    })()
+  })
+
   renderBody()
   return { state, selectSpecies }
 }
@@ -409,16 +436,14 @@ export function mountCalculator(el: HTMLElement): void {
   el.innerHTML = `
     <section class="card">
       <h2>计算器</h2>
-      <p>宝冠军 50 级规则：能力点数每项 0–32、合计 66，无个体值。HP = 种族值 + 75 + 点数；其他 = (种族值 + 20 + 点数) × 性格修正。</p>
       <div class="calc-subnav" style="margin-top:12px">
-        <button type="button" data-panel="damage">伤害计算</button>
-        <button type="button" data-panel="stats" class="secondary">能力值</button>
-        <button type="button" data-panel="speed" class="secondary">速度线</button>
-        <button type="button" data-panel="compare" class="secondary">数据对比</button>
-        <button type="button" data-panel="coverage" class="secondary">打击联防盲点</button>
-        <button type="button" data-panel="team" class="secondary">队伍编辑</button>
+        <button type="button" data-panel="damage"><img class="calc-tool-icon" src="https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/items/x-attack.png" alt="" loading="lazy" onerror="this.style.display='none'">伤害计算</button>
+        <button type="button" data-panel="stats" class="secondary"><img class="calc-tool-icon" src="https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/items/rare-candy.png" alt="" loading="lazy" onerror="this.style.display='none'">能力值</button>
+        <button type="button" data-panel="speed" class="secondary"><img class="calc-tool-icon" src="https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/items/x-speed.png" alt="" loading="lazy" onerror="this.style.display='none'">速度线</button>
+        <button type="button" data-panel="compare" class="secondary"><img class="calc-tool-icon" src="https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/items/x-sp-atk.png" alt="" loading="lazy" onerror="this.style.display='none'">数据对比</button>
+        <button type="button" data-panel="coverage" class="secondary"><img class="calc-tool-icon" src="https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/items/expert-belt.png" alt="" loading="lazy" onerror="this.style.display='none'">盲点计算</button>
+        <button type="button" data-panel="team" class="secondary"><img class="calc-tool-icon" src="https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/items/poke-ball.png" alt="" loading="lazy" onerror="this.style.display='none'">队伍编辑</button>
       </div>
-      <p class="calc-note">招式合法性标注：<span class="calc-badge verified">M9 实战出现</span> 该宝可梦在 M9 实战数据前 10 招式里出现过；<span class="calc-badge core">核心表收录</span> 手工核心招式参考表收录（常见招式，未逐一验证）；<span class="calc-badge unverified">未核验</span> 本站未核验，不代表不可学，请以游戏内为准。</p>
     </section>
     <div id="calcPanels" style="margin-top:12px"></div>
   `
@@ -429,8 +454,8 @@ export function mountCalculator(el: HTMLElement): void {
     <section class="card calc-panel" data-panel="stats" hidden><h2>能力值</h2><div id="statsPicker"></div><div id="statsResult"></div></section>
     <section class="card calc-panel" data-panel="speed" hidden><h2>速度线</h2><div id="speedPicker"></div><div id="speedResult"></div></section>
     <section class="card calc-panel" data-panel="compare" hidden><h2>数据对比</h2><div class="calc-sides"><div id="cmpA"></div><div id="cmpB"></div></div><div id="cmpResult"></div></section>
-    <section class="card calc-panel" data-panel="coverage" hidden><h2>打击联防盲点</h2><p class="calc-note">每行是某一攻击属性打向全队时的最高倍率（最怕的那只）。×4 的行会描红边，并在下方单独列出「最高 ×4！」。</p><div class="calc-team-grid" id="covSlots"></div><div id="covResult"></div></section>
-    <section class="card calc-panel" data-panel="team" hidden><h2>队伍编辑</h2><p class="calc-note">六只宝可梦，超级进化位至多一只。导出为 Showdown 格式，可直接粘贴到队伍配置页或游戏外工具。</p><div class="calc-team-grid" id="teamSlots"></div><div id="teamWarn"></div><button type="button" id="teamExportBtn" style="margin-top:12px">导出 Showdown 格式</button><textarea id="teamExport" class="calc-export" readonly placeholder="点「导出」后这里显示 Showdown 队伍文本"></textarea></section>
+    <section class="card calc-panel" data-panel="coverage" hidden><h2>打击联防盲点</h2><div class="calc-team-grid" id="covSlots"></div><div id="covResult"></div></section>
+    <section class="card calc-panel" data-panel="team" hidden><h2>队伍编辑</h2><div class="calc-team-grid" id="teamSlots"></div><div id="teamWarn"></div><button type="button" id="teamExportBtn" style="margin-top:12px">导出 Showdown 格式</button><textarea id="teamExport" class="calc-export" readonly placeholder="点「导出」后这里显示 Showdown 队伍文本"></textarea></section>
   `
 
   el.querySelectorAll<HTMLButtonElement>('.calc-subnav button').forEach((btn) => {
@@ -461,7 +486,6 @@ export function mountCalculator(el: HTMLElement): void {
           <option value="sand">沙暴</option>
           <option value="snow">雪天</option>
         </select>
-        <div class="calc-hint">晴天：火 ×1.5、水 ×0.5；雨天：水 ×1.5、火 ×0.5。</div>
       </div>
       <div class="calc-field"><label>其他倍率（特性 / 场地等，手动）</label>
         <input type="number" id="dmgOtherMult" value="1" min="0" step="0.1">
@@ -478,8 +502,7 @@ export function mountCalculator(el: HTMLElement): void {
       <label><input type="checkbox" id="dmgBurn"> 灼伤（物理招式 ×0.5）</label>
       <label><input type="checkbox" id="dmgScreen"> 防守方开了光墙 / 反射壁</label>
       <label><input type="checkbox" id="dmgDoubles" checked> 双打（光墙/反射壁 ×2/3；单打 ×1/2）</label>
-    </div>
-    <p class="calc-note" style="margin-top:8px">伤害公式（50 级）：⌊⌊⌊2×50/5+2⌋×威力×攻/防⌋/50⌋+2，再乘各项修正，随机数 0.85–1.00。特性不自动计算，请在“其他倍率”里手动填。</p>`
+    </div>`
 
   function stageOptions(): string {
     return Object.keys(STAT_STAGE_MULT)
@@ -609,9 +632,8 @@ export function mountCalculator(el: HTMLElement): void {
         </div>
         <div class="calc-damage-big" style="margin-top:8px">${result.min} – ${result.max}</div>
         <div class="calc-damage-sub">占防守方 HP ${result.minPct}% – ${result.maxPct}%（防守方 HP ${defStats.hp}）· ${effText}${atkForm.types.includes(move.type) ? ' · 本系加成 ×1.5' : ''}</div>
-        <div class="calc-damage-sub">${result.hitsToKo === null ? '无法造成伤害（属性无效）。' : result.hitsToKo === 1 ? '可一击击败（按最低伤害计）。' : `约 ${result.hitsToKo} 次攻击击败（按最高伤害计，忽略回复与随机数）。`}</div>
+        <div style="margin-top:8px"><span class="calc-ko ${result.hitsToKo === 1 ? 'green' : 'gray'}">${result.hitsToKo === null ? '无法造成伤害（属性无效）' : result.hitsToKo === 1 ? '可一击击败' : `约 ${result.hitsToKo} 次攻击击败`}</span></div>
         ${move.power !== null ? `<div class="calc-damage-sub">威力 ${move.power} · ${isPhysical ? '物理' : '特殊'} · ${TYPE_ZH[move.type] ?? move.type}属性 · 命中 ${move.accuracy ?? '—'} · 优先度 ${move.priority >= 0 ? `+${move.priority}` : move.priority}</div>` : ''}
-        <p class="calc-note" style="margin-top:8px">合法性说明：招式列表取自主系列习得表；「M9 实战出现」以 championsbattledata.com 的 M9 双打数据为准，「核心表收录」为本站手工整理。最终以游戏内习得表为准。</p>
       </div>`
   }
 
@@ -672,7 +694,6 @@ export function mountCalculator(el: HTMLElement): void {
         </tbody>
       </table>
       ${errors.length > 0 ? `<p class="calc-error" style="margin-top:8px">${errors.map(esc).join('；')}</p>` : `<p class="calc-note" style="margin-top:8px">点数合计 ${pointsTotal(s.points)} / 66。性格：${esc(s.natureEn)}。</p>`}
-      <p class="calc-note">自验：轰擂金刚猩（种族 100/125/90/60/70/85）固执、点数 32/32/0/0/0/2 → HP 207 / 攻击 194 / 防御 110 / 特攻 72 / 特防 90 / 速度 107。</p>
       <button type="button" class="secondary" id="statsExample">填入自验示例（轰擂金刚猩）</button>`
     const exBtn = statsResultEl.querySelector('#statsExample') as HTMLButtonElement
     exBtn.addEventListener('click', () => {
@@ -727,7 +748,6 @@ export function mountCalculator(el: HTMLElement): void {
               .join('')}
           </tbody>
         </table>
-        <p class="calc-note" style="margin-top:8px">“超过”指最终速度严格大于目标。顺风下速度 ×2，戏法空间内速度慢的先出手，专爱围巾 ×1.5——这些不在上表内，请自行换算。</p>
       </div>`
   }
 

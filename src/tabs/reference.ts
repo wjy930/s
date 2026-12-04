@@ -30,7 +30,7 @@ function esc(s: string): string {
 }
 
 function typeIconHtml(typeEn: string, zh: string): string {
-  return `<span class="ref-type-icon"><span class="ref-type-fallback">${esc(zh)}</span><img src="https://s-stats-platform-cdn.op.gg/pokemon/images/type/${typeEn}.svg" alt="${esc(zh)}" loading="lazy" onerror="this.style.display='none'"></span>`
+  return `<span class="ref-type-icon"><span class="ref-type-fallback">${esc(zh)}</span><img src="https://s-stats-platform-cdn.op.gg/pokemon/images/type/${typeEn}.svg" alt="${esc(zh)}" loading="lazy" onerror="this.style.display='none';this.previousElementSibling.style.display='flex'"></span>`
 }
 
 /**
@@ -39,16 +39,16 @@ function typeIconHtml(typeEn: string, zh: string): string {
  * 异常状态=火焰宝珠、天气=炽热岩石、场地=地形扩展器、规则速记=精灵球。
  */
 function itemIconHtml(slug: string, alt: string): string {
-  return `<img class="ref-section-icon" src="https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/items/${slug}.png" alt="${esc(alt)}" loading="lazy" onerror="this.style.display='none'">`
+  return `<span class="ref-section-icon-wrap"><img class="ref-section-icon" src="https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/items/${slug}.png" alt="${esc(alt)}" loading="lazy" onerror="this.style.display='none'"></span>`
 }
 
 export function mountReference(el: HTMLElement): void {
   el.innerHTML = `
     <section class="card ref-section" style="margin-top:0">
       <h2>${itemIconHtml('expert-belt', '达人带')}属性相克表</h2>
-      <p class="ref-note">行是攻击方属性，列是防守方属性。点一行行头可高亮该攻击行。×2 为效果绝佳，×0.5 为效果不好，×0 为无效，空白为 ×1。</p>
+      <div class="ref-type-selector" id="refTypeSelector"></div>
+      <div class="ref-type-summary" id="refTypeSummary"></div>
       <div class="ref-type-chart" id="refChart"></div>
-      <p class="ref-note" style="margin-top:8px">图标来自 OP.GG CDN 的宝冠军属性图标；Stellar（太晶星晶）属性没有对应图标，本表只含 18 个标准属性。</p>
     </section>
 
     <section class="card ref-section">
@@ -158,25 +158,65 @@ export function mountReference(el: HTMLElement): void {
 
   /* 属性相克表：19 列网格（角落 + 18 列头），行头可点选高亮整行。 */
   const chart = el.querySelector('#refChart') as HTMLElement
-  let selectedAtk: string | null = null
+  let selectedAtk: string | null = 'fighting'
+
+  function renderSelector(): void {
+    const sel = el.querySelector('#refTypeSelector') as HTMLElement
+    sel.innerHTML = TYPES.map(
+      (t) =>
+        `<button type="button" class="ref-type-pick ${selectedAtk === t.en ? 'selected' : ''}" data-type="${t.en}">${typeIconHtml(t.en, t.zh)}<span>${esc(t.zh)}</span></button>`,
+    ).join('')
+    sel.querySelectorAll<HTMLButtonElement>('.ref-type-pick').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        selectedAtk = btn.dataset.type ?? null
+        renderChart()
+      })
+    })
+  }
+
+  function renderSummary(): void {
+    const box = el.querySelector('#refTypeSummary') as HTMLElement
+    if (!selectedAtk) {
+      box.innerHTML = ''
+      return
+    }
+    const atk = selectedAtk
+    const groups = [
+      { title: '效果绝佳 ×2', cls: 'super', items: TYPES.filter((t) => (TYPE_CHART[atk]?.[t.en] ?? 1) === 2) },
+      { title: '效果不好 ×0.5', cls: 'resist', items: TYPES.filter((t) => (TYPE_CHART[atk]?.[t.en] ?? 1) === 0.5) },
+      { title: '没有效果 ×0', cls: 'immune', items: TYPES.filter((t) => (TYPE_CHART[atk]?.[t.en] ?? 1) === 0) },
+    ]
+    box.innerHTML = groups
+      .map(
+        (g) => `
+      <div class="ref-sum-group">
+        <h3 class="${g.cls}">${g.title}</h3>
+        <div>${g.items.length ? g.items.map((t) => `<span class="ref-sum-type">${typeIconHtml(t.en, t.zh)}${esc(t.zh)}</span>`).join('') : '无'}</div>
+      </div>`,
+      )
+      .join('')
+  }
 
   function renderChart(): void {
-    const cells: string[] = ['<div class="ref-type-cell head" data-atk="">攻 \\ 防</div>']
+    renderSelector()
+    renderSummary()
+    const cells: string[] = ['<div class="ref-type-cell head corner" data-atk="">攻 \\ 防</div>']
     for (const def of TYPES) {
       cells.push(
         `<div class="ref-type-cell head" data-atk="${def.en}" title="攻击方：${esc(def.zh)}">${typeIconHtml(def.en, def.zh)}</div>`,
       )
     }
-    for (const atk of TYPES) {
+    for (const [rowIndex, atk] of TYPES.entries()) {
       const rowSelected = selectedAtk === atk.en
+      const rowAlt = rowIndex % 2 === 1 ? ' ref-row-alt' : ''
       cells.push(
-        `<div class="ref-type-cell head${rowSelected ? ' selected' : ''}" data-atk="${atk.en}" title="攻击方：${esc(atk.zh)}">${typeIconHtml(atk.en, atk.zh)}</div>`,
+        `<div class="ref-type-cell head${rowSelected ? ' selected' : ''}${rowSelected ? ' ref-row-selected' : ''}${rowAlt}" data-atk="${atk.en}" title="攻击方：${esc(atk.zh)}">${typeIconHtml(atk.en, atk.zh)}</div>`,
       )
       for (const def of TYPES) {
         const m = TYPE_CHART[atk.en]?.[def.en] ?? 1
-        const cls = m === 2 ? 'super' : m === 0 ? 'immune' : m === 0.5 ? 'resist' : ''
+        const cls = m === 2 ? 'super' : m === 0 ? 'immune' : m === 0.5 ? 'resist' : 'neutral'
         cells.push(
-          `<div class="ref-type-cell ${cls}${rowSelected ? ' ref-row-selected' : ''}">${m === 1 ? '' : `×${m}`}</div>`,
+          `<div class="ref-type-cell ${cls}${rowSelected ? ' ref-row-selected' : ''}${rowAlt}">${m === 1 ? '·' : m === 0.5 ? '½' : String(m)}</div>`,
         )
       }
     }

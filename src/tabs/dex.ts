@@ -5,12 +5,16 @@
  */
 
 import './dex.css'
+import { fetchTeams } from '../lib/api'
+import { loadSeedNames } from '../lib/names'
 import { getDexState, setDexState } from '../lib/store'
-import { TYPE_ZH } from '../lib/reference-data'
+import { TYPE_CHART, TYPE_ZH, TYPES } from '../lib/reference-data'
 import { bestNameTier } from '../lib/search'
+import type { Team } from '../lib/types'
 import {
+  fillSpeciesZhNames,
   getAllSpecies,
-  getGenerationSpecies,
+  getGenerationSpeciesList,
   getGenerations,
   getMoveDetail,
   getPokemonDetail,
@@ -39,6 +43,36 @@ function typeChip(typeEn: string): string {
   return `<span class="dex-type-chip"><img src="${typeIcon(typeEn)}" alt="${esc(zh)}" loading="lazy" onerror="this.style.display='none'">${esc(zh)}</span>`
 }
 
+/** 世代图鉴号范围（PokeAPI 世代数据不直接给范围，按全国图鉴号固定值）。 */
+const GEN_RANGES: Record<number, [number, number]> = {
+  1: [1, 151],
+  2: [152, 251],
+  3: [252, 386],
+  4: [387, 493],
+  5: [494, 649],
+  6: [650, 721],
+  7: [722, 809],
+  8: [810, 905],
+  9: [906, 1025],
+}
+
+/** 快捷名（与空间图鉴页一致）。 */
+const QUICK_NAMES = [
+  '席多蓝恩', '吃吼霸', '米立龙', '铝钢桥龙', '煤炭龟', '班基拉斯', '奇麒麟', '轰擂金刚猩',
+  '仙子伊布', '大狃拉', '雷吉铎拉戈', '喷火龙', '炽焰咆哮虎', '大嘴鸥', '快龙', '仆刀将军',
+]
+
+/** 高手队伍缓存（详情页“出现在 N 支高手队伍里”计数用）。 */
+let teamsForCount: Promise<Team[]> | null = null
+function getTeamsForCount(): Promise<Team[]> {
+  if (!teamsForCount) {
+    teamsForCount = fetchTeams()
+      .then(({ teams }) => teams)
+      .catch(() => [])
+  }
+  return teamsForCount
+}
+
 let outsideClickBound = false
 
 export function mountDex(el: HTMLElement): void {
@@ -52,18 +86,22 @@ export function mountDex(el: HTMLElement): void {
   let formKey = ''
   let shiny = false
   let selectedMove: string | null = null
+  /** 招式行懒加载观察器：详情重绘（形态/闪光切换）时先断开旧的，避免泄漏。 */
+  let moveIo: IntersectionObserver | null = null
 
   el.innerHTML = `
     <section class="card">
       <h2>图鉴</h2>
-      <p>数据来自 PokeAPI（实时拉取，24 小时缓存）。中文名取自 PokeAPI 的 names（zh-Hans）。</p>
       <div class="dex-search-row" style="margin-top:12px">
         <div class="dex-search-wrap">
-          <input id="dexSearch" type="search" placeholder="搜宝可梦：中文 / 英文 / 图鉴号" autocomplete="off" value="${esc(query)}" aria-label="搜索宝可梦">
+          <input id="dexSearch" type="search" autocomplete="off" value="${esc(query)}" aria-label="搜索宝可梦">
           <div id="dexSuggest" class="dex-suggest" hidden></div>
         </div>
+        <button type="button" id="dexGoBtn">查图鉴</button>
       </div>
-      <p class="dex-note" id="dexHint"></p>
+      <div class="dex-quick">
+        ${QUICK_NAMES.map((n) => `<button type="button" data-quick="${esc(n)}">${esc(n)}</button>`).join('')}
+      </div>
     </section>
     <div id="dexBody" style="margin-top:12px"></div>
     <button id="dexFab" class="dex-fab" type="button" hidden></button>
@@ -73,7 +111,6 @@ export function mountDex(el: HTMLElement): void {
   const fab = el.querySelector('#dexFab') as HTMLButtonElement
   const searchInput = el.querySelector('#dexSearch') as HTMLInputElement
   const suggestBox = el.querySelector('#dexSuggest') as HTMLElement
-  const hint = el.querySelector('#dexHint') as HTMLElement
 
   function saveState(): void {
     setDexState({ generation: genId ?? undefined, query, typeFilter: typeFilter ?? undefined })
@@ -96,23 +133,29 @@ export function mountDex(el: HTMLElement): void {
     detail = null
     genId = null
     hideFab()
-    hint.textContent = '点开一个世代，浏览该世代的全部宝可梦。'
     body.innerHTML = '<div class="dex-loading">正在加载世代列表…</div>'
     try {
       if (generations.length === 0) generations = await getGenerations()
       body.innerHTML = `
-        <div class="dex-gen-grid">
+        <h2 class="dex-section-title">全国图鉴 · 按世代</h2>
+        <div class="dex-gen-list">
           ${generations
-            .map(
-              (g) => `
-            <button type="button" class="dex-gen-card" data-gen="${g.id}">
-              <strong>${esc(g.labelZh)}</strong>
-              <span>${g.count} 只宝可梦 · ${esc(g.regionEn)}</span>
-            </button>`,
-            )
+            .map((g) => {
+              const range = GEN_RANGES[g.id]
+              return `
+            <button type="button" class="dex-gen-row" data-gen="${g.id}">
+              <span class="dex-gen-num">${g.id}</span>
+              <span class="dex-gen-main">
+                <strong>${esc(g.labelZh)}</strong>
+                <span>${range ? `No.${range[0]}–${range[1]}` : ''}</span>
+              </span>
+              <span class="dex-gen-count">${g.count} 只</span>
+              <span class="dex-gen-arrow">›</span>
+            </button>`
+            })
             .join('')}
         </div>`
-      body.querySelectorAll<HTMLButtonElement>('.dex-gen-card').forEach((btn) => {
+      body.querySelectorAll<HTMLButtonElement>('.dex-gen-row').forEach((btn) => {
         btn.addEventListener('click', () => {
           void renderGeneration(Number(btn.dataset.gen))
         })
@@ -163,14 +206,20 @@ export function mountDex(el: HTMLElement): void {
     genId = id
     detail = null
     showFab('← 世代目录', () => void renderGenerations())
-    const gen = generations.find((g) => g.id === id)
-    hint.textContent = gen
-      ? `${gen.labelZh} · 共 ${gen.count} 只宝可梦。点一只看详情（含形态与习得表）。`
-      : ''
-    body.innerHTML = '<div class="dex-loading">正在加载该世代宝可梦（含中文名）…</div>'
+    body.innerHTML = '<div class="dex-loading">正在加载该世代宝可梦…</div>'
     try {
-      species = await getGenerationSpecies(id)
+      // 种子中文名先并入映射，再取列表：网格只等 1 次请求就渲染，
+      // 种子里没有的名字在后台逐个补、补好就地更新格子文字。
+      await loadSeedNames()
+      species = await getGenerationSpeciesList(id)
       renderGrid()
+      void fillSpeciesZhNames(species, (item) => {
+        if (genId !== id) return // 已切走，不再更新
+        const cell = body.querySelector(
+          `.dex-cell[data-id="${item.id}"] .dex-cell-name`,
+        )
+        if (cell) cell.textContent = item.nameZh ?? item.nameEn
+      })
     } catch (e) {
       body.innerHTML = `<p class="dex-error">加载失败：${esc(e instanceof Error ? e.message : String(e))}</p>
         <button type="button" class="secondary" id="dexRetry">重试</button>`
@@ -190,7 +239,6 @@ export function mountDex(el: HTMLElement): void {
     if (!detail) return
     const form = currentForm()
     if (!form) return
-    hint.textContent = ''
     const megaBadge = form.isMega ? '<span class="dex-mega-badge">MEGA</span>' : ''
     const statRows: Array<[string, number]> = [
       ['HP', form.baseStats.hp],
@@ -201,13 +249,32 @@ export function mountDex(el: HTMLElement): void {
       ['速度', form.baseStats.spe],
     ]
     const total = statRows.reduce((s, [, v]) => s + v, 0)
+    const statColor = (v: number): string =>
+      v >= 120 ? '#16a34a' : v >= 90 ? '#2563eb' : v >= 60 ? '#f2b33d' : '#e8382a'
+    /** 该形态被各攻击属性打的倍率（按空间详情页分组：弱点 / 抗性 / 免疫）。 */
+    const weakGroups = ((): Array<{ title: string; cls: string; items: Array<{ en: string; mult: number }> }> => {
+      const all = TYPES.map((t) => ({
+        en: t.en,
+        mult: form.types.reduce((acc, def) => acc * (TYPE_CHART[t.en]?.[def] ?? 1), 1),
+      }))
+      return [
+        { title: '弱点', cls: 'weak', items: all.filter((x) => x.mult >= 2) },
+        { title: '抗性', cls: 'resist', items: all.filter((x) => x.mult > 0 && x.mult < 1) },
+        { title: '免疫', cls: 'immune', items: all.filter((x) => x.mult === 0) },
+      ]
+    })()
     body.innerHTML = `
       <div class="card dex-detail-art">
-        <img src="${shiny ? form.shinySprite : form.sprite}" alt="${esc(detail.nameZh ?? detail.nameEn)}${form.isMega ? '（超级进化）' : ''}">
-        <h2 style="margin:8px 0 0">No.${detail.id} ${esc(detail.nameZh ?? detail.nameEn)}${megaBadge}</h2>
-        <p>${esc(detail.nameEn)}${detail.genusZh ? ` · ${esc(detail.genusZh)}` : ''}</p>
-        <div class="dex-type-chips" style="justify-content:center">${form.types.map(typeChip).join('')}</div>
-        <div class="dex-form-row" style="justify-content:center">
+        <div class="dex-detail-top">
+          <img src="${shiny ? form.shinySprite : form.sprite}" alt="${esc(detail.nameZh ?? detail.nameEn)}${form.isMega ? '（超级进化）' : ''}">
+          <div class="dex-detail-info">
+            <h2>No.${detail.id} ${esc(detail.nameZh ?? detail.nameEn)}${megaBadge}</h2>
+            <p>${esc(detail.nameEn)}${detail.genusZh ? ` · ${esc(detail.genusZh)}` : ''}</p>
+            <p>身高 ${form.heightM} m · 体重 ${form.weightKg} kg</p>
+            <div class="dex-type-chips">${form.types.map(typeChip).join('')}</div>
+          </div>
+        </div>
+        <div class="dex-form-row">
           ${detail.forms
             .map(
               (f) =>
@@ -216,7 +283,7 @@ export function mountDex(el: HTMLElement): void {
             .join('')}
           ${
             form.hasShiny
-              ? `<label class="dex-shiny-toggle"><input type="checkbox" id="dexShiny" ${shiny ? 'checked' : ''} style="min-height:0"> 闪光</label>`
+              ? `<button type="button" class="dex-shiny-btn ${shiny ? 'active' : ''}" id="dexShinyBtn">闪光</button>`
               : ''
           }
         </div>
@@ -228,7 +295,7 @@ export function mountDex(el: HTMLElement): void {
             ([label, v]) => `
           <div class="dex-stat-row">
             <span>${label}</span><strong>${v}</strong>
-            <span class="dex-stat-bar"><span class="dex-stat-fill" style="width:${Math.min(100, (v / 180) * 100)}%"></span></span>
+            <span class="dex-stat-bar"><span class="dex-stat-fill" style="width:${Math.min(100, (v / 180) * 100)}%;background:${statColor(v)}"></span></span>
           </div>`,
           )
           .join('')}
@@ -242,8 +309,25 @@ export function mountDex(el: HTMLElement): void {
           .join('')}</p>
       </div>
       <div class="card">
+        <h2>弱点 / 抗性 / 免疫</h2>
+        <div class="dex-weak-grid">
+          ${weakGroups
+            .map(
+              (g) => `
+          <div class="dex-weak-group">
+            <h3 class="${g.cls}">${g.title}</h3>
+            <div>${g.items.length ? g.items.map((x) => `<span class="dex-weak-chip">${typeChip(x.en)} ×${x.mult}</span>`).join('') : '无'}</div>
+          </div>`,
+            )
+            .join('')}
+        </div>
+      </div>
+      <div class="card dex-teams-line">
+        <span>出现在 <strong id="dexTeamsCount">…</strong> 支高手队伍里</span>
+        <button type="button" id="dexTeamsBtn">看带它的队伍</button>
+      </div>
+      <div class="card">
         <h2>习得表（主系列）</h2>
-        <p class="dex-note"><strong>注意：</strong>以下习得表来自 PokeAPI，是主系列游戏（最新登场作品：${esc(form.versionGroupZh)}）的习得方式分组，<strong>不是宝冠军习得表</strong>。PokeAPI 里没有 Champions 版本组，宝冠军能否学会某招式请以游戏内为准。</p>
         ${form.learnset
           .map(
             (g) => `
@@ -253,7 +337,7 @@ export function mountDex(el: HTMLElement): void {
               ${g.entries
                 .map(
                   (e) =>
-                    `<button type="button" data-move="${esc(e.moveEn)}">${e.level !== undefined ? `Lv.${e.level} ` : ''}${esc(e.moveZh ?? e.moveEn)}${e.moveZh ? '' : ` (${esc(e.moveEn)})`}</button>`,
+                    `<button type="button" data-move="${esc(e.moveEn)}"><span class="dex-move-name">${e.level !== undefined ? `<span class="dex-move-lv">Lv.${e.level}</span> ` : ''}${esc(e.moveZh ?? e.moveEn)}${e.moveZh ? '' : ` (${esc(e.moveEn)})`}</span><span class="dex-move-meta" data-meta></span></button>`,
                 )
                 .join('')}
             </div>
@@ -272,15 +356,78 @@ export function mountDex(el: HTMLElement): void {
         renderDetail()
       })
     })
-    const shinyBox = body.querySelector('#dexShiny') as HTMLInputElement | null
-    shinyBox?.addEventListener('change', () => {
-      shiny = shinyBox.checked
+    const shinyBtn = body.querySelector('#dexShinyBtn') as HTMLButtonElement | null
+    shinyBtn?.addEventListener('click', () => {
+      shiny = !shiny
       renderDetail()
+    })
+    const countEl = body.querySelector('#dexTeamsCount') as HTMLElement | null
+    const dNameZh = detail.nameZh
+    const dNameEn = detail.nameEn
+    if (countEl) {
+      void getTeamsForCount().then((teams) => {
+        const n = teams.filter(
+          (t) =>
+            t.source !== 'user' &&
+            t.members.some((m) => m.speciesZh === dNameZh || m.speciesEn === dNameEn),
+        ).length
+        countEl.textContent = String(n)
+      })
+    }
+    body.querySelector('#dexTeamsBtn')?.addEventListener('click', () => {
+      try {
+        sessionStorage.setItem('dex-team-query', dNameZh ?? dNameEn)
+      } catch {
+        /* ignore */
+      }
+      window.location.hash = '#/teams'
     })
     body.querySelectorAll<HTMLButtonElement>('[data-move]').forEach((btn) => {
       btn.addEventListener('click', () => void showMoveDetail(btn.dataset.move ?? ''))
     })
+    enrichMoveRows(body)
     if (selectedMove) void showMoveDetail(selectedMove, true)
+  }
+
+  /**
+   * 招式行内数据（威力 / 属性图标 / 分类）。
+   * 只在行滚动进视口附近时才拉取招式详情：一只宝可梦常有上百条可学招式，
+   * 打开详情就全量拉取会打爆请求数、拖慢首屏；进视口再取 + getMoveDetail
+   * 在途去重 + fetchJson 24h 缓存，滚动过的行不再重复请求。
+   */
+  function enrichMoveRows(scope: HTMLElement): void {
+    moveIo?.disconnect()
+    moveIo = null
+    const btns = [...scope.querySelectorAll<HTMLButtonElement>('[data-move]')]
+    if (!btns.length) return
+    const fill = async (btn: HTMLButtonElement): Promise<void> => {
+      const meta = btn.querySelector('[data-meta]')
+      if (!meta || meta.childNodes.length > 0) return
+      try {
+        const m = await getMoveDetail(btn.dataset.move ?? '')
+        const cls = m.category === 'physical' ? '物理' : m.category === 'special' ? '特殊' : '变化'
+        meta.innerHTML = `${typeChip(m.type)}<span class="dex-move-power">${m.power !== null ? `威力 ${m.power}` : '威力 —'}</span><span class="dex-move-class">${cls}</span>`
+      } catch {
+        /* 拉取失败留空，不挡主流程；点开详情卡时会再试一次 */
+      }
+    }
+    if (typeof IntersectionObserver === 'undefined') {
+      void Promise.all(btns.map((b) => fill(b)))
+      return
+    }
+    const io = new IntersectionObserver(
+      (entries) => {
+        for (const en of entries) {
+          if (!en.isIntersecting) continue
+          const btn = en.target as HTMLButtonElement
+          io.unobserve(btn)
+          void fill(btn)
+        }
+      },
+      { rootMargin: '300px' },
+    )
+    moveIo = io
+    btns.forEach((b) => io.observe(b))
   }
 
   async function showMoveDetail(moveEn: string, keep = false): Promise<void> {
@@ -299,7 +446,6 @@ export function mountDex(el: HTMLElement): void {
           ${m.accuracy !== null ? ` · 命中 ${m.accuracy}` : ' · 命中 —'}
           · PP ${m.pp ?? '—'} · 优先度 ${m.priority >= 0 ? `+${m.priority}` : m.priority}
           ${m.effectZh ? `<p style="margin:8px 0 0">${esc(m.effectZh)}</p>` : m.effectEn ? `<p style="margin:8px 0 0">${esc(m.effectEn)}</p>` : ''}
-          <p class="dex-note" style="margin:8px 0 0">招式数据来自 PokeAPI；能否在宝冠军使用请以游戏内为准。</p>
         </div>`
       if (!keep) box.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
     } catch (e) {
@@ -312,7 +458,6 @@ export function mountDex(el: HTMLElement): void {
       if (genId !== null) void renderGeneration(genId)
       else void renderGenerations()
     })
-    hint.textContent = ''
     body.innerHTML = '<div class="dex-loading">正在加载宝可梦详情（含全部形态）…</div>'
     try {
       detail = await getPokemonDetail(id)
@@ -383,21 +528,43 @@ export function mountDex(el: HTMLElement): void {
     }, 200)
   })
 
+  function submitSearch(): void {
+    const first = suggestBox.querySelector<HTMLButtonElement>('button')
+    if (first) {
+      first.click()
+      return
+    }
+    // 直接按图鉴号跳转
+    const n = Number(query.trim())
+    if (Number.isInteger(n) && n > 0) void openDetail(n)
+  }
+
   searchInput.addEventListener('keydown', (e) => {
     if (e.key === 'Enter') {
-      const first = suggestBox.querySelector<HTMLButtonElement>('button')
-      if (first) {
-        e.preventDefault()
-        first.click()
-        return
-      }
-      // 直接按图鉴号跳转
-      const n = Number(query.trim())
-      if (Number.isInteger(n) && n > 0) void openDetail(n)
+      e.preventDefault()
+      submitSearch()
     }
     if (e.key === 'Escape') {
       suggestBox.hidden = true
     }
+  })
+
+  el.querySelector('#dexGoBtn')?.addEventListener('click', () => submitSearch())
+  el.querySelectorAll<HTMLButtonElement>('[data-quick]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const name = btn.dataset.quick ?? ''
+      searchInput.value = name
+      query = name
+      saveState()
+      void (async () => {
+        try {
+          const results = await searchSpeciesCandidates(name, 1)
+          if (results.length > 0) void openDetail(results[0].id)
+        } catch {
+          /* ignore */
+        }
+      })()
+    })
   })
 
   // 页签每次挂载都会执行 mountDex，document 级监听只绑一次。
@@ -413,6 +580,7 @@ export function mountDex(el: HTMLElement): void {
 
   // 恢复上次浏览的世代
   void (async () => {
+    await loadSeedNames().catch(() => undefined)
     await getAllSpecies().catch(() => undefined)
     if (genId !== null) {
       generations = await getGenerations().catch(() => [])

@@ -349,8 +349,8 @@ export function mountUpload(el: HTMLElement, opts: UploadOptions = {}): void {
       <fieldset class="upload-member">
         <legend>第 ${i + 1} 只</legend>
         <div class="upload-grid">
-          <label>宝可梦中文名 * <input type="text" data-draft="${i}" data-field="speciesZh" value="${escapeHtml(d.speciesZh)}" placeholder="如：轰擂金刚猩" /></label>
-          <label>英文名（可选） <input type="text" data-draft="${i}" data-field="speciesEn" value="${escapeHtml(d.speciesEn)}" placeholder="Rillaboom" /></label>
+          <label>宝可梦中文名 * <input type="text" data-draft="${i}" data-field="speciesZh" value="${escapeHtml(d.speciesZh)}" /></label>
+          <label>英文名（可选） <input type="text" data-draft="${i}" data-field="speciesEn" value="${escapeHtml(d.speciesEn)}" /></label>
           <label>道具 <input type="text" data-draft="${i}" data-field="itemZh" value="${escapeHtml(d.itemZh)}" placeholder="如：生命宝珠" /></label>
           <label>特性 <input type="text" data-draft="${i}" data-field="abilityZh" value="${escapeHtml(d.abilityZh)}" placeholder="如：青草制造者" /></label>
           <label>性格 <input type="text" data-draft="${i}" data-field="natureZh" value="${escapeHtml(d.natureZh)}" placeholder="如：固执" /></label>

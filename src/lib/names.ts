@@ -11,6 +11,7 @@
 
 import namesUrl from '../data/seed/names.json?url'
 import zhCacheUrl from '../data/seed/_zh-name-cache.json?url'
+import { importZhNames } from './pokeapi'
 
 export interface RankedName {
   slug: string
@@ -67,7 +68,9 @@ export async function getRankedName(slug: string): Promise<RankedName | undefine
 /** 预热种子中文名与中文名字典（页签挂载时调用一次）。 */
 export async function loadSeedNames(): Promise<void> {
   await loadRankedNames()
-  await loadDict()
+  const dict = await loadDict()
+  // 种子字典并入图鉴的持久化中文名映射，世代网格不用再逐个请求 PokeAPI 补名。
+  importZhNames(dict.species)
 }
 
 async function loadDict(): Promise<Record<NameKind, Record<string, string | null>>> {

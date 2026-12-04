@@ -4,15 +4,60 @@
   margin: 0 0 4px;
 }
 
-.usage-note {
-  margin: 0 0 12px;
+.usage-info {
+  margin: 8px 0 0;
   color: var(--muted);
-  font-size: 14px;
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.usage-info a {
+  color: var(--brand);
 }
 
 .usage-controls {
   display: grid;
   gap: 8px;
+}
+
+.usage-top-row {
+  display: flex;
+  gap: 8px;
+  align-items: stretch;
+}
+
+.usage-segmented {
+  flex: 1;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  background: var(--bg);
+  border-radius: 14px;
+  padding: 4px;
+  gap: 4px;
+}
+
+.usage-segmented .filter-chip {
+  background: transparent;
+  border-radius: 10px;
+  min-height: 36px;
+}
+
+.usage-segmented .filter-chip.active {
+  background: var(--brand);
+  color: #fff;
+}
+
+.usage-refresh {
+  flex: none;
+  min-height: 44px;
+  padding: 0 16px;
+}
+
+.usage-seasons {
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  scrollbar-width: thin;
+  padding-bottom: 2px;
 }
 
 .filter-group {
@@ -24,18 +69,17 @@
 .filter-chip {
   min-height: 36px;
   padding: 0 12px;
-  background: var(--card);
+  background: var(--bg);
   color: var(--text);
-  border: 1px solid var(--border);
+  border: none;
   border-radius: 999px;
   font-size: 13px;
   font-weight: 600;
 }
 
 .filter-chip.active {
-  background: var(--brand-soft);
-  color: var(--brand);
-  border-color: var(--brand);
+  background: var(--brand);
+  color: #fff;
 }
 
 .usage-error {
@@ -88,15 +132,29 @@
 
 .usage-rank {
   flex: none;
-  width: 44px;
+  width: 32px;
   font-weight: 800;
+  font-size: 18px;
   font-variant-numeric: tabular-nums;
+}
+
+.usage-row.top3 .usage-rank {
+  color: var(--gold);
+}
+
+.usage-sprite {
+  flex: none;
+  width: 48px;
+  height: 48px;
+  object-fit: contain;
 }
 
 .usage-name {
   flex: 1;
   min-width: 0;
   overflow-wrap: anywhere;
+  font-size: 15px;
+  font-weight: 700;
 }
 
 .usage-id {
@@ -106,8 +164,26 @@
   font-variant-numeric: tabular-nums;
 }
 
+.usage-detail-link {
+  flex: none;
+  color: var(--brand);
+  font-size: 12px;
+  font-weight: 700;
+}
+
 .usage-detail {
   margin-top: 12px;
+}
+
+.detail-grid {
+  display: grid;
+}
+
+@media (min-width: 640px) {
+  .detail-grid {
+    grid-template-columns: 1fr 1fr;
+    column-gap: 16px;
+  }
 }
 
 .detail-head {

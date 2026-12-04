@@ -15,6 +15,7 @@ endpoints or headers.
 | MetaPulse (`metapulse.minim-labs.app`) | ✅ 200, SSR HTML | ❌ none | **Build-time seed only** (fetch + parse HTML) |
 | poch.ms | ✅ 200, SSR HTML | ⚠️ inconsistent (`*` on `/en`, none on `/en/leaderboard`, `/en/stats`) | **Build-time seed only** |
 | pokemonchamp.club | ✅ 200 with browser UA; ❌ 403 with default curl UA | ❌ none | **Build-time seed only** (browser UA + parse HTML) |
+| PokeFeed (`pokefeed.app`) | ✅ 200, Next.js RSC payload | ❌ none | **Build-time seed only** (parse RSC payload; no per-team date published) |
 
 No source requires a CORS proxy for the recommended strategy. A public CORS proxy
 is a documented last-resort fallback only for the three HTML team sources, not
@@ -378,7 +379,60 @@ ladder-driven, not real-time).
 
 ---
 
-## 6. OP.GG CDN — Champions type icons
+## 6. PokeFeed — community team sharing (full builds + rental codes)
+
+Base: `https://pokefeed.app` (Next.js App Router). Added 2026-12-04 as a
+4th team source (318 teams at first pull: M-D 20, M-C 209, M-B 89).
+
+### Real URLs (verified)
+
+- Team list, filterable by regulation, 10 per page, default sort = votes:
+  `https://pokefeed.app/teams?regulation=m-d&page=1`
+  (`m-c`, `m-b` likewise; `totalCount` in the RSC payload gives the real
+  totals — M-D 20, M-C 209, M-B 89, total ~318).
+- Team detail: `https://pokefeed.app/teams/<slug>` (e.g.
+  `/teams/hyper-offense-regidrago-dengo`).
+
+### robots.txt (verified 2026-12-04)
+
+`https://pokefeed.app/robots.txt` allows crawling `/` (only disallows
+`/team-builder?`, `/pokemon/*?`, `/auth/`). `/teams` is allowed.
+
+### Server fetch
+
+- ✅ 200 with a plain `curl` UA (no UA gate, unlike pokemonchamp.club).
+- Team data lives in the RSC flight payload (`self.__next_f.push(...)`
+  chunks): a `{"team": {"regulationId", "format", "team": {"slots": [...]}},
+  "names": {...}}` object. Each slot has `species`, `ability`,
+  `heldItem`, `nature`, `megaEvolvesTo` (when Mega), `moves` (4) and
+  `sp` (Stat Points hp/atk/def/spa/spd/spe). A `"code": "XXXXXXXXXX"`
+  field carries the rental/replica code when the author published one
+  (82 of 318 teams at first pull). `names` maps every slug to its
+  English display name (e.g. `"lifeorb" → "Life Orb"`,
+  `"froslass-mega" → "Mega Froslass"`).
+- Title comes from the HTML `<title>` tag (e.g.
+  `Hyper Offense Regidrago + Dengo | PokeFeed`); the `"title"` keys
+  inside the RSC payload frequently match unrelated cards — do not use
+  them.
+- **No per-team date is published anywhere** (no `createdAt`/`updatedAt`,
+  no relative "x days ago", no `<time>` on list or detail pages).
+  `updatedAt` therefore falls back to the sync timestamp, so PokeFeed
+  teams sort at the top of their regulation block in the newest-first
+  ordering. Do not invent dates.
+
+### CORS
+
+❌ none. Build-time seed only.
+
+### Recommended strategy
+
+**Build-time seed only** (same as the other three HTML team sources):
+enumerate list pages per regulation, fetch detail pages, parse the RSC
+payload, dedupe globally (rental code first, then full-config signature).
+
+---
+
+## 7. OP.GG CDN — Champions type icons
 
 ### Verified URL pattern
 
@@ -445,7 +499,7 @@ missing-asset case (fallback glyph / CSS) since no icon exists.
 
 ---
 
-## 7. What this means for the PWA architecture
+## 8. What this means for the PWA architecture
 
 - **Runtime (direct browser fetch, CORS-open):** championsbattledata.com API
   (usage tabs), PokeAPI (Pokédex, move/type/ability/item data, calculator

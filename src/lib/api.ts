@@ -150,10 +150,11 @@ const rankingsCache = new Map<string, { entries: UsageEntry[]; fetchedAt: string
 export async function fetchUsage(
   season: string,
   format: 'double' | 'single',
+  force = false,
 ): Promise<{ entries: UsageEntry[]; status: DataStatus }> {
   const cacheKey = `${season}|${format}`
   const cached = rankingsCache.get(cacheKey)
-  if (cached) {
+  if (!force && cached) {
     return { entries: cached.entries, status: { source: 'live', fetchedAt: cached.fetchedAt } }
   }
   const url = `${BATTLE_DATA_BASE}/rankings?format=${apiFormat(format)}&season=${encodeURIComponent(season)}`

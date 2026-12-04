@@ -8,9 +8,31 @@
 }
 
 .calc-subnav button {
-  min-height: 36px;
-  padding: 0 14px;
+  flex: 1 1 calc(33.333% - 4px);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 8px 6px;
+  border-radius: 16px;
   font-size: 14px;
+  font-weight: 700;
+  box-shadow: var(--shadow-card);
+}
+
+.calc-subnav button.secondary {
+  background: var(--card);
+  color: var(--text);
+  border: none;
+  box-shadow: var(--shadow-card);
+}
+
+.calc-tool-icon {
+  width: 26px;
+  height: 26px;
+  image-rendering: pixelated;
+  flex: none;
 }
 
 .calc-panel[hidden] {
@@ -30,10 +52,11 @@
 }
 
 .calc-picker {
-  border: 1px solid var(--border);
-  border-radius: var(--radius-input);
-  padding: 12px;
-  background: var(--bg);
+  border: none;
+  border-radius: var(--radius-card);
+  padding: 14px;
+  background: var(--card);
+  box-shadow: var(--shadow-card);
 }
 
 .calc-picker-head {
@@ -57,6 +80,23 @@
 .calc-picker-head .calc-picker-sub {
   color: var(--muted);
   font-size: 13px;
+}
+
+.calc-search-row {
+  display: flex;
+  gap: 8px;
+  align-items: stretch;
+}
+
+.calc-search-row .calc-search-wrap {
+  flex: 1;
+  min-width: 0;
+}
+
+.calc-load-btn {
+  flex: none;
+  min-height: 44px;
+  padding: 0 16px;
 }
 
 .calc-search-wrap {
@@ -138,6 +178,9 @@
   width: 100%;
   min-height: 40px;
   margin-top: 2px;
+  background: var(--bg);
+  border: none;
+  border-radius: 10px;
 }
 
 .calc-points-total {
@@ -209,7 +252,7 @@
 }
 
 .calc-result .calc-damage-big {
-  font-size: 24px;
+  font-size: 32px;
   font-weight: 800;
 }
 
@@ -245,9 +288,27 @@
   border: 1px solid var(--border);
 }
 
+.calc-ko {
+  display: inline-block;
+  padding: 4px 12px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.calc-ko.green {
+  background: #dcfce7;
+  color: #15803d;
+}
+
+.calc-ko.gray {
+  background: var(--bg);
+  color: var(--muted);
+}
+
 .calc-checks {
   display: flex;
-  gap: 16px;
+  gap: 6px;
   flex-wrap: wrap;
   margin-top: 10px;
   font-size: 14px;
@@ -257,11 +318,44 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
+  padding: 6px 12px 6px 8px;
+  border-radius: 10px;
+  background: var(--bg);
+  font-weight: 600;
   cursor: pointer;
+}
+
+.calc-checks label:has(input:checked) {
+  background: var(--brand);
+  color: #fff;
 }
 
 .calc-checks input {
   min-height: 0;
+  appearance: none;
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  padding: 0;
+  border-radius: 50%;
+  border: 2px solid #cfd3d8;
+  background: var(--card);
+  display: grid;
+  place-content: center;
+  flex: none;
+}
+
+.calc-checks input:checked {
+  background: var(--card);
+  border-color: var(--card);
+}
+
+.calc-checks input:checked::after {
+  content: '✓';
+  color: var(--brand);
+  font-size: 11px;
+  font-weight: 800;
+  line-height: 1;
 }
 
 .calc-coverage-table {

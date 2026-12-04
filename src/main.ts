@@ -1,6 +1,7 @@
 import './styles.css'
 import { registerSW } from './pwa'
 import { getLastTab, setLastTab } from './lib/store'
+import { loadSeedNames } from './lib/names'
 import { mountAbout, openMoreSheet } from './more'
 import { mountTeams } from './tabs/teams'
 import { mountUsage } from './tabs/usage'
@@ -14,16 +15,31 @@ interface TabDef {
   id: TabId
   hash: string
   label: string
+  /** 线条图标（与空间导航一致：人群 / 柱状图 / 书 / 计算器 / 书签）。 */
+  icon: string
   mount: (el: HTMLElement) => void
+}
+
+const ICON = {
+  teams:
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.2"/><path d="M3.5 19.5c.5-3.2 2.7-5 5.5-5s5 1.8 5.5 5"/><circle cx="17" cy="9" r="2.5"/><path d="M15.8 14.7c2.4.3 4.1 1.8 4.7 4.3"/></svg>',
+  usage:
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 20h16"/><path d="M7 20v-6"/><path d="M12 20V6"/><path d="M17 20v-9"/></svg>',
+  dex:
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 6.5C10.5 4.8 8.5 4 6 4c-1.5 0-2.5.3-3 .5v13c.5-.2 1.5-.5 3-.5 2.5 0 4.5.8 6 2.5 1.5-1.7 3.5-2.5 6-2.5 1.5 0 2.5.3 3 .5v-13c-.5-.2-1.5-.5-3-.5-2.5 0-4.5.8-6 2.5z"/><path d="M12 6.5v13"/></svg>',
+  calculator:
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="3" width="12" height="18" rx="2"/><path d="M9 7.5h6"/><path d="M9 12h.01"/><path d="M12 12h.01"/><path d="M15 12h.01"/><path d="M9 15.5h.01"/><path d="M12 15.5h.01"/><path d="M15 15.5h.01"/></svg>',
+  reference:
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 3.5h10a1 1 0 0 1 1 1V21l-6-4.2L6 21V4.5a1 1 0 0 1 1-1z"/></svg>',
 }
 
 // Tab order is part of the product contract — keep this exact order.
 const TABS: TabDef[] = [
-  { id: 'teams', hash: '#/teams', label: '队伍配置', mount: mountTeams },
-  { id: 'usage', hash: '#/usage', label: '使用率', mount: mountUsage },
-  { id: 'dex', hash: '#/dex', label: '图鉴', mount: mountDex },
-  { id: 'calculator', hash: '#/calculator', label: '计算器', mount: mountCalculator },
-  { id: 'reference', hash: '#/reference', label: '常用资料', mount: mountReference },
+  { id: 'teams', hash: '#/teams', label: '队伍配置', icon: ICON.teams, mount: mountTeams },
+  { id: 'usage', hash: '#/usage', label: '使用率', icon: ICON.usage, mount: mountUsage },
+  { id: 'dex', hash: '#/dex', label: '图鉴', icon: ICON.dex, mount: mountDex },
+  { id: 'calculator', hash: '#/calculator', label: '计算器', icon: ICON.calculator, mount: mountCalculator },
+  { id: 'reference', hash: '#/reference', label: '常用资料', icon: ICON.reference, mount: mountReference },
 ]
 
 const DEFAULT_TAB: TabId = 'teams'
@@ -56,13 +72,13 @@ moreBtn.addEventListener('click', openMoreSheet)
 for (const tab of TABS) {
   const topLink = document.createElement('a')
   topLink.href = tab.hash
-  topLink.textContent = tab.label
+  topLink.innerHTML = `${tab.icon}<span>${tab.label}</span>`
   topLink.dataset.tab = tab.id
   topnav.appendChild(topLink)
 
   const bottomLink = document.createElement('a')
   bottomLink.href = tab.hash
-  bottomLink.textContent = tab.label
+  bottomLink.innerHTML = `${tab.icon}<span>${tab.label}</span>`
   bottomLink.dataset.tab = tab.id
   tabbar.appendChild(bottomLink)
 }
@@ -95,6 +111,12 @@ function render(): void {
   tab.mount(view)
   window.scrollTo({ top: 0 })
 }
+
+// 启动时预热种子中文名：所有带宝可梦名字联想的输入框（计算器 / 队伍编辑 /
+// 上传 / 图鉴）都依赖这张中文名映射。只在图鉴 / 使用率页签里预热时，
+// 新用户直接打开计算器搜中文名会搜不到——启动时统一预热一次（本地静态
+// 资源、幂等，失败时各页签的懒加载兜底）。
+void loadSeedNames()
 
 window.addEventListener('hashchange', render)
 
