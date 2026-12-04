@@ -36,6 +36,7 @@ export function openMoreSheet(): void {
     <div class="sheet" role="menu" aria-label="更多">
       <button type="button" class="sheet-item" data-action="donate">打赏作者</button>
       <button type="button" class="sheet-item" data-action="contact">联系作者</button>
+      <button type="button" class="sheet-item" data-action="tutorial">使用教程</button>
       <button type="button" class="sheet-item" data-action="about">关于本应用</button>
     </div>
   `
@@ -45,6 +46,7 @@ export function openMoreSheet(): void {
       const action = btn.dataset.action
       if (action === 'donate') openDonateModal()
       else if (action === 'contact') openContactModal()
+      else if (action === 'tutorial') openTutorialModal()
       else if (action === 'about') window.location.hash = '#/about'
     })
   })
@@ -122,6 +124,51 @@ export function openContactModal(): void {
         ${wechatRow}
       </div>
       <p class="modal-note">反馈问题、提建议或提供收款码，都可以通过 GitHub 联系作者。</p>
+    </div>
+  `
+  overlay
+    .querySelector('.modal-close')
+    ?.addEventListener('click', () => overlay.remove())
+}
+
+/** 使用教程弹窗：安装 + 五个页签 + 上传，一节一小段。 */
+export function openTutorialModal(): void {
+  const overlay = makeOverlay()
+  overlay.classList.add('sheet-overlay--modal')
+  overlay.innerHTML = `
+    <div class="modal" role="dialog" aria-label="使用教程">
+      <div class="modal-head">
+        <h2>使用教程</h2>
+        <button type="button" class="modal-close" aria-label="关闭">✕</button>
+      </div>
+      <div class="tut-sec">
+        <h3>安装</h3>
+        <p>安卓：扫下载二维码里的 APK 安装即可。iOS：Safari 打开本站 → 分享 → 添加到主屏幕，就能像 App 一样用。</p>
+      </div>
+      <div class="tut-sec">
+        <h3>队伍配置</h3>
+        <p>看高手队伍的完整六只配置：道具、特性、性格、能力点、招式、胜率、租借码。顶部切全部对战 / 双打 / 单打，按来源筛选；搜索框可搜宝可梦、道具、招式。点卡片展开详情，点精灵跳到图鉴，★ 收藏，复制配置或租借码。</p>
+      </div>
+      <div class="tut-sec">
+        <h3>使用率</h3>
+        <p>Pokémon HOME 官方排位数据。赛季按钮切 M-9 到 M-1，点一只看它的招式、道具、特性、性格使用率，常见能力点分配和常见队友。</p>
+      </div>
+      <div class="tut-sec">
+        <h3>图鉴</h3>
+        <p>搜名字支持跳字，比如「布拨」能搜到巴布土拨；也可以按世代浏览。点一只看属性、特性、种族值、可学招式；有超级进化的可切形态，金色开关切闪光。</p>
+      </div>
+      <div class="tut-sec">
+        <h3>计算器</h3>
+        <p>伤害、能力值、速度线、数据对比、打击盲点、队伍编辑：选好攻防双方的宝可梦、招式、天气等，算伤害和几发击倒；队伍编辑可导出 Showdown 配置。</p>
+      </div>
+      <div class="tut-sec">
+        <h3>常用资料</h3>
+        <p>属性相克表、性格修正、能力等级、招式优先度、异常状态、天气、场地、宝冠军规则速记。</p>
+      </div>
+      <div class="tut-sec">
+        <h3>玩家上传</h3>
+        <p>队伍页点上传：粘贴 Showdown 配置，或逐只填写，发布后所有人都能看到。</p>
+      </div>
     </div>
   `
   overlay
