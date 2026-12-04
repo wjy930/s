@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-04T15:01:37.061Z",
+  "generatedAt": "2026-12-04T23:52:03.033Z",
   "pokemon": [
     {
       "slug": "abomasnow",
@@ -426,6 +426,12 @@
       "nameEn": "Falinks",
       "nameZh": "列阵兵",
       "id": 870
+    },
+    {
+      "slug": "farfetch-d",
+      "nameEn": "Farfetch’d",
+      "nameZh": "大葱鸭",
+      "id": 83
     },
     {
       "slug": "farigiraf",

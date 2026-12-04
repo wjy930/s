@@ -4,7 +4,7 @@
  * 注意：服务器已去掉（v1.0.4），不再有 Supabase / Worker 后端配置。
  */
 
-export const APP_VERSION = '1.0.4'
+export const APP_VERSION = '1.0.5'
 
 export const AUTHOR_GITHUB = 'https://github.com/wjy930'
 export const AUTHOR_WECHAT_ID = '' // 用户提供微信号后填入
