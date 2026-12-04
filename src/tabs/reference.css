@@ -136,7 +136,7 @@
   color: var(--muted);
 }
 
-/* 汇总组徽章（与空间一致）：属性色底 + 深色字，无图标。 */
+/* 汇总组徽章：属性色底 + 深色字，内含官方属性图标 + 属性名。 */
 .ref-type-badge {
   display: inline-flex;
   align-items: center;
@@ -147,6 +147,11 @@
   font-size: 12px;
   font-weight: 700;
   color: #10131a;
+}
+
+/* 汇总组徽章里的图标与文字间距（图标与选择器同尺寸 26px）。 */
+.ref-type-badge .ref-type-icon {
+  margin-right: 4px;
 }
 
 .ref-type-chart {

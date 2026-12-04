@@ -645,3 +645,68 @@ export const CHAMPIONS_CORE_MOVE_ZH: Record<string, string> = {}
 for (const m of CHAMPIONS_CORE_MOVES) {
   if (!CHAMPIONS_CORE_MOVE_ZH[m.en]) CHAMPIONS_CORE_MOVE_ZH[m.en] = m.zh
 }
+
+/**
+ * 图鉴习得表补名（PokeAPI move 接口 zh-hans，喷火龙全表核对过）：
+ * 核心表（202 条）之外的招式中文名。只并入中文名映射，不进
+ * CHAMPIONS_CORE_MOVES / CHAMPIONS_CORE_MOVE_SET，不影响计算器分级。
+ * 例外：Inferno 在 PokeAPI zh-hans 里错写成“烈火深渊”，官方简体译名是
+ * “炼狱”（zh-hant「煉獄」佐证），这里直接用炼狱。
+ */
+export const DEX_MOVE_ZH: Record<string, string> = {
+  'Aerial Ace': '燕返',
+  'Air Cutter': '空气利刃',
+  Attract: '迷人',
+  'Blast Burn': '爆炸烈焰',
+  'Breaking Swipe': '广域破坏',
+  'Brutal Swing': '狂舞挥打',
+  Confide: '密语',
+  Defog: '清除浓雾',
+  Dig: '挖洞',
+  'Double Edge': '舍身冲撞',
+  'Double Team': '影子分身',
+  'Dragon Breath': '龙息',
+  'Dragon Cheer': '龙声鼓舞',
+  'Dragon Rage': '龙之怒',
+  'Echoed Voice': '回声',
+  Ember: '火花',
+  Endure: '挺住',
+  Facade: '硬撑',
+  'Fire Pledge': '火之誓约',
+  'Flame Burst': '烈焰溅射',
+  Fling: '投掷',
+  Fly: '飞翔',
+  'Focus Punch': '真气拳',
+  Frustration: '迁怒',
+  Growl: '叫声',
+  'Heat Crash': '高温重压',
+  'Hidden Power': '觉醒力量',
+  Inferno: '炼狱',
+  'Iron Tail': '铁尾',
+  Rest: '睡觉',
+  Return: '报恩',
+  Roar: '吼叫',
+  'Rock Tomb': '岩石封锁',
+  Round: '轮唱',
+  'Scary Face': '可怕面孔',
+  'Scorching Sands': '热沙大地',
+  Scratch: '抓',
+  'Sky Drop': '自由落体',
+  Slash: '劈开',
+  'Sleep Talk': '梦话',
+  Smokescreen: '烟幕',
+  Snore: '打鼾',
+  'Steel Wing': '钢翼',
+  Swagger: '虚张声势',
+  Swift: '高速星星',
+  'Take Down': '猛撞',
+  'Temper Flare': '豁出去',
+  'Tera Blast': '太晶爆发',
+  'Weather Ball': '气象球',
+  'Will O Wisp': '磷火',
+  'Wing Attack': '翅膀攻击',
+  'Work Up': '自我激励',
+}
+for (const [en, zh] of Object.entries(DEX_MOVE_ZH)) {
+  if (!CHAMPIONS_CORE_MOVE_ZH[en]) CHAMPIONS_CORE_MOVE_ZH[en] = zh
+}

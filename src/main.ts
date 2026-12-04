@@ -9,7 +9,6 @@ import { mountUsage } from './tabs/usage'
 import { mountDex } from './tabs/dex'
 import { mountCalculator } from './tabs/calculator'
 import { mountReference } from './tabs/reference'
-import { mountFeedback } from './tabs/feedback'
 
 type TabId = 'teams' | 'usage' | 'dex' | 'calculator' | 'reference'
 
@@ -95,22 +94,13 @@ function render(): void {
   // 切页时关掉可能还开着的浮层（菜单/弹窗挂在 body 下，不属于 #view）。
   document.querySelectorAll('.sheet-overlay').forEach((el) => el.remove())
   const hash = window.location.hash.replace(/^#\/?/, '')
-  // 关于页与留言板不是五个主 Tab 之一：单独渲染，不动最近页签。
+  // 关于页不是五个主 Tab 之一：单独渲染，不动最近页签。
   if (hash === 'about') {
     document
       .querySelectorAll<HTMLElement>('[data-tab]')
       .forEach((el) => el.classList.remove('active'))
     view.innerHTML = ''
     mountAbout(view)
-    window.scrollTo({ top: 0 })
-    return
-  }
-  if (hash === 'feedback') {
-    document
-      .querySelectorAll<HTMLElement>('[data-tab]')
-      .forEach((el) => el.classList.remove('active'))
-    view.innerHTML = ''
-    mountFeedback(view)
     window.scrollTo({ top: 0 })
     return
   }
@@ -126,7 +116,7 @@ function render(): void {
 }
 
 // 启动时预热种子中文名：所有带宝可梦名字联想的输入框（计算器 / 队伍编辑 /
-// 上传 / 图鉴）都依赖这张中文名映射。只在图鉴 / 使用率页签里预热时，
+// 图鉴）都依赖这张中文名映射。只在图鉴 / 使用率页签里预热时，
 // 新用户直接打开计算器搜中文名会搜不到——启动时统一预热一次（本地静态
 // 资源、幂等，失败时各页签的懒加载兜底）。
 void loadSeedNames()

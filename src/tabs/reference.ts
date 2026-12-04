@@ -45,9 +45,9 @@ function typeIconHtml(typeEn: string, zh: string, size = 26): string {
   return `<span class="ref-type-icon on" style="width:${size}px;height:${size}px;background:${bg}"><img src="https://s-stats-platform-cdn.op.gg/pokemon/images/type/${typeEn}.svg" width="${glyph}" height="${glyph}" alt="" loading="lazy" onerror="this.style.display='none';this.nextElementSibling.style.display='flex'"><span class="ref-type-fallback" style="font-size:${fontSize}px">${esc(zh)}</span></span>`
 }
 
-/** 汇总组徽章（与空间一致）：属性色底 + 深色字，无图标。 */
-function typeBadgeHtml(typeEn: string, zh: string): string {
-  return `<span class="ref-type-badge" style="background:${TYPE_COLORS[typeEn] ?? TYPE_GREY}">${esc(zh)}</span>`
+/** 汇总组徽章：官方属性图标（与选择器同尺寸 26px 圆底）+ 属性名，属性色底 + 深色字。 */
+function typeSummaryChipHtml(typeEn: string, zh: string): string {
+  return `<span class="ref-type-badge" style="background:${TYPE_COLORS[typeEn] ?? TYPE_GREY}">${typeIconHtml(typeEn, zh, 26)}<span>${esc(zh)}</span></span>`
 }
 
 /**
@@ -247,7 +247,7 @@ export function mountReference(el: HTMLElement): void {
         (g) => `
       <div class="ref-sum-group">
         <h3 class="${g.cls}">${g.title}</h3>
-        <div>${g.items.length ? g.items.map((t) => typeBadgeHtml(t.en, t.zh)).join('') : '无'}</div>
+        <div>${g.items.length ? g.items.map((t) => typeSummaryChipHtml(t.en, t.zh)).join('') : '无'}</div>
       </div>`,
       )
       .join('')

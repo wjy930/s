@@ -1,10 +1,12 @@
 /**
- * “更多”入口：打赏作者 / 留言板 / 关于本应用。
- * 收款码图片与微信号等用户提供后再填进 src/config.ts 的配置位；
+ * “更多”入口：打赏作者 / 使用教程 / 关于本应用。
+ * 收款码图片与微信号、抖音号等用户提供后再填进 src/config.ts 的配置位；
  * 未提供时显示“待提供”，绝不用假二维码占位。
+ * 留言板已随服务器一起去掉（v1.0.4）。
  */
 import {
   APP_VERSION,
+  AUTHOR_DOUYIN_ID,
   AUTHOR_GITHUB,
   AUTHOR_WECHAT_ID,
   DONATE_WECHAT_QR,
@@ -27,14 +29,13 @@ export function makeOverlay(): HTMLElement {
   return overlay
 }
 
-/** 顶栏“更多”菜单：打赏 / 留言板 / 关于本应用。 */
+/** 顶栏“更多”菜单：打赏 / 使用教程 / 关于本应用。 */
 export function openMoreSheet(): void {
   document.querySelector('.sheet-overlay')?.remove()
   const overlay = makeOverlay()
   overlay.innerHTML = `
     <div class="sheet" role="menu" aria-label="更多">
       <button type="button" class="sheet-item" data-action="donate">打赏作者</button>
-      <button type="button" class="sheet-item" data-action="feedback">留言板</button>
       <button type="button" class="sheet-item" data-action="tutorial">使用教程</button>
       <button type="button" class="sheet-item" data-action="about">关于本应用</button>
     </div>
@@ -44,7 +45,6 @@ export function openMoreSheet(): void {
       overlay.remove()
       const action = btn.dataset.action
       if (action === 'donate') openDonateModal()
-      else if (action === 'feedback') window.location.hash = '#/feedback'
       else if (action === 'tutorial') openTutorialModal()
       else if (action === 'about') window.location.hash = '#/about'
     })
@@ -74,7 +74,7 @@ export function openDonateModal(): void {
     ?.addEventListener('click', () => overlay.remove())
 }
 
-/** 使用教程弹窗：安装 + 五个页签 + 上传，一节一小段。 */
+/** 使用教程弹窗：安装 + 五个页签，一节一小段。 */
 export function openTutorialModal(): void {
   const overlay = makeOverlay()
   overlay.classList.add('sheet-overlay--modal')
@@ -108,10 +108,6 @@ export function openTutorialModal(): void {
         <h3>常用资料</h3>
         <p>属性相克表、性格修正、能力等级、招式优先度、异常状态、天气、场地、宝冠军规则速记。</p>
       </div>
-      <div class="tut-sec">
-        <h3>玩家上传</h3>
-        <p>队伍页点上传：粘贴 Showdown 配置，或逐只填写，发布后所有人都能看到。</p>
-      </div>
     </div>
   `
   overlay
@@ -131,10 +127,10 @@ export function mountAbout(el: HTMLElement): void {
       <div class="kv-list">
         <div class="kv-row"><span>GitHub</span><a href="${AUTHOR_GITHUB}" target="_blank" rel="noopener noreferrer">github.com/wjy930</a></div>
         <div class="kv-row"><span>微信</span><span class="muted">${AUTHOR_WECHAT_ID || '待作者提供'}</span></div>
+        <div class="kv-row"><span>抖音</span><span class="muted">${AUTHOR_DOUYIN_ID || '待作者提供'}</span></div>
       </div>
       <div class="btn-row">
         <button type="button" id="aboutDonate" class="secondary">打赏作者</button>
-        <button type="button" id="aboutFeedback" class="secondary">留言板</button>
       </div>
     </section>
     <section class="card">
@@ -147,8 +143,4 @@ export function mountAbout(el: HTMLElement): void {
     </section>
   `
   el.querySelector('#aboutDonate')?.addEventListener('click', openDonateModal)
-  el.querySelector('#aboutFeedback')?.addEventListener(
-    'click',
-    () => (window.location.hash = '#/feedback'),
-  )
 }

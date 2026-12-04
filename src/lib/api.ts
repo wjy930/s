@@ -1,14 +1,13 @@
 /**
  * 数据层 API。
- * 队伍：读打包进应用的种子 src/data/seed/teams.json（构建时同步脚本生成），
- * 合并玩家上传的队伍（云端 Supabase + 本机 localStorage）。
+ * 队伍：只读打包进应用的种子 src/data/seed/teams.json（构建时同步脚本生成）。
+ * 玩家上传已随服务器一起去掉（v1.0.4）：没有云端，也不读本机旧上传。
  * 使用率：浏览器直接拉 championsbattledata.com API（CORS *，官方 Pokémon HOME
  * 排位数据；榜单只有名次，没有每只宝可梦的使用率百分比，绝不编造）。
  */
 
 import teamsUrl from '../data/seed/teams.json?url'
 import spritesUrl from '../data/seed/sprites.json?url'
-import { getAllUserTeams } from './user-teams'
 import { getRankedName } from './names'
 import type { DexEntry, Team, UsageEntry } from './types'
 
@@ -91,21 +90,9 @@ async function loadSeedTeams(): Promise<{ teams: Team[]; ok: boolean }> {
   return { teams, ok: teams.length > 0 }
 }
 
-/**
- * 拉取高手队伍配置：种子（MetaPulse / poch.ms / pokemonchamp.club）+
- * 玩家上传（云端 + 本机）。种子不可用时仍返回玩家上传的队伍。
- */
+/** 拉取高手队伍配置：只读打包进应用的种子。种子不可用时返回空数组。 */
 export async function fetchTeams(): Promise<{ teams: Team[]; status: DataStatus }> {
-  const [{ teams: seedTeams, ok }, userResult] = await Promise.all([
-    loadSeedTeams(),
-    getAllUserTeams(),
-  ])
-  const userTeams = userResult.teams
-  const seen = new Set(userTeams.map((t) => t.id))
-  const teams: Team[] = [
-    ...userTeams,
-    ...seedTeams.filter((t) => !seen.has(t.id)),
-  ]
+  const { teams, ok } = await loadSeedTeams()
   return {
     teams,
     status: ok ? { source: 'seed', fetchedAt: new Date().toISOString() } : { source: 'unavailable' },

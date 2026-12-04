@@ -14,7 +14,7 @@
  *   4. pokemonchamp.club 带租借码且标题写明 1800+ 分 / 大师球 / 赛事冠军
  *      （标题含 "1800"、"大师球"、"赛事冠军"，或 "Public Score ≥1800"）
  *   5. PokeFeed 当前规则 M-D
- * 玩家上传（source === 'user'）不入选。
+ * （App 里已没有玩家上传，v1.0.4 随服务器去掉；空间那边玩家上传仍不入选。）
  *
  * 每日推荐：每天按日期种子从精品池抽 20 支，同一天所有人同一批，
  * 第二天换一批；「换一批」在当天内用盐值重抽。
@@ -43,9 +43,8 @@ export function isCompleteTeam(team: Team): boolean {
   )
 }
 
-/** 命中的战绩信号（空数组 = 不是精品）。玩家上传直接返回空。 */
+/** 命中的战绩信号（空数组 = 不是精品）。 */
 export function premiumSignals(team: Team): PremiumSignal[] {
-  if (team.source === 'user') return []
   if (!isCompleteTeam(team)) return []
   const hits: PremiumSignal[] = []
   if (

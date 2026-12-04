@@ -67,10 +67,18 @@ export async function getRankedName(slug: string): Promise<RankedName | undefine
 
 /** 预热种子中文名与中文名字典（页签挂载时调用一次）。 */
 export async function loadSeedNames(): Promise<void> {
-  await loadRankedNames()
+  const ranked = await loadRankedNames()
   const dict = await loadDict()
   // 种子字典并入图鉴的持久化中文名映射，世代网格不用再逐个请求 PokeAPI 补名。
   importZhNames(dict.species)
+  // 上榜宝可梦中文名（names.json）同样并入：搜索联想与快捷 chips 用同一张
+  // 映射——字典（_zh-name-cache.json）只覆盖同步时遇到过的物种，吃吼霸 /
+  // 米立龙这类只在 names.json 里的名字否则搜不到。只补缺失项，不覆盖字典值。
+  const rankedZh: Record<string, string | null> = {}
+  for (const [slug, entry] of ranked) {
+    if (entry.nameZh) rankedZh[slug] = entry.nameZh
+  }
+  importZhNames(rankedZh)
 }
 
 async function loadDict(): Promise<Record<NameKind, Record<string, string | null>>> {

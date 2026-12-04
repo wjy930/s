@@ -12,6 +12,7 @@
 
 import { CHAMPIONS_CORE_MOVE_ZH } from './reference-data'
 import { bestNameTier } from './search'
+import dexSpritesUrl from '../data/seed/dex-sprites.json?url'
 
 const BASE = 'https://pokeapi.co/api/v2'
 const CACHE_TTL_MS = 24 * 60 * 60 * 1000
@@ -335,18 +336,54 @@ export function spriteUrl(id: number): string {
   return `https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/${id}.png`
 }
 
+/** 图鉴网格官方原画（other/official-artwork，475px，与详情页大图同种）。 */
+export function dexArtworkUrl(id: number): string {
+  return `https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/other/official-artwork/${id}.png`
+}
+
+let dexArtworkIdsPromise: Promise<Set<number>> | null = null
+
+/** 有官方原画的图鉴编号集合（构建时逐个验证 200 才收录，见 scripts/resolve-dex-sprites.mjs）。
+ * 加载失败时返回空集，网格全回落像素图，绝不凭空拼地址。 */
+function loadDexArtworkIds(): Promise<Set<number>> {
+  if (!dexArtworkIdsPromise) {
+    dexArtworkIdsPromise = (async () => {
+      try {
+        const res = await fetch(dexSpritesUrl)
+        if (!res.ok) return new Set<number>()
+        const data: unknown = await res.json()
+        const ids = (data as { artworkIds?: unknown }).artworkIds
+        return new Set(
+          Array.isArray(ids) ? ids.filter((n): n is number => typeof n === 'number') : [],
+        )
+      } catch {
+        return new Set<number>()
+      }
+    })()
+  }
+  return dexArtworkIdsPromise
+}
+
 /**
  * 取某一世代的宝可梦列表（只 1 次请求；中文名取自本地映射，缺失的留空、后台再补）。
  * 网格先渲染，再用 fillSpeciesZhNames 在后台逐个补名，避免冷启动时 ~150 个
  * /pokemon-species/ 请求把开世代拖到 20 秒。
  */
 export async function getGenerationSpeciesList(genId: number): Promise<SpeciesListItem[]> {
-  const gen = await fetchJson<ApiGeneration>(`${BASE}/generation/${genId}/`)
+  const [gen, artwork] = await Promise.all([
+    fetchJson<ApiGeneration>(`${BASE}/generation/${genId}/`),
+    loadDexArtworkIds(),
+  ])
   const map = getZhMap()
   return gen.pokemon_species
     .map((s) => {
       const id = idFromUrl(s.url)
-      return { id, nameEn: s.name, nameZh: map[s.name], sprite: spriteUrl(id) }
+      return {
+        id,
+        nameEn: s.name,
+        nameZh: map[s.name],
+        sprite: artwork.has(id) ? dexArtworkUrl(id) : spriteUrl(id),
+      }
     })
     .sort((a, b) => a.id - b.id)
 }
@@ -565,12 +602,23 @@ function buildLearnset(
     }
   }
   const groups = [...groupsMap.values()].map((g) => {
-    const entries = g.entries
-      .filter(
-        (e, i, arr) =>
-          arr.findIndex((x) => x.moveEn === e.moveEn && x.level === e.level) === i,
-      )
-      .sort((a, b) => (a.level ?? 999) - (b.level ?? 999) || a.moveEn.localeCompare(b.moveEn))
+    // 同一招式只留一条：取最早学会的级别（Lv.0 为进化时学会）。
+    // 同一版本组内同一招式可能出现多个级别（如究极日月里火花 Lv.1 和 Lv.7），
+    // 跨版本绝不合并——版本已在上面按 bestGroup 过滤过。
+    const byMove = new Map<string, (typeof g.entries)[number]>()
+    for (const e of g.entries) {
+      const prev = byMove.get(e.moveEn)
+      if (!prev) {
+        byMove.set(e.moveEn, e)
+        continue
+      }
+      const lv = e.level ?? Number.POSITIVE_INFINITY
+      const prevLv = prev.level ?? Number.POSITIVE_INFINITY
+      if (lv < prevLv) byMove.set(e.moveEn, e)
+    }
+    const entries = [...byMove.values()].sort(
+      (a, b) => (a.level ?? 999) - (b.level ?? 999) || a.moveEn.localeCompare(b.moveEn),
+    )
     return { ...g, entries }
   })
   // 升级排最前，其次招式学习器

@@ -20,6 +20,7 @@ import {
   getPokemonDetail,
   preloadImage,
   searchSpeciesCandidates,
+  spriteUrl,
   type DexDetail,
   type DexFormData,
   type GenerationInfo,
@@ -196,7 +197,7 @@ export function mountDex(el: HTMLElement): void {
           .map(
             (s) => `
           <button type="button" class="dex-cell" data-id="${s.id}">
-            <img src="${s.sprite}" alt="${esc(s.nameZh ?? s.nameEn)}" loading="lazy">
+            <img src="${s.sprite}" alt="${esc(s.nameZh ?? s.nameEn)}" loading="lazy" decoding="async" onerror="this.onerror=null;this.src='${spriteUrl(s.id)}'">
             <div class="dex-cell-id">No.${s.id}</div>
             <div class="dex-cell-name">${esc(s.nameZh ?? s.nameEn)}</div>
             <div class="dex-cell-en">${esc(s.nameEn)}</div>
@@ -344,7 +345,7 @@ export function mountDex(el: HTMLElement): void {
               ${g.entries
                 .map(
                   (e) =>
-                    `<button type="button" data-move="${esc(e.moveEn)}"><span class="dex-move-name">${e.level !== undefined ? `<span class="dex-move-lv">Lv.${e.level}</span> ` : ''}${esc(e.moveZh ?? e.moveEn)}${e.moveZh ? '' : ` (${esc(e.moveEn)})`}</span><span class="dex-move-meta" data-meta></span></button>`,
+                    `<button type="button" data-move="${esc(e.moveEn)}"><span class="dex-move-name">${e.level !== undefined ? `<span class="dex-move-lv">${e.level === 0 ? '进化时' : `Lv.${e.level}`}</span> ` : ''}${esc(e.moveZh ?? e.moveEn)}${e.moveZh ? '' : ` (${esc(e.moveEn)})`}</span><span class="dex-move-meta" data-meta></span></button>`,
                 )
                 .join('')}
             </div>
@@ -493,6 +494,9 @@ export function mountDex(el: HTMLElement): void {
   /** 拉一次联想并渲染（input 防抖后与 focus 时共用）。 */
   async function fetchSuggestions(q: string): Promise<void> {
     try {
+      // 先等种子中文名就绪再搜：页签刚挂载时 loadSeedNames 可能还没跑完，
+      // 否则吃吼霸 / 米立龙这类只在 names.json 里的名字搜不到。
+      await loadSeedNames()
       const results = await searchSpeciesCandidates(q, 8)
       if (searchInput.value.trim() !== q) return
       if (results.length === 0) {
@@ -584,6 +588,8 @@ export function mountDex(el: HTMLElement): void {
       saveState()
       void (async () => {
         try {
+          // 先等种子中文名就绪再搜：快点 chips 可能在挂载预热完成前触发。
+          await loadSeedNames()
           const results = await searchSpeciesCandidates(name, 1)
           if (results.length > 0) void openDetail(results[0].id)
         } catch {

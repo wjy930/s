@@ -1,7 +1,7 @@
 /**
- * 队伍配置页签：种子队伍（MetaPulse / poch.ms / pokemonchamp.club）+
- * 玩家上传（云端 + 本机），来源筛选、双打/单打切换、中英文名搜索、
- * 收藏、展开看完整六只配置、胜率/对局数/使用人数、租借码复制。
+ * 队伍配置页签：种子队伍（MetaPulse / poch.ms / pokemonchamp.club），
+ * 来源筛选、双打/单打切换、中英文名搜索、收藏、展开看完整六只配置、
+ * 胜率/对局数/使用人数、租借码复制。玩家上传已随服务器一起去掉（v1.0.4）。
  */
 
 import './teams.css'
@@ -15,11 +15,9 @@ import {
 } from '../lib/premium'
 import { bestNameTier } from '../lib/search'
 import { getFavorites, toggleFavorite } from '../lib/store'
-import { logRentalCodeCopy } from '../lib/supabase'
-import { mountUpload } from './upload'
 import type { Team, TeamMember } from '../lib/types'
 
-type SourceFilter = 'all' | 'metapulse' | 'poch' | 'pokemonchamp' | 'pokefeed' | 'user' | 'favorites'
+type SourceFilter = 'all' | 'metapulse' | 'poch' | 'pokemonchamp' | 'pokefeed' | 'favorites'
 type FormatFilter = 'all' | 'double' | 'single'
 /** 推荐筛选（与来源/赛制/收藏/搜索叠加）：none=不筛选，daily=今日推荐，premium=精品。 */
 type PickFilter = 'none' | 'daily' | 'premium'
@@ -71,7 +69,6 @@ const SOURCE_LABELS: Record<Exclude<SourceFilter, 'all' | 'favorites'>, string> 
   poch: 'poch.ms',
   pokemonchamp: 'pokemonchamp.club',
   pokefeed: 'PokeFeed',
-  user: '玩家上传',
 }
 
 /** 来源筛选标签（与空间一致：友好名，不带计数）。 */
@@ -81,7 +78,6 @@ const SOURCE_FILTERS: Array<{ key: SourceFilter; label: string }> = [
   { key: 'poch', label: '天梯·赛事' },
   { key: 'pokemonchamp', label: '高分租借' },
   { key: 'pokefeed', label: 'PokeFeed' },
-  { key: 'user', label: '玩家上传' },
 ]
 
 function escapeHtml(s: string): string {
@@ -189,8 +185,7 @@ function memberDetailHtml(m: TeamMember, query: string): string {
 }
 
 function teamCardHtml(team: Team, query: string, expanded: boolean, favorite: boolean): string {
-  const sourceLabel =
-    team.source === 'user' ? '玩家上传' : (SOURCE_LABELS[team.source as keyof typeof SOURCE_LABELS] ?? team.source)
+  const sourceLabel = SOURCE_LABELS[team.source as keyof typeof SOURCE_LABELS] ?? team.source
   const isTop1 = team.rank === 1
   const rankBlock = team.rank ? `<span class="rank-block${isTop1 ? ' top1' : ''}">#${team.rank}</span>` : ''
   const regulationChip = team.regulation
@@ -315,14 +310,13 @@ export function mountTeams(el: HTMLElement): void {
     { key: 'poch', label: '天梯·赛事 · poch.ms' },
     { key: 'pokemonchamp', label: '高分租借 · 口袋训练家图鉴' },
     { key: 'pokefeed', label: '玩家分享 · PokeFeed' },
-    { key: 'user', label: '玩家上传' },
   ]
 
   const statusHtml = (): string => {
     const counts = computeCounts()
     const src = (k: SourceFilter): number => counts.get(k) ?? 0
     const items = STATUS_SOURCE_LABELS.map(({ key, label }) => {
-      const failed = !seedOk && key !== 'user'
+      const failed = !seedOk
       const dot = failed ? '<span style="color:var(--brand)">●</span>' : '<span style="color:var(--success)">●</span>'
       const text = failed ? '拉取失败' : `${src(key)} 队`
       return `<span class="teams-status-item">${dot} ${escapeHtml(label)}：${text}</span>`
@@ -383,8 +377,7 @@ export function mountTeams(el: HTMLElement): void {
             ).join('')}
           </div>
         </div>
-        <button type="button" class="teams-upload"><span class="teams-upload-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4"/><path d="M12 4L7 9"/><path d="M12 4l5 5"/><path d="M4 20h16"/></svg></span><span class="teams-upload-text"><span class="teams-upload-title">上传我的队伍</span><span class="teams-upload-sub">逐只填写或粘贴配置，公开发布</span></span><svg class="teams-upload-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
-        ${!seedOk ? '<p class="teams-warn">种子数据加载失败，仅显示玩家上传的队伍。请检查网络后刷新重试。</p>' : ''}
+        ${!seedOk ? '<p class="teams-warn">种子数据加载失败，请检查网络后刷新重试。</p>' : ''}
         <p class="teams-status">${statusHtml()}</p>
       </section>
       <div class="teams-list">
@@ -403,13 +396,6 @@ export function mountTeams(el: HTMLElement): void {
       query = searchInput.value
       visibleCount = PAGE_SIZE
       renderListOnly()
-    })
-
-    el.querySelector('.teams-upload')?.addEventListener('click', () => {
-      mountUpload(el, {
-        onDone: () => mountTeams(el),
-        onCancel: () => mountTeams(el),
-      })
     })
 
     el.querySelector('[data-refresh]')?.addEventListener('click', () => {
@@ -505,15 +491,12 @@ export function mountTeams(el: HTMLElement): void {
     el.querySelectorAll('[data-copy]').forEach((btn) => {
       btn.addEventListener('click', async () => {
         const code = (btn as HTMLElement).dataset.copy as string
-        const teamId = (btn as HTMLElement).dataset.team as string
         const done = () => {
           const b = btn as HTMLButtonElement
           b.textContent = '已复制'
           window.setTimeout(() => {
             b.textContent = '复制'
           }, 1500)
-          // 组队码复制统计：fire-and-forget，不影响复制本身与提示
-          logRentalCodeCopy(teamId, code)
         }
         try {
           await navigator.clipboard.writeText(code)
