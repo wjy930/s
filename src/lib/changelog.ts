@@ -12,6 +12,12 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.0.15',
+    notes: [
+      '锁定页面缩放：双击、双指缩放均不可用，页面固定不再放大（代价是双指缩放也被禁掉）',
+    ],
+  },
+  {
     version: '1.0.14',
     notes: [
       '特性图鉴只显示官方给过的特性：60 个占位特性（无中文名、无说明、无宝可梦拥有）不再列出',
