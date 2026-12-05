@@ -375,10 +375,11 @@ export function dexArtworkUrl(id: number): string {
 }
 
 /**
- * 网格缩略图：直接用 PokeAPI 96px 经典精灵图（jsDelivr CDN）。
- * 网格只显示 56px，96px 已足够清晰；单张约 0.6KB，是 475px 官方原画
- * （约 118KB）的 1/200。151 只一页时首屏从约 2MB 降到约 11KB，图像基本秒出。
- * 详情页仍用全尺寸官方原画。加载失败时网格 onerror 会回落到官方原画。
+ * 网格缩略图：PokeAPI 官方原画 475px（other/official-artwork，jsDelivr CDN，
+ * 与详情页大图同种）。用户明确要官方原画 look，宁愿慢点也不要 96px 像素图
+ * （v1.0.10 的像素图提速已回退）。原画单张约 118KB，151 只一页冷加载要
+ * 几秒；第二次打开走 Service Worker 图片缓存（public/sw.js，cache-first），
+ * 基本秒出。加载失败时网格 onerror 回落到 96px 经典精灵图。
  * （曾试过 weserv 下采样 96px 官方原画：冷缓存要现算，首屏反而更慢且超时，
  *  已弃用；见 dex-perf-after / after2 实测。）
  */
@@ -425,9 +426,10 @@ export async function getGenerationSpeciesList(genId: number): Promise<SpeciesLi
         id,
         nameEn: s.name,
         nameZh: map[s.name],
-        // 网格用 96px 经典精灵图（约 0.6KB，秒出）；失败回落全尺寸官方原画。
-        sprite: spriteUrl(id),
-        spriteFull: hasArtwork ? dexArtworkUrl(id) : '',
+        // 网格用官方原画 475px（约 118KB）；无原画的回落 96px 经典精灵图。
+        // 失败时网格 onerror 再回落一级（见 dex.ts __dexImgFallback）。
+        sprite: hasArtwork ? dexArtworkUrl(id) : spriteUrl(id),
+        spriteFull: hasArtwork ? spriteUrl(id) : '',
       }
     })
     .sort((a, b) => a.id - b.id)

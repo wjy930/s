@@ -126,6 +126,8 @@ body {
 .topnav-link.active {
   background: var(--brand);
   color: #fff;
+  /* 选中格微微浮起（原生分段控件感），与未选中拉开层次。 */
+  box-shadow: 0 2px 8px rgb(232 56 42 / 0.35);
 }
 
 button.topnav-link {
@@ -174,7 +176,9 @@ button.topnav-link {
 
 .card h2 {
   margin: 0 0 4px;
-  font-size: 17px;
+  font-size: 18px;
+  font-weight: 800;
+  letter-spacing: -0.01em;
 }
 
 .card p {
@@ -280,6 +284,11 @@ a:focus-visible {
 
 .sheet-item:active {
   background: var(--bg);
+}
+
+/* 菜单项之间细分隔线（iOS 分组列表感），第一项不加。 */
+.sheet-item + .sheet-item {
+  border-top: 1px solid var(--border);
 }
 
 .sheet-overlay--modal {

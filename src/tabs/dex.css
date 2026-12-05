@@ -74,7 +74,8 @@
 .dex-type-filter button {
   min-height: 32px;
   padding: 0 10px;
-  border-radius: 999px;
+  /* 与筛选 chip 一致的 10px 圆角，不用全药丸形。 */
+  border-radius: 10px;
   background: var(--card);
   color: var(--text);
   border: 1px solid var(--border);
@@ -107,7 +108,8 @@
 .dex-quick button {
   min-height: 32px;
   padding: 0 10px;
-  border-radius: 999px;
+  /* 与筛选 chip 一致的 10px 圆角，不用全药丸形。 */
+  border-radius: 10px;
   background: var(--card);
   color: var(--text);
   border: 1px solid var(--border);

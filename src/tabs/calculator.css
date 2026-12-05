@@ -15,17 +15,22 @@
   gap: 6px;
   min-height: 44px;
   padding: 8px 6px;
-  border-radius: 16px;
+  border-radius: var(--radius-btn);
   font-size: 14px;
   font-weight: 700;
   box-shadow: var(--shadow-card);
 }
 
 .calc-subnav button.secondary {
-  background: var(--card);
+  background: var(--bg);
   color: var(--text);
   border: none;
-  box-shadow: var(--shadow-card);
+  box-shadow: none;
+}
+
+/* 当前工具：品牌底 + 微微浮起，与未选中拉开层次。 */
+.calc-subnav button:not(.secondary) {
+  box-shadow: 0 2px 8px rgb(232 56 42 / 0.3);
 }
 
 .calc-tool-icon {
@@ -51,12 +56,13 @@
   }
 }
 
+/* 攻防方选择区：去掉白卡嵌套，改成面板内的浅灰井（分组还在，不再盒中盒）。 */
 .calc-picker {
   border: none;
-  border-radius: var(--radius-card);
+  border-radius: var(--radius-input);
   padding: 14px;
-  background: var(--card);
-  box-shadow: var(--shadow-card);
+  background: var(--bg);
+  box-shadow: none;
 }
 
 .calc-picker-head {

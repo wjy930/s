@@ -136,22 +136,19 @@
   color: var(--muted);
 }
 
-/* 汇总组徽章：属性色底 + 深色字，内含官方属性图标 + 属性名。 */
-.ref-type-badge {
+/* 汇总组条目：只留图标 + 名字，不套背景框（图标本身已有官方色方块形态）。 */
+.ref-type-item {
   display: inline-flex;
   align-items: center;
-  justify-content: center;
-  border-radius: 6px;
-  padding: 2px 8px;
-  margin: 0 6px 4px 0;
-  font-size: 12px;
-  font-weight: 700;
-  color: #10131a;
+  margin: 0 14px 6px 0;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text);
 }
 
-/* 汇总组徽章里的图标与文字间距（图标与选择器同尺寸 26px）。 */
-.ref-type-badge .ref-type-icon {
-  margin-right: 4px;
+/* 汇总组条目里的图标与文字间距（图标与选择器同尺寸 26px）。 */
+.ref-type-item .ref-type-icon {
+  margin-right: 6px;
 }
 
 .ref-type-chart {
@@ -335,7 +332,8 @@
   margin: 8px 0 0;
 }
 
-/* 板块标题道具图标（游戏内道具像素图，与空间一致）。 */
+/* 板块标题道具图标（游戏内道具像素图，与空间一致）：不套灰底框，
+ * 图标本身已有清晰形态，直接放在标题旁即可。 */
 .ref-section-icon-wrap {
   flex: none;
   width: 40px;
@@ -343,7 +341,7 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  background: var(--bg);
+  background: transparent;
   border-radius: 8px;
 }
 

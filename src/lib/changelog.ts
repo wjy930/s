@@ -12,6 +12,16 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.0.11',
+    notes: [
+      '图鉴网格改回官方原画（像素图下线）',
+      '图鉴图片加缓存：第一次打开后，第二次打开基本秒出',
+      '修 PWA 一直停在旧版：新版发布后自动更新',
+      '去掉多余的框：相克表总结、队伍标签、计算器攻防区等只留内容本身',
+      '布局细节精修：导航、筛选、菜单更像原生 App',
+    ],
+  },
+  {
     version: '1.0.10',
     notes: [
       '图鉴打开更快：网格改用 96px 小图，首屏图像基本秒出',

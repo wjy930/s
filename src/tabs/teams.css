@@ -79,7 +79,7 @@
   width: 100%;
   min-height: 52px;
   padding: 8px 12px;
-  border: 1.5px dashed #d4a017;
+  border: 1px solid #d4a017;
   border-radius: var(--radius-btn);
   background: var(--gold-soft);
   color: var(--text);
@@ -308,32 +308,33 @@
   margin-top: 8px;
 }
 
+/* 队伍来源：只留彩色文字、不套药丸底（颜色本身就是来源区分）。 */
 .source-badge {
-  padding: 2px 8px;
-  border-radius: 999px;
+  padding: 0;
+  border-radius: 0;
   font-size: 12px;
   font-weight: 700;
-  background: var(--bg);
+  background: transparent;
   color: var(--muted);
 }
 
 .source-badge.source-metapulse {
-  background: #e8f0fe;
+  background: transparent;
   color: #1a56db;
 }
 
 .source-badge.source-poch {
-  background: #ede9fe;
+  background: transparent;
   color: #6d28d9;
 }
 
 .source-badge.source-pokemonchamp {
-  background: #dcfce7;
+  background: transparent;
   color: #15803d;
 }
 
 .source-badge.source-user {
-  background: var(--brand-soft);
+  background: transparent;
   color: var(--brand);
 }
 
@@ -346,12 +347,14 @@
   color: #fff;
 }
 
+/* 赛制/规则标签：只留灰字、不套框（与来源文字同一行成元数据行）。 */
 .team-chip {
-  padding: 2px 8px;
-  border-radius: 999px;
+  padding: 0;
+  border-radius: 0;
   font-size: 12px;
   font-weight: 600;
-  border: 1px solid var(--border);
+  border: none;
+  background: transparent;
   color: var(--muted);
 }
 

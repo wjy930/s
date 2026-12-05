@@ -38,7 +38,7 @@ function esc(s: string): string {
 
 /**
  * 网格图片回落（供 img 内联 onerror 调用，挂在 window 上）：
- * 96px 经典精灵图 → 全尺寸官方原画（jsDelivr）→ 隐藏。
+ * 官方原画 475px → 96px 经典精灵图（jsDelivr 偶发 403 时兜底）→ 隐藏。
  * data-stage 记当前处在哪一级，避免循环。
  */
 ;(window as unknown as { __dexImgFallback: (img: HTMLImageElement) => void }).__dexImgFallback =
