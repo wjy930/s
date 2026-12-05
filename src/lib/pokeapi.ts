@@ -13,8 +13,12 @@
 import { CHAMPIONS_CORE_MOVE_ZH, TYPE_ZH } from './reference-data'
 import { bestNameTier } from './search'
 import dexSpritesUrl from '../data/seed/dex-sprites.json?url'
+import speciesSeedUrl from '../data/seed/species.json?url'
 import moveDetailsUrl from '../data/seed/move-details.json?url'
 import abilityDetailsUrl from '../data/seed/ability-details.json?url'
+import ballDetailsUrl from '../data/seed/ball-details.json?url'
+import eggGroupsUrl from '../data/seed/egg-groups.json?url'
+import gameDexesUrl from '../data/seed/game-dexes.json?url'
 
 const BASE = 'https://pokeapi.co/api/v2'
 const CACHE_TTL_MS = 24 * 60 * 60 * 1000
@@ -116,8 +120,12 @@ async function fetchJson<T>(url: string, opts?: { background?: boolean }): Promi
   // 后台补名用低优先级：前台交互（开详情、联想搜索）的请求插队先行，
   // 避免后台上百个补名请求把前台请求堵在队列后。
   await acquire(opts?.background ? 1 : 0)
+  // PokeAPI 在国内直连可能很慢、无响应时不能无限挂起：20 秒超时，
+  // 超时后调用方走失败态（详情页显示“加载失败 + 重试”，不一直转圈）。
+  const ctrl = new AbortController()
+  const timer = setTimeout(() => ctrl.abort(), 20000)
   try {
-    const res = await fetch(url)
+    const res = await fetch(url, { signal: ctrl.signal })
     if (!res.ok) throw new Error(`PokeAPI ${res.status}: ${url}`)
     const data = (await res.json()) as T
     const entry: CacheEntry = { t: now, data }
@@ -125,6 +133,7 @@ async function fetchJson<T>(url: string, opts?: { background?: boolean }): Promi
     writeDiskCache(url, entry)
     return data
   } finally {
+    clearTimeout(timer)
     release()
   }
 }
@@ -252,6 +261,8 @@ interface ApiPokemon {
   name: string
   height: number
   weight: number
+  /** 基础经验值（击败后获得；不同形态可能不同）。 */
+  base_experience: number | null
   types: Array<{ type: ApiNamed }>
   stats: Array<{ base_stat: number; stat: ApiNamed }>
   abilities: Array<{ ability: ApiNamed; is_hidden: boolean }>
@@ -272,6 +283,26 @@ interface ApiSpecies {
   names: ApiNameEntry[]
   genera?: Array<{ genus: string; language: ApiNamed }>
   varieties: Array<{ is_default: boolean; pokemon: ApiNamed }>
+  /** 图鉴描述（按版本 + 语言；注意：物种接口里是 version，不是 version_group——
+   * version_group 只在招式/特性接口里出现。写错成 version_group 会让
+   * buildBasics 在 f.version_group.name 上抛错，整个详情页打不开。 */
+  flavor_text_entries?: Array<{
+    flavor_text: string
+    language: ApiNamed
+    version: ApiNamed
+  }>
+  /** 性别比例：-1 = 无性别；否则雌性占比 = gender_rate / 8。 */
+  gender_rate?: number
+  /** 孵化周期数；孵化步数 = hatch_counter × 256。 */
+  hatch_counter?: number | null
+  /** 捕获率（0–255）。 */
+  capture_rate?: number | null
+  egg_groups?: ApiNamed[]
+  /** 初始亲密度。 */
+  base_happiness?: number | null
+  growth_rate?: ApiNamed | null
+  is_legendary?: boolean
+  is_mythical?: boolean
 }
 
 interface ApiMove {
@@ -334,23 +365,31 @@ export const GENERATION_LABELS: Record<number, string> = {
   9: '第九世代 · 帕底亚',
 }
 
+/** 世代目录是静态数据（9 个世代，标签与数量都不变）：直接返回本地表，
+ * 不再拉 PokeAPI（原来 1 + 9 次请求，图鉴页“正在加载世代列表…”久转的主因，
+ * v1.1.3）。保留 async 签名，调用方不用改。 */
 export async function getGenerations(): Promise<GenerationInfo[]> {
-  const list = await fetchJson<{ results: ApiNamed[] }>(`${BASE}/generation/`)
-  const gens = await Promise.all(
-    list.results.map(async (g) => {
-      const detail = await fetchJson<ApiGeneration>(g.url)
-      const id = detail.id
-      return {
-        id,
-        nameEn: detail.name,
-        labelZh: GENERATION_LABELS[id] ?? detail.name,
-        regionEn: detail.main_region.name,
-        count: detail.pokemon_species.length,
-      }
-    }),
-  )
-  return gens.sort((a, b) => a.id - b.id)
+  return GEN_RANGES_STATIC.map(([id, start, end]) => ({
+    id,
+    nameEn: `generation-${['i', 'ii', 'iii', 'iv', 'v', 'vi', 'vii', 'viii', 'ix'][id - 1]}`,
+    labelZh: GENERATION_LABELS[id] ?? `第${id}世代`,
+    regionEn: '',
+    count: end - start + 1,
+  }))
 }
+
+/** 世代编号范围（与 dex.ts 的 GEN_RANGES 同源；改动时两边一起改）。 */
+const GEN_RANGES_STATIC: Array<[number, number, number]> = [
+  [1, 1, 151],
+  [2, 152, 251],
+  [3, 252, 386],
+  [4, 387, 493],
+  [5, 494, 649],
+  [6, 650, 721],
+  [7, 722, 809],
+  [8, 810, 905],
+  [9, 906, 1025],
+]
 
 export interface SpeciesListItem {
   id: number
@@ -359,6 +398,8 @@ export interface SpeciesListItem {
   sprite: string
   /** 网格缩略图加载失败时的全尺寸官方原画（无官方原画时为空）。 */
   spriteFull?: string
+  /** 列表里的显示编号（游戏图鉴用该游戏的图鉴编号；不填时用全国图鉴号）。 */
+  displayNo?: number
 }
 
 function idFromUrl(url: string): number {
@@ -379,6 +420,15 @@ export function toJsDelivr(url: string): string {
 
 export function spriteUrl(id: number): string {
   return `https://cdn.jsdelivr.net/gh/PokeAPI/sprites@master/sprites/pokemon/${id}.png`
+}
+
+/**
+ * 道具小图（PokeAPI sprites/items）：统一走 jsDelivr CDN。
+ * 计算器工具按钮与常用资料的道具图标原来直连 raw.githubusercontent.com，
+ * 国内慢/不通时 onerror 会把图标藏掉（安卓上报的“计算器图标没了”即此原因）。
+ */
+export function itemSpriteUrl(slug: string): string {
+  return `https://cdn.jsdelivr.net/gh/PokeAPI/sprites@master/sprites/items/${slug}.png`
 }
 
 /** 图鉴网格官方原画（other/official-artwork，475px，与详情页大图同种）。 */
@@ -424,12 +474,61 @@ function loadDexArtworkIds(): Promise<Set<number>> {
  * 网格先渲染，再用 fillSpeciesZhNames 在后台逐个补名，避免冷启动时 ~150 个
  * /pokemon-species/ 请求把开世代拖到 20 秒。
  */
+/**
+ * 取某一世代的宝可梦列表：优先本地种子 species.json（1025 物种全有中文名，
+ * 构建时生成，随 App 一起发；只 1 次本地请求，离线可用）。种子不可用时
+ * 回落 PokeAPI 原逻辑（世代详情 + 原画集合）。
+ * 网格只等本地种子就渲染，不再为每只逐个拉 /pokemon-species/。
+ */
+let speciesSeedPromise: Promise<Array<{ id: number; slug: string; zh: string }>> | null = null
+function loadSpeciesSeed(): Promise<Array<{ id: number; slug: string; zh: string }>> {
+  if (!speciesSeedPromise) {
+    speciesSeedPromise = (async () => {
+      try {
+        const res = await fetch(speciesSeedUrl)
+        if (!res.ok) return []
+        const data: unknown = await res.json()
+        const list = (data as { species?: unknown }).species
+        return Array.isArray(list)
+          ? list.filter(
+              (s): s is { id: number; slug: string; zh: string } =>
+                !!s &&
+                typeof s === 'object' &&
+                typeof (s as { id?: unknown }).id === 'number' &&
+                typeof (s as { slug?: unknown }).slug === 'string',
+            )
+          : []
+      } catch {
+        return []
+      }
+    })()
+  }
+  return speciesSeedPromise
+}
+
 export async function getGenerationSpeciesList(genId: number): Promise<SpeciesListItem[]> {
-  const [gen, artwork] = await Promise.all([
-    fetchJson<ApiGeneration>(`${BASE}/generation/${genId}/`),
-    loadDexArtworkIds(),
-  ])
+  const range = GEN_RANGES_STATIC.find(([id]) => id === genId)
+  const [seed, artwork] = await Promise.all([loadSpeciesSeed(), loadDexArtworkIds()])
   const map = getZhMap()
+  if (seed.length > 0 && range) {
+    const [, start, end] = range
+    return seed
+      .filter((s) => s.id >= start && s.id <= end)
+      .map((s) => {
+        const hasArtwork = artwork.has(s.id)
+        return {
+          id: s.id,
+          nameEn: s.slug,
+          nameZh: s.zh ?? map[s.slug],
+          // 网格用官方原画 475px（约 118KB）；无原画的回落 96px 经典精灵图。
+          // 失败时网格 onerror 再回落一级（见 dex.ts __dexImgFallback）。
+          sprite: hasArtwork ? dexArtworkUrl(s.id) : spriteUrl(s.id),
+          spriteFull: hasArtwork ? spriteUrl(s.id) : '',
+        }
+      })
+      .sort((a, b) => a.id - b.id)
+  }
+  const gen = await fetchJson<ApiGeneration>(`${BASE}/generation/${genId}/`)
   return gen.pokemon_species
     .map((s) => {
       const id = idFromUrl(s.url)
@@ -438,13 +537,33 @@ export async function getGenerationSpeciesList(genId: number): Promise<SpeciesLi
         id,
         nameEn: s.name,
         nameZh: map[s.name],
-        // 网格用官方原画 475px（约 118KB）；无原画的回落 96px 经典精灵图。
-        // 失败时网格 onerror 再回落一级（见 dex.ts __dexImgFallback）。
         sprite: hasArtwork ? dexArtworkUrl(id) : spriteUrl(id),
         spriteFull: hasArtwork ? spriteUrl(id) : '',
       }
     })
     .sort((a, b) => a.id - b.id)
+}
+
+/** 某个游戏图鉴的宝可梦列表（按该游戏图鉴的编号顺序，种子数据，离线可用）。
+ * 网格图与全国图鉴同种（有官方原画用 475px 原画，否则 96px 像素图）；
+ * displayNo 为该游戏图鉴里的编号（网格显示 No.{displayNo}，排序也按它）。 */
+export async function getGameDexSpeciesList(slug: string): Promise<SpeciesListItem[]> {
+  const [dexes, artwork] = await Promise.all([loadSeedGameDexes(), loadDexArtworkIds()])
+  const dex = dexes.find((d) => d.slug === slug)
+  if (!dex) return []
+  return dex.entries
+    .map((e) => {
+      const hasArtwork = artwork.has(e.id)
+      return {
+        id: e.id,
+        nameEn: e.slug,
+        nameZh: e.zh ?? undefined,
+        sprite: hasArtwork ? dexArtworkUrl(e.id) : spriteUrl(e.id),
+        spriteFull: hasArtwork ? spriteUrl(e.id) : '',
+        displayNo: e.no,
+      }
+    })
+    .sort((a, b) => (a.displayNo ?? a.id) - (b.displayNo ?? b.id))
 }
 
 /** 后台补齐列表里缺失的中文名（每补一个调一次 onFilled；并发走 fetchJson 的限流器）。 */
@@ -541,7 +660,7 @@ export interface LearnsetGroup {
 
 export interface DexFormData {
   key: string
-  /** 形态中文标签：通常 / 超级进化 / 超级进化 X / 超级进化 Y / 超级进化 Z / 极巨化 … */
+  /** 形态中文标签：通常 / 超级进化 / 超级进化 X / 超级进化 Y / 超级进化 Z / 超级巨形态 … */
   labelZh: string
   isMega: boolean
   pokemonId: number
@@ -557,6 +676,71 @@ export interface DexFormData {
   /** 该形态的习得表（主系列；调用方必须标注来源）。 */
   learnset: LearnsetGroup[]
   versionGroupZh: string
+  /** 该形态的基础经验值（PokeAPI pokemon.base_experience；无数据为 null）。 */
+  baseExperience: number | null
+}
+
+/** 图鉴详情页“基本资料”板块（全部取自 pokemon-species / pokemon 响应，不多发请求）。 */
+export interface DexBasics {
+  /** 各版本图鉴描述（中文；连续版本描述相同时合并版本名，只列一条）。 */
+  flavorTexts: Array<{ versions: string; text: string }>
+  /** 性别比例：无性别 / 雌雄百分比。 */
+  gender: { kind: 'none' } | { kind: 'ratio'; femalePct: number; malePct: number }
+  /** 孵化周期数与步数（步数 = 周期 × 256）。 */
+  hatchCycles: number | null
+  hatchSteps: number | null
+  /** 捕获率（0–255）与满血精灵球大致概率（0–1，标准公式算出）。 */
+  captureRate: number | null
+  captureChancePct: number | null
+  /** 蛋群（与蛋群图鉴互链）。 */
+  eggGroups: Array<{ slug: string; zh: string }>
+  /** 初始亲密度。 */
+  baseHappiness: number | null
+  /** 成长速度中文名（如 中慢）。 */
+  growthRateZh: string | null
+  isLegendary: boolean
+  isMythical: boolean
+}
+
+/** 蛋群中文名（游戏内官方叫法；与蛋群图鉴种子一致）。 */
+export const EGG_GROUP_ZH: Record<string, string> = {
+  monster: '怪兽群',
+  water1: '水中1群',
+  bug: '虫群',
+  flying: '飞行群',
+  ground: '陆上群',
+  fairy: '妖精群',
+  plant: '植物群',
+  humanshape: '人形群',
+  water3: '水中3群',
+  mineral: '矿物群',
+  indeterminate: '不定形群',
+  water2: '水中2群',
+  ditto: '百变怪群',
+  dragon: '龙群',
+  'no-eggs': '未发现群',
+}
+
+/** 成长速度中文名（官方译名）。 */
+export const GROWTH_RATE_ZH: Record<string, string> = {
+  'slow-then-very-fast': '非常快',
+  fast: '快',
+  'medium-fast': '中快',
+  'medium-slow': '中慢',
+  slow: '慢',
+  'fast-then-very-slow': '非常慢',
+}
+
+/**
+ * 满血精灵球大致捕获概率（第三世代起标准公式，不编造）：
+ * a = 捕获率 / 3（满血、精灵球 ×1）；每次摇晃成功率 b / 65536，
+ * 其中 b = 1048560 / sqrt(sqrt(16711680 / a))；三次摇晃都成功即捕获。
+ * 如捕获率 45（妙蛙种子）→ 约 11.9%；捕获率 3（传说宝可梦）→ 约 1.6%。
+ */
+export function fullHpCatchChance(captureRate: number): number {
+  const a = Math.max(1, Math.min(255, captureRate / 3))
+  const b = 1048560 / Math.sqrt(Math.sqrt(16711680 / a))
+  return Math.pow(Math.min(1, b / 65536), 3)
 }
 
 export interface DexDetail {
@@ -566,6 +750,7 @@ export interface DexDetail {
   genusZh?: string
   forms: DexFormData[]
   defaultFormKey: string
+  basics: DexBasics
 }
 
 const METHOD_ZH: Record<string, string> = {
@@ -581,13 +766,16 @@ const METHOD_ZH: Record<string, string> = {
 
 /** 版本组由新到旧；取宝可梦出现过的最新一组作为“最新登场作品”。 */
 const VERSION_GROUP_ORDER = [
+  'legends-za',
   'scarlet-violet',
+  'legends-arceus',
+  'brilliant-diamond-shining-pearl',
   'sword-shield',
+  'lets-go-pikachu-lets-go-eevee',
   'ultra-sun-ultra-moon',
   'sun-moon',
-  'lets-go-pikachu-lets-go-eevee',
-  'x-y',
   'omega-ruby-alpha-sapphire',
+  'x-y',
   'black-2-white-2',
   'black-white',
   'heartgold-soulsilver',
@@ -602,8 +790,53 @@ const VERSION_GROUP_ORDER = [
   'red-blue',
 ]
 
+/** 版本 → 版本组（物种图鉴描述按版本给，需先归到组；招式习得表直接用 version_group，不走这里）。 */
+const VERSION_TO_GROUP: Record<string, string> = {
+  'legends-za': 'legends-za',
+  scarlet: 'scarlet-violet',
+  violet: 'scarlet-violet',
+  'legends-arceus': 'legends-arceus',
+  'brilliant-diamond': 'brilliant-diamond-shining-pearl',
+  'shining-pearl': 'brilliant-diamond-shining-pearl',
+  sword: 'sword-shield',
+  shield: 'sword-shield',
+  'lets-go-pikachu': 'lets-go-pikachu-lets-go-eevee',
+  'lets-go-eevee': 'lets-go-pikachu-lets-go-eevee',
+  'ultra-sun': 'ultra-sun-ultra-moon',
+  'ultra-moon': 'ultra-sun-ultra-moon',
+  sun: 'sun-moon',
+  moon: 'sun-moon',
+  'omega-ruby': 'omega-ruby-alpha-sapphire',
+  'alpha-sapphire': 'omega-ruby-alpha-sapphire',
+  x: 'x-y',
+  y: 'x-y',
+  'black-2': 'black-2-white-2',
+  'white-2': 'black-2-white-2',
+  black: 'black-white',
+  white: 'black-white',
+  heartgold: 'heartgold-soulsilver',
+  soulsilver: 'heartgold-soulsilver',
+  platinum: 'platinum',
+  diamond: 'diamond-pearl',
+  pearl: 'diamond-pearl',
+  emerald: 'emerald',
+  firered: 'firered-leafgreen',
+  leafgreen: 'firered-leafgreen',
+  ruby: 'ruby-sapphire',
+  sapphire: 'ruby-sapphire',
+  crystal: 'crystal',
+  gold: 'gold-silver',
+  silver: 'gold-silver',
+  yellow: 'yellow',
+  red: 'red-blue',
+  blue: 'red-blue',
+}
+
 const VERSION_GROUP_ZH: Record<string, string> = {
+  'legends-za': '传说 Z-A',
   'scarlet-violet': '朱 / 紫',
+  'legends-arceus': '传说 阿尔宙斯',
+  'brilliant-diamond-shining-pearl': '晶灿钻石 / 明亮珍珠',
   'sword-shield': '剑 / 盾',
   'ultra-sun-ultra-moon': '究极之日 / 究极之月',
   'sun-moon': '太阳 / 月亮',
@@ -705,7 +938,7 @@ function formLabelZh(varietyName: string, baseName: string): { labelZh: string; 
   if (suffix === '-mega-x') return { labelZh: '超级进化 X', isMega: true }
   if (suffix === '-mega-y') return { labelZh: '超级进化 Y', isMega: true }
   if (suffix === '-mega-z') return { labelZh: '超级进化 Z', isMega: true }
-  if (suffix === '-gmax') return { labelZh: '极巨化', isMega: false }
+  if (suffix === '-gmax') return { labelZh: '超级巨形态', isMega: false }
   const key = suffix.replace(/^-/, '')
   // 超级进化组合：curly-mega -> 卷缩的样子（超级进化）
   if (key.endsWith('-mega')) {
@@ -714,9 +947,31 @@ function formLabelZh(varietyName: string, baseName: string): { labelZh: string; 
     if (baseZh) return { labelZh: `${baseZh}（超级进化）`, isMega: true }
     return { labelZh: `${base.replace(/-/g, ' ')}（超级进化）`, isMega: true }
   }
+  // 超级巨组合：amped-gmax -> 高调的样子（超级巨形态）
+  if (key.endsWith('-gmax')) {
+    const base = key.slice(0, -'-gmax'.length)
+    const baseZh = translateFormSuffix(base, baseName)
+    if (baseZh) return { labelZh: `${baseZh}（超级巨形态）`, isMega: false }
+    return { labelZh: `${base.replace(/-/g, ' ')}（超级巨形态）`, isMega: false }
+  }
   const zh = translateFormSuffix(key, baseName)
   if (zh) return { labelZh: zh, isMega: false }
   return { labelZh: key.replace(/-/g, ' '), isMega: false }
+}
+
+/**
+ * 形态中文名里的“超级进化”在窄处（队伍卡片队员格、图鉴形态按钮）显示成 Mega：
+ * 超级进化 → Mega、超级进化 X / 超级进化X → Mega X、超级进化 Y / 超级进化Y → Mega Y；
+ * 组合形态（卷缩的样子（超级进化））只换括号里那段，前面不动；其余标签原样返回。
+ * 地区形态（洗翠的样子等）不在这里动——卡片上是靠缩小字号放下的（见 teams.css .member-form）。
+ */
+export function megaShortLabel(labelZh: string): string {
+  return labelZh
+    .replace('超级进化 Y', 'Mega Y')
+    .replace('超级进化 X', 'Mega X')
+    .replace('超级进化Y', 'Mega Y')
+    .replace('超级进化X', 'Mega X')
+    .replace('超级进化', 'Mega')
 }
 
 /**
@@ -808,14 +1063,13 @@ const FORM_SUFFIX_ZH: Record<string, string> = {
   alola: '阿罗拉的样子',
   hisui: '洗翠的样子',
   paldea: '帕底亚的样子',
-  'paldea-combat': '帕底亚的样子（格斗种）',
-  'paldea-blaze': '帕底亚的样子（火种）',
-  'paldea-aqua': '帕底亚的样子（水种）',
+  // 帕底亚肯泰罗（三形态的真实后缀带 -breed，旧键 paldea-combat/blaze/aqua 无此后缀）
+  'paldea-combat-breed': '帕底亚的样子（格斗种）',
+  'paldea-blaze-breed': '帕底亚的样子（火种）',
+  'paldea-aqua-breed': '帕底亚的样子（水种）',
   // 雌雄
   male: '雄性',
   female: '雌性',
-  // 羁绊变身
-  bond: '羁绊变身',
   // 皮卡丘帽子
   'original-cap': '初始帽子',
   'hoenn-cap': '丰缘帽子',
@@ -827,6 +1081,96 @@ const FORM_SUFFIX_ZH: Record<string, string> = {
   'world-cap': '世界帽子',
   // 兜底：百战勇者（苍响 / 藏玛然特默认形态无后缀，此处仅作非常用兜底）
   hero: '百战勇者',
+  // 太乐巴戈斯
+  terastal: '太晶形态',
+  stellar: '星晶形态',
+  // 基格尔德
+  '10': '10%的样子',
+  '50': '50%的样子',
+  '10-power-construct': '10%的样子（群聚变形）',
+  '50-power-construct': '50%的样子（群聚变形）',
+  complete: '完全体',
+  // 洛托姆
+  heat: '加热形态',
+  wash: '清洗形态',
+  frost: '结冰形态',
+  fan: '旋转形态',
+  mow: '切割形态',
+  // 换装皮卡丘
+  'rock-star': '摇滚明星',
+  belle: '贵妇',
+  'pop-star': '流行偶像',
+  phd: '博士',
+  libre: '摔角手',
+  cosplay: '换装',
+  starter: '搭档',
+  // 酋雷姆
+  black: '暗黑酋雷姆',
+  white: '焰白酋雷姆',
+  // 奈克洛兹玛究极（拂晓之翼 / 黄昏之鬃走物种覆盖）
+  ultra: '究极',
+  // 固拉多 / 盖欧卡
+  primal: '原始回归',
+  // 小陨星（核心色 / 陨石）
+  red: '红色核心',
+  'red-meteor': '红色陨石',
+  orange: '橙色核心',
+  'orange-meteor': '橙色陨石',
+  yellow: '黄色核心',
+  'yellow-meteor': '黄色陨石',
+  green: '绿色核心',
+  'green-meteor': '绿色陨石',
+  blue: '蓝色核心',
+  'blue-meteor': '蓝色陨石',
+  indigo: '靛蓝核心',
+  'indigo-meteor': '靛蓝陨石',
+  violet: '紫色核心',
+  'violet-meteor': '紫色陨石',
+  // 厄诡椪面具
+  'wellspring-mask': '水井面具',
+  'hearthflame-mask': '火灶面具',
+  'cornerstone-mask': '础石面具',
+  // 达摩狒狒
+  standard: '普通形态',
+  zen: '达摩模式',
+  'galar-standard': '伽勒尔普通形态',
+  'galar-zen': '伽勒尔达摩模式',
+  // 南瓜精尺寸
+  average: '普通尺寸',
+  // 甲贺忍蛙
+  ash: '小智版',
+  'battle-bond': '牵绊变身',
+  // 坐骑形态（故勒顿 / 密勒顿）
+  'sprinting-build': '疾驰形态',
+  'swimming-build': '游泳形态',
+  'gliding-build': '滑翔形态',
+  'limited-build': '受限形态',
+  'drive-mode': '驾驶模式',
+  'aquatic-mode': '水中模式',
+  'glide-mode': '滑翔模式',
+  'low-power-mode': '低电量模式',
+  // 萨戮德
+  dada: '爸爸',
+  // 血月月月熊
+  bloodmoon: '血月',
+  // 霸主宝可梦
+  totem: '霸主',
+  'totem-alola': '霸主（阿罗拉）',
+  'totem-busted': '霸主（现形）',
+  'totem-disguised': '霸主（化形）',
+  // 岩狗狗
+  'own-tempo': '我行我素',
+  // 条纹鲈鱼
+  'red-striped': '红条纹',
+  'blue-striped': '蓝条纹',
+  'white-striped': '白条纹',
+  // 玛机雅娜原色
+  original: '原色',
+  // 铳嘴大鸟
+  gorging: '大口吃的样子',
+  gulping: '一口吞的样子',
+  // 索财灵
+  roaming: '徒步的样子',
 }
 
 /** 同名后缀在不同宝可梦上意思不同时，按物种覆盖（优先于通用表与属性回落）。 */
@@ -836,6 +1180,10 @@ const FORM_LABEL_BY_SPECIES: Record<string, Record<string, string>> = {
   zamazenta: { crowned: '盾之王' },
   deoxys: { normal: '普通形态' },
   calyrex: { ice: '骑白马的样子', shadow: '骑黑马的样子' },
+  // 奈克洛兹玛：dusk 与鬃岩狼人的“黄昏的样子”同名，必须按物种区分
+  necrozma: { dawn: '拂晓之翼', dusk: '黄昏之鬃', ultra: '究极' },
+  // 冻头企鹅：ice/noice 与属性后缀同名，必须按物种区分
+  eiscue: { ice: '冻头脸', noice: '化冻脸' },
 }
 
 function translateFormSuffix(key: string, species: string): string | undefined {
@@ -860,6 +1208,67 @@ async function fetchAbilityZh(nameEn: string): Promise<string | undefined> {
     return zh
   } catch {
     return knownZhName(nameEn)
+  }
+}
+
+/** 从 pokemon-species 响应拼“基本资料”（不另发请求）。 */
+function buildBasics(species: ApiSpecies): DexBasics {
+  // 各版本图鉴描述：按版本组由新到旧取中文（zh-hans 优先、zh-hant 兜底）；
+  // 相邻版本描述完全相同时合并版本名，只列一条，避免十几行重复文本。
+  const flavorTexts: DexBasics['flavorTexts'] = []
+  const entries = species.flavor_text_entries ?? []
+  for (const group of VERSION_GROUP_ORDER) {
+    // 物种接口的描述按版本给（version），先归到版本组再取中文。
+    const zh =
+      entries.find(
+        (f) =>
+          VERSION_TO_GROUP[f.version?.name ?? ''] === group &&
+          f.language.name.toLowerCase() === 'zh-hans',
+      ) ??
+      entries.find(
+        (f) =>
+          VERSION_TO_GROUP[f.version?.name ?? ''] === group &&
+          f.language.name.toLowerCase() === 'zh-hant',
+      )
+    if (!zh) continue
+    const text = zh.flavor_text.replace(/[\n\f\r]+/g, ' ').replace(/\s+/g, ' ').trim()
+    if (!text) continue
+    const label = VERSION_GROUP_ZH[group] ?? group
+    const last = flavorTexts[flavorTexts.length - 1]
+    if (last && last.text === text) {
+      last.versions = `${last.versions} · ${label}`
+    } else {
+      flavorTexts.push({ versions: label, text })
+    }
+  }
+  const genderRate = species.gender_rate
+  const gender: DexBasics['gender'] =
+    genderRate === -1 || genderRate == null
+      ? { kind: 'none' }
+      : {
+          kind: 'ratio',
+          femalePct: (genderRate / 8) * 100,
+          malePct: 100 - (genderRate / 8) * 100,
+        }
+  const hatchCycles =
+    typeof species.hatch_counter === 'number' ? species.hatch_counter : null
+  const captureRate =
+    typeof species.capture_rate === 'number' ? species.capture_rate : null
+  return {
+    flavorTexts,
+    gender,
+    hatchCycles,
+    hatchSteps: hatchCycles == null ? null : hatchCycles * 256,
+    captureRate,
+    captureChancePct: captureRate == null ? null : fullHpCatchChance(captureRate) * 100,
+    eggGroups: (species.egg_groups ?? []).map((g) => ({
+      slug: g.name,
+      zh: EGG_GROUP_ZH[g.name] ?? g.name,
+    })),
+    baseHappiness: typeof species.base_happiness === 'number' ? species.base_happiness : null,
+    growthRateZh: species.growth_rate ? (GROWTH_RATE_ZH[species.growth_rate.name] ?? species.growth_rate.name) : null,
+    isLegendary: species.is_legendary === true,
+    isMythical: species.is_mythical === true,
   }
 }
 
@@ -929,6 +1338,7 @@ export async function getPokemonDetail(
         hasShiny,
         learnset: groups,
         versionGroupZh,
+        baseExperience: typeof mon.base_experience === 'number' ? mon.base_experience : null,
       }
     }),
   )
@@ -942,6 +1352,7 @@ export async function getPokemonDetail(
     genusZh,
     forms,
     defaultFormKey,
+    basics: buildBasics(species),
   }
   detailCache.set(key, detail)
   detailCache.set(String(species.id), detail)
@@ -1061,6 +1472,119 @@ export function loadSeedAbilityDetails(): Promise<Record<string, SeedAbilityDeta
 /** 同步取已加载的种子特性详情（未加载返回 undefined；先调 loadSeedAbilityDetails）。 */
 export function getSeedAbilityDetail(slug: string): SeedAbilityDetail | undefined {
   return seedAbilityDetails?.[toSlug(slug)]
+}
+
+/* ------------------------------------------------------------------ */
+/* 精灵球 / 蛋群 / 游戏图鉴种子（v1.1.3，与招式/特性种子同路：构建时生成、 */
+/* 打包进 App、离线可用；自动同步每天刷新）                              */
+/* ------------------------------------------------------------------ */
+
+export interface SeedBallDetail {
+  slug: string
+  en: string
+  zh: string
+  pinyin?: string | null
+  /** 球的图标（PokeAPI 物品图，jsDelivr）。 */
+  sprite: string
+  /** 价格（PokeAPI cost；全部精灵球都是 null，没有就留空、不编造）。 */
+  cost: number | null
+  /** 捕获率倍率/效果（具体数值，如“对水/虫 ×3”；没有数值时为文字说明）。 */
+  rate: string | null
+  desc: string | null
+  descLang?: string | null
+}
+
+let seedBallsPromise: Promise<SeedBallDetail[]> | null = null
+
+/** 加载内置精灵球表（38 只，单例；失败返回空数组）。 */
+export function loadSeedBalls(): Promise<SeedBallDetail[]> {
+  if (!seedBallsPromise) {
+    seedBallsPromise = (async () => {
+      try {
+        const res = await fetch(ballDetailsUrl)
+        if (!res.ok) return []
+        const json = (await res.json()) as { balls?: SeedBallDetail[] }
+        return Array.isArray(json.balls) ? json.balls : []
+      } catch {
+        return []
+      }
+    })()
+  }
+  return seedBallsPromise
+}
+
+export interface SeedEggMember {
+  id: number
+  slug: string
+  zh: string | null
+}
+
+export interface SeedEggGroup {
+  slug: string
+  en: string
+  zh: string
+  /** PokeAPI 给的中文名（游戏内叫法不带“群”，如“虫群”对应 zhApi “昆虫”）。 */
+  zhApi?: string | null
+  aliases?: string[]
+  pinyin?: string | null
+  count: number
+  members: SeedEggMember[]
+}
+
+let seedEggGroupsPromise: Promise<SeedEggGroup[]> | null = null
+
+/** 加载内置蛋群表（15 群，含全部成员；单例；失败返回空数组）。 */
+export function loadSeedEggGroups(): Promise<SeedEggGroup[]> {
+  if (!seedEggGroupsPromise) {
+    seedEggGroupsPromise = (async () => {
+      try {
+        const res = await fetch(eggGroupsUrl)
+        if (!res.ok) return []
+        const json = (await res.json()) as { groups?: SeedEggGroup[] }
+        return Array.isArray(json.groups) ? json.groups : []
+      } catch {
+        return []
+      }
+    })()
+  }
+  return seedEggGroupsPromise
+}
+
+export interface SeedGameDexEntry {
+  /** 该游戏图鉴里的编号（不是全国图鉴号）。 */
+  no: number
+  id: number
+  slug: string
+  zh: string | null
+}
+
+export interface SeedGameDex {
+  slug: string
+  en: string
+  zh: string
+  gameZh: string | null
+  gameSlug: string | null
+  count: number
+  entries: SeedGameDexEntry[]
+}
+
+let seedGameDexesPromise: Promise<SeedGameDex[]> | null = null
+
+/** 加载内置游戏图鉴表（全国 + 各地区图鉴；单例；失败返回空数组）。 */
+export function loadSeedGameDexes(): Promise<SeedGameDex[]> {
+  if (!seedGameDexesPromise) {
+    seedGameDexesPromise = (async () => {
+      try {
+        const res = await fetch(gameDexesUrl)
+        if (!res.ok) return []
+        const json = (await res.json()) as { dexes?: SeedGameDex[] }
+        return Array.isArray(json.dexes) ? json.dexes : []
+      } catch {
+        return []
+      }
+    })()
+  }
+  return seedGameDexesPromise
 }
 
 export interface AbilityDetail {

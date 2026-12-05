@@ -368,37 +368,12 @@
   color: var(--muted);
 }
 
-/* 去框：与相克表三组总结同款——只留宝冠军方形图标 + 名字 + 倍率，
-   不再套彩色药丸背景（免疫“无”那行是纯文字，不受影响）。 */
-.dex-type-badge {
-  display: inline-flex;
+/* 弱点组药丸：flex 换行，药丸之间留空（药丸本身不带外边距）。 */
+.dex-weak-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 10px;
   align-items: center;
-  gap: 4px;
-  padding: 0;
-  margin: 0 14px 6px 0;
-  font-size: 13px;
-  font-weight: 700;
-  color: var(--text);
-}
-
-/* 徽标里的属性图标：宝冠军方块底盘（与相克表一致，圆角 18%），白字形贴在上面。 */
-.dex-type-badge-icon {
-  position: relative;
-  display: inline-flex;
-  flex: none;
-  width: 16px;
-  height: 16px;
-  border-radius: 18%;
-  align-items: center;
-  justify-content: center;
-  box-shadow: inset 0 -2px 4px rgb(0 0 0 / 0.15);
-}
-
-.dex-type-badge-icon img {
-  display: block;
-  width: 11px;
-  height: 11px;
-  object-fit: contain;
 }
 
 .dex-teams-line {
@@ -585,21 +560,20 @@
 
 .dex-move-meta {
   margin-left: auto;
-  /* 固定列宽网格：属性 60px / 威力 58px / 分类 34px，不管属性名 1 字还是
-     2 字、威力是 — 还是两位数/三位数，三列在所有行里都严格对齐。 */
+  /* 固定列宽网格：属性 76px / 威力 58px / 分类 34px，不管属性名 1 字还是
+     2 字、威力是 — 还是两位数/三位数，三列在所有行里都严格对齐。
+     属性列 76px 是给圆角药丸留的（最宽的“超能力”药丸约 65px）。 */
   display: grid;
-  grid-template-columns: 60px 58px 34px;
+  grid-template-columns: 76px 58px 34px;
   column-gap: 8px;
   align-items: center;
   flex-shrink: 0;
 }
 
-/* 习得表里徽标不带原有的右下外边距，宽度锁死 60px。 */
-.dex-move-meta .dex-type-badge {
-  width: 60px;
+/* 习得表里药丸不拉伸（左对齐、按内容宽），不带外边距。 */
+.dex-move-meta .type-pill {
+  justify-self: start;
   margin: 0;
-  overflow: hidden;
-  white-space: nowrap;
 }
 
 .dex-move-power {
@@ -765,14 +739,15 @@
   font-size: 12px;
 }
 
-/* 招式图鉴每项定宽：属性 48px / 分类 28px / 威力 52px / 命中 52px /
-   PP 36px / 优先度 56px；各行同字段起始位置一致（窄屏换行时断点也一致）。 */
-.dex-dex-meta .dex-type-badge {
+/* 招式图鉴每项定宽：属性 68px / 分类 28px / 威力 52px / 命中 52px /
+   PP 36px / 优先度 56px；各行同字段起始位置一致（窄屏换行时断点也一致）。
+   属性列 68px 是给圆角药丸留的（最宽的“超能力”药丸约 65px），药丸本身
+   不拉伸、左对齐。 */
+.dex-dex-type {
   flex: none;
-  width: 48px;
-  margin: 0;
-  overflow: hidden;
-  white-space: nowrap;
+  width: 68px;
+  display: flex;
+  align-items: center;
 }
 
 .dex-dex-meta .dex-dex-tag {
@@ -864,4 +839,245 @@
   color: var(--brand);
   font-size: 12px;
   font-weight: 800;
+}
+
+/* ---------------- v1.1.3：按游戏浏览 / 网格排序 / 基本资料 / 精灵球 / 蛋群 ---------------- */
+
+/* 按世代 | 按游戏切换（与页签切换同一样式，两段等宽）。 */
+.dex-browse-row {
+  display: flex;
+  gap: 6px;
+  margin: 12px 0;
+}
+
+.dex-browse-row button {
+  flex: 1;
+  min-height: 36px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--card);
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.dex-browse-row button.active {
+  background: var(--brand);
+  border-color: var(--brand);
+  color: #fff;
+}
+
+/* 网格工具条：标题 + 正序/倒序切换。 */
+.dex-grid-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 12px;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--text);
+}
+
+.dex-grid-bar button {
+  flex: none;
+  min-height: 32px;
+  padding: 4px 12px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--card);
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.dex-grid-bar button:active {
+  border-color: var(--brand);
+}
+
+/* 无图占位：与详情大图同尺寸（112×112），4 个骑行形态两种图都没有时用。 */
+.dex-no-art {
+  width: 112px;
+  height: 112px;
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--bg);
+  border-radius: 8px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+/* 基本资料板块。 */
+.dex-basics {
+  display: grid;
+  gap: 8px;
+}
+
+.dex-basic-row {
+  display: flex;
+  gap: 12px;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.dex-basic-row > span:first-child {
+  flex: none;
+  width: 84px;
+  color: var(--muted);
+}
+
+.dex-basic-row > span:last-child {
+  flex: 1;
+  min-width: 0;
+}
+
+.dex-basic-link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--brand);
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.dex-flavor-title {
+  margin: 16px 0 8px;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.dex-flavor {
+  display: grid;
+  gap: 10px;
+}
+
+.dex-flavor-row {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.dex-flavor-row > span {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.dex-flavor-row p {
+  margin: 0;
+}
+
+/* 精灵球图鉴：球图标在左，名字 + 捕获率在右（横向行）。 */
+.dex-ball-row {
+  flex-direction: row;
+  align-items: center;
+  gap: 12px;
+}
+
+.dex-ball-icon {
+  flex: none;
+  width: 32px;
+  height: 32px;
+  object-fit: contain;
+}
+
+.dex-ball-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.dex-ball-detail-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 8px;
+}
+
+.dex-ball-detail-head img {
+  width: 48px;
+  height: 48px;
+  flex: none;
+  object-fit: contain;
+}
+
+.dex-ball-detail-head div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.dex-ball-detail-head span {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+/* 蛋群图鉴：群行横向（名 + 只数 + 箭头），成员为胶囊 chips。 */
+.dex-egg-group {
+  margin-bottom: 8px;
+}
+
+.dex-egg-head {
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 0;
+}
+
+.dex-egg-head .dex-dex-name {
+  flex: 1;
+  min-width: 0;
+}
+
+.dex-egg-head .dex-dex-tag {
+  flex: none;
+}
+
+.dex-egg-arrow {
+  flex: none;
+  color: var(--brand);
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.dex-egg-members {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 10px 4px 4px;
+}
+
+.dex-egg-member {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 34px;
+  padding: 3px 10px 3px 4px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--card);
+  color: var(--text);
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.dex-egg-member img {
+  width: 26px;
+  height: 26px;
+  object-fit: contain;
+}
+
+.dex-egg-more {
+  flex-basis: 100%;
 }

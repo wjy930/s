@@ -7,14 +7,19 @@
 
 import './feedback.css'
 import {
+  FEEDBACK_COMMENT_MAX,
   FEEDBACK_CONTENT_MAX,
   FEEDBACK_KINDS,
   deleteFeedback,
   getLikedIds,
   likeFeedback,
+  listComments,
   listFeedback,
+  postComment,
   postFeedback,
+  validateComment,
   validateFeedback,
+  type FeedbackComment,
   type FeedbackKind,
   type FeedbackMessage,
 } from '../lib/feedback'
@@ -79,9 +84,27 @@ function messageHtml(m: FeedbackMessage): string {
       <p class="feedback-content">${esc(m.content)}</p>
       <div class="feedback-msg-actions">
         <button type="button" class="feedback-like ${m.likedByMe ? 'liked' : ''}" data-like="${esc(m.id)}" ${m.likedByMe ? 'disabled' : ''} aria-label="点赞">${m.likedByMe ? '♥' : '♡'} ${m.likes}</button>
+        <button type="button" class="feedback-comments-toggle" data-comments="${esc(m.id)}" aria-expanded="false">评论（${m.comments}）</button>
         ${deleteBtn}
       </div>
+      <div class="feedback-comments" data-comments-box="${esc(m.id)}" hidden></div>
     </article>
+  `
+}
+
+function commentHtml(c: FeedbackComment): string {
+  const name = c.nickname ? esc(c.nickname) : '匿名'
+  const authorBadge = c.isAuthor
+    ? '<span class="feedback-author-badge">作者</span>'
+    : ''
+  return `
+    <div class="feedback-comment">
+      <div class="feedback-comment-head">
+        <strong>${name}</strong>${authorBadge}
+        <span class="feedback-time">${esc(timeText(c.createdAt))}</span>
+      </div>
+      <p class="feedback-comment-content">${esc(c.content)}</p>
+    </div>
   `
 }
 
@@ -107,6 +130,136 @@ export function mountFeedback(el: HTMLElement): void {
 
   let messages: FeedbackMessage[] = []
   let loading = false
+  /** 已展开评论区的留言 id（点赞/刷新重绘后按此恢复展开状态）。 */
+  const expandedComments = new Set<string>()
+  /** 已拉到的评论（messageId → 时间正序列表），展开恢复时直接用缓存。 */
+  const commentsCache = new Map<string, FeedbackComment[]>()
+  /** 正在拉评论的留言 id（避免重复请求）。 */
+  const commentsLoading = new Set<string>()
+
+  /** 评论区内容（列表 + 发评论框）。list 为 null 时列表处显示“加载中……”。 */
+  const commentsBoxHtml = (list: FeedbackComment[] | null): string => `
+    <div class="feedback-comments-list">
+      ${
+        list === null
+          ? '<p class="feedback-comments-loading">加载中……</p>'
+          : list.length === 0
+            ? '<p class="feedback-no-comments">暂无评论</p>'
+            : list.map(commentHtml).join('')
+      }
+    </div>
+    <div class="feedback-comment-form">
+      <input type="text" class="feedback-comment-nickname" placeholder="称呼（可选）" maxlength="30" autocomplete="nickname" />
+      <textarea class="feedback-comment-content-input" rows="2" maxlength="${FEEDBACK_COMMENT_MAX}" placeholder="写评论…"></textarea>
+      <span class="feedback-count"><span class="feedback-comment-count">0</span>/${FEEDBACK_COMMENT_MAX}</span>
+      <p class="feedback-comment-error" role="alert"></p>
+      <button type="button" class="feedback-comment-submit">发表评论</button>
+    </div>
+  `
+
+  /** 把评论区画进某条留言下方的盒子里（已展开的才画）。 */
+  const renderCommentsBox = (messageId: string): void => {
+    const box = body.querySelector<HTMLElement>(
+      `[data-comments-box="${CSS.escape(messageId)}"]`,
+    )
+    if (!box) return
+    box.innerHTML = commentsBoxHtml(commentsCache.get(messageId) ?? null)
+    bindCommentForm(box, messageId)
+  }
+
+  /** 展开一条留言的评论区（有缓存直接画，没缓存先拉一次）。 */
+  const expandComments = async (messageId: string): Promise<void> => {
+    expandedComments.add(messageId)
+    const box = body.querySelector<HTMLElement>(
+      `[data-comments-box="${CSS.escape(messageId)}"]`,
+    )
+    const toggle = body.querySelector<HTMLButtonElement>(
+      `[data-comments="${CSS.escape(messageId)}"]`,
+    )
+    if (!box || !toggle) return
+    box.hidden = false
+    toggle.setAttribute('aria-expanded', 'true')
+    if (commentsCache.has(messageId)) {
+      renderCommentsBox(messageId)
+      return
+    }
+    if (commentsLoading.has(messageId)) return
+    commentsLoading.add(messageId)
+    renderCommentsBox(messageId) // 先画“加载中……”+ 发评论框
+    const list = await listComments(messageId)
+    commentsLoading.delete(messageId)
+    commentsCache.set(messageId, list)
+    if (expandedComments.has(messageId)) renderCommentsBox(messageId)
+  }
+
+  const collapseComments = (messageId: string): void => {
+    expandedComments.delete(messageId)
+    const box = body.querySelector<HTMLElement>(
+      `[data-comments-box="${CSS.escape(messageId)}"]`,
+    )
+    const toggle = body.querySelector<HTMLButtonElement>(
+      `[data-comments="${CSS.escape(messageId)}"]`,
+    )
+    if (box) box.hidden = true
+    if (toggle) toggle.setAttribute('aria-expanded', 'false')
+  }
+
+  const bindCommentForm = (box: HTMLElement, messageId: string): void => {
+    const contentInput = box.querySelector<HTMLTextAreaElement>(
+      '.feedback-comment-content-input',
+    )
+    const nicknameInput = box.querySelector<HTMLInputElement>(
+      '.feedback-comment-nickname',
+    )
+    const countEl = box.querySelector<HTMLElement>('.feedback-comment-count')
+    const errorEl = box.querySelector<HTMLElement>('.feedback-comment-error')
+    const submitBtn = box.querySelector<HTMLButtonElement>('.feedback-comment-submit')
+    if (!contentInput || !nicknameInput || !countEl || !errorEl || !submitBtn) return
+    contentInput.addEventListener('input', () => {
+      countEl.textContent = String(contentInput.value.length)
+    })
+    submitBtn.addEventListener('click', async () => {
+      const input = { nickname: nicknameInput.value, content: contentInput.value }
+      const err = validateComment(input)
+      if (err) {
+        errorEl.textContent = err
+        return
+      }
+      errorEl.textContent = ''
+      submitBtn.disabled = true
+      submitBtn.textContent = '发表中…'
+      try {
+        const comment = await postComment(messageId, input)
+        // 立即出现在列表里、计数 +1，不用刷新整页。
+        const list = commentsCache.get(messageId) ?? []
+        list.push(comment)
+        commentsCache.set(messageId, list)
+        const m = messages.find((x) => x.id === messageId)
+        if (m) m.comments += 1
+        const toggle = body.querySelector<HTMLButtonElement>(
+          `[data-comments="${CSS.escape(messageId)}"]`,
+        )
+        if (toggle) toggle.textContent = `评论（${m ? m.comments : list.length}）`
+        renderCommentsBox(messageId)
+      } catch (e) {
+        errorEl.textContent = e instanceof Error ? e.message : '评论失败，请稍后再试'
+      } finally {
+        submitBtn.disabled = false
+        submitBtn.textContent = '发表评论'
+      }
+    })
+  }
+
+  const bindCommentToggles = () => {
+    body.querySelectorAll<HTMLButtonElement>('[data-comments]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const id = btn.dataset.comments ?? ''
+        if (!id) return
+        if (expandedComments.has(id)) collapseComments(id)
+        else void expandComments(id)
+      })
+    })
+  }
 
   const renderList = () => {
     const list = body.querySelector('.feedback-list')
@@ -117,6 +270,24 @@ export function mountFeedback(el: HTMLElement): void {
         : messages.map(messageHtml).join('')
     bindLikeButtons()
     bindDeleteButtons()
+    bindCommentToggles()
+    // 恢复之前展开的评论区（点赞/刷新重绘后不收起）。
+    for (const id of [...expandedComments]) {
+      const box = body.querySelector<HTMLElement>(
+        `[data-comments-box="${CSS.escape(id)}"]`,
+      )
+      const toggle = body.querySelector<HTMLButtonElement>(
+        `[data-comments="${CSS.escape(id)}"]`,
+      )
+      if (!box || !toggle) {
+        expandedComments.delete(id)
+        continue
+      }
+      box.hidden = false
+      toggle.setAttribute('aria-expanded', 'true')
+      if (commentsCache.has(id)) renderCommentsBox(id)
+      else void expandComments(id)
+    }
   }
 
   const showError = (text: string) => {
@@ -150,6 +321,8 @@ export function mountFeedback(el: HTMLElement): void {
         btn.disabled = true
         try {
           await deleteFeedback(id)
+          expandedComments.delete(id)
+          commentsCache.delete(id)
           await load()
         } catch (e) {
           btn.disabled = false

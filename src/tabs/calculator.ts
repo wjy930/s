@@ -26,16 +26,17 @@ import {
   HELD_ITEMS,
   NATURES,
   STAT_STAGE_MULT,
-  TYPE_COLORS,
   TYPE_ZH,
   formatStatChange,
   statLinesHtml,
   typeEffectiveness,
+  typePillHtml,
 } from '../lib/reference-data'
 import {
   fetchChampionsMoves,
   getMoveDetail,
   getPokemonDetail,
+  itemSpriteUrl,
   knownZhName,
   searchSpeciesCandidates,
   toSlug,
@@ -55,16 +56,8 @@ function esc(s: string): string {
     .replace(/"/g, '&quot;')
 }
 
-function typeIcon(typeEn: string): string {
-  return `https://s-stats-platform-cdn.op.gg/pokemon/images/type/${typeEn}.svg`
-}
-
-/** 属性图标：OP.GG 白字形贴在宝冠军色底盘上（方块圆角 18%，与相克表一致）。 */
-function typeIconDisc(typeEn: string, size = 22): string {
-  const bg = TYPE_COLORS[typeEn] ?? '#888888'
-  const glyph = Math.round(size * 0.68)
-  return `<span class="calc-type-disc" style="width:${size}px;height:${size}px;background:${bg}"><img src="${typeIcon(typeEn)}" width="${glyph}" height="${glyph}" alt="" loading="lazy" decoding="async" onerror="this.style.display='none'"></span>`
-}
+/** 属性徽标统一走 typePillHtml（圆角药丸，reference-data.ts）；旧的方形
+ * 图标盘 typeIconDisc 已删除。 */
 
 const STAT_LABELS: Array<[keyof EffortPoints, string]> = [
   ['hp', 'HP'],
@@ -370,7 +363,7 @@ function createPicker(host: HTMLElement, opts: PickerOptions): {
       box.innerHTML = `
         <div class="calc-move-detail-card">
           <strong>${esc(m.nameZh ?? m.nameEn)}</strong> ${m.nameZh ? `(${esc(m.nameEn)})` : ''}
-          ${typeIconDisc(m.type, 18)} ${esc(TYPE_ZH[m.type] ?? m.type)}
+          ${typePillHtml(m.type)}
           <span class="calc-move-detail-stats">类别 ${cls} · 威力 ${m.power ?? '—'} · 命中 ${m.accuracy ?? '—'} · PP ${m.pp ?? '—'} · 优先度 ${m.priority >= 0 ? `+${m.priority}` : m.priority}</span>
           ${
             m.effectZh
@@ -523,12 +516,12 @@ export function mountCalculator(el: HTMLElement): void {
     <section class="card">
       <h2>计算器</h2>
       <div class="calc-subnav" style="margin-top:12px">
-        <button type="button" data-panel="damage"><img class="calc-tool-icon" src="https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/items/x-attack.png" alt="" loading="lazy" decoding="async" onerror="this.style.display='none'">伤害计算</button>
-        <button type="button" data-panel="stats" class="secondary"><img class="calc-tool-icon" src="https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/items/rare-candy.png" alt="" loading="lazy" decoding="async" onerror="this.style.display='none'">能力值</button>
-        <button type="button" data-panel="speed" class="secondary"><img class="calc-tool-icon" src="https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/items/x-speed.png" alt="" loading="lazy" decoding="async" onerror="this.style.display='none'">速度线</button>
-        <button type="button" data-panel="compare" class="secondary"><img class="calc-tool-icon" src="https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/items/x-sp-atk.png" alt="" loading="lazy" decoding="async" onerror="this.style.display='none'">数据对比</button>
-        <button type="button" data-panel="coverage" class="secondary"><img class="calc-tool-icon" src="https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/items/expert-belt.png" alt="" loading="lazy" decoding="async" onerror="this.style.display='none'">盲点计算</button>
-        <button type="button" data-panel="team" class="secondary"><img class="calc-tool-icon" src="https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/items/poke-ball.png" alt="" loading="lazy" decoding="async" onerror="this.style.display='none'">队伍编辑</button>
+        <button type="button" data-panel="damage"><img class="calc-tool-icon" src="${itemSpriteUrl('x-attack')}" alt="" loading="lazy" decoding="async" onerror="this.style.display='none'">伤害计算</button>
+        <button type="button" data-panel="stats" class="secondary"><img class="calc-tool-icon" src="${itemSpriteUrl('rare-candy')}" alt="" loading="lazy" decoding="async" onerror="this.style.display='none'">能力值</button>
+        <button type="button" data-panel="speed" class="secondary"><img class="calc-tool-icon" src="${itemSpriteUrl('x-speed')}" alt="" loading="lazy" decoding="async" onerror="this.style.display='none'">速度线</button>
+        <button type="button" data-panel="compare" class="secondary"><img class="calc-tool-icon" src="${itemSpriteUrl('x-sp-atk')}" alt="" loading="lazy" decoding="async" onerror="this.style.display='none'">数据对比</button>
+        <button type="button" data-panel="coverage" class="secondary"><img class="calc-tool-icon" src="${itemSpriteUrl('expert-belt')}" alt="" loading="lazy" decoding="async" onerror="this.style.display='none'">盲点计算</button>
+        <button type="button" data-panel="team" class="secondary"><img class="calc-tool-icon" src="${itemSpriteUrl('poke-ball')}" alt="" loading="lazy" decoding="async" onerror="this.style.display='none'">队伍编辑</button>
       </div>
     </section>
     <div id="calcPanels" style="margin-top:12px"></div>
@@ -984,7 +977,7 @@ export function mountCalculator(el: HTMLElement): void {
             .map(
               (r) => `
             <tr class="${r.maxMult <= 1 ? 'hole' : ''}">
-              <td>${typeIconDisc(r.defType)} ${esc(TYPE_ZH[r.defType] ?? r.defType)}</td>
+              <td>${typePillHtml(r.defType)}</td>
               <td class="mult">×${r.maxMult}</td>
               <td>${r.bestMoves.length ? esc(r.bestMoves.join('、')) : '—'}</td>
             </tr>`,
@@ -1003,7 +996,7 @@ export function mountCalculator(el: HTMLElement): void {
             .map(
               (r) => `
             <tr class="${r.maxMult >= 4 ? 'quad' : ''}">
-              <td>${typeIconDisc(r.attackType)} ${esc(TYPE_ZH[r.attackType] ?? r.attackType)}</td>
+              <td>${typePillHtml(r.attackType)}</td>
               <td class="mult">×${r.maxMult}</td>
               <td>${esc(r.worstMembers.join('、'))}</td>
             </tr>`,

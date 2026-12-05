@@ -173,3 +173,96 @@
   color: var(--brand);
   border-color: var(--brand);
 }
+
+/* 评论入口：与点赞按钮同款（卡片底色、描边、次要灰字）。 */
+.feedback-comments-toggle {
+  min-height: 36px;
+  padding: 0 14px;
+  background: var(--card);
+  color: var(--muted);
+  border: 1px solid var(--border);
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.feedback-comments-toggle[aria-expanded='true'] {
+  background: var(--brand-soft);
+  color: var(--brand);
+  border-color: var(--brand);
+}
+
+/* 行内评论区：贴在该条留言下方，与留言之间一条分隔线。 */
+.feedback-comments {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+
+.feedback-comments[hidden] {
+  display: none;
+}
+
+.feedback-comments-list {
+  display: grid;
+  gap: 10px;
+}
+
+.feedback-comments-loading,
+.feedback-no-comments {
+  margin: 0;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.feedback-comment-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+}
+
+.feedback-comment-content {
+  margin: 4px 0 0;
+  color: var(--text);
+  font-size: 14px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+/* 发评论框：称呼一行、内容一行，字号 16px（iOS 聚焦不放大）。 */
+.feedback-comment-form {
+  display: grid;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.feedback-comment-form input,
+.feedback-comment-form textarea {
+  width: 100%;
+  font-size: 16px;
+}
+
+.feedback-comment-form textarea {
+  min-height: 64px;
+  padding: 10px 12px;
+  resize: vertical;
+  line-height: 1.5;
+}
+
+.feedback-comment-error {
+  margin: 0;
+  color: var(--brand);
+  font-size: 14px;
+}
+
+.feedback-comment-error:empty {
+  display: none;
+}
+
+.feedback-comment-submit {
+  justify-self: end;
+  min-height: 36px;
+  padding: 0 16px;
+}

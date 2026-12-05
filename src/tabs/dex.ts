@@ -7,9 +7,9 @@
 import './dex.css'
 import { fetchTeams } from '../lib/api'
 import { loadSeedNames } from '../lib/names'
-import { consumeDexJump, requestTeamsQuery, requestTeamsReturn } from '../lib/nav-handoff'
+import { consumeDexJump, requestTeamsQuery, requestTeamsReturn, requestUsageReturn, type DexJump } from '../lib/nav-handoff'
 import { navigateTo } from '../lib/router'
-import { TYPE_CHART, TYPE_COLORS, TYPE_ZH, TYPES, formatStatChange, statLinesHtml } from '../lib/reference-data'
+import { TYPE_CHART, TYPE_COLORS, TYPE_ZH, TYPES, formatStatChange, statLinesHtml, typePillHtml } from '../lib/reference-data'
 import { abilityStatLines } from '../lib/ability-stat-changes'
 import { bestNameTier } from '../lib/search'
 import type { Team } from '../lib/types'
@@ -18,22 +18,31 @@ import {
   fillSpeciesZhNames,
   getAbilityDetail,
   getAllSpecies,
+  getGameDexSpeciesList,
   getGenerationSpeciesList,
   getGenerations,
   getMoveDetail,
   getPokemonDetail,
   loadSeedAbilityDetails,
+  loadSeedBalls,
+  loadSeedEggGroups,
+  loadSeedGameDexes,
   loadSeedMoveDetails,
+  megaShortLabel,
   preloadImage,
   searchSpeciesCandidates,
   spriteUrl,
   type AbilityDetail,
+  type DexBasics,
   type DexDetail,
   type DexFormData,
   type GenerationInfo,
   type MoveDetail,
   type SeedAbilityDetail,
   type SeedAbilityOwner,
+  type SeedBallDetail,
+  type SeedEggGroup,
+  type SeedGameDex,
   type SeedMoveDetail,
   type SpeciesListItem,
 } from '../lib/pokeapi'
@@ -63,25 +72,18 @@ function esc(s: string): string {
     }
   }
 
-function typeIcon(typeEn: string): string {
-  return `https://s-stats-platform-cdn.op.gg/pokemon/images/type/${typeEn}.svg`
-}
-
 /**
- * 招式行里的属性图标：与 v1.0.12 弱点组一致的样式——16px 宝冠军色方形图标 +
- * 属性名，不套任何背景框（v1.0.13 统一全 App）。之前这里是浅灰圆角药丸底盘
- * + 白色字形图标，看不出属性颜色；直接复用 typeBadge，不再另起样式。
+ * 属性徽标：统一用参考图样式的圆角药丸（typePillHtml，reference-data.ts），
+ * 左半图标深色底盘 + 右半名字属性色底盘；药丸本身就是徽标，外面不套框。
+ * 招式行里的属性图标直接复用它，不再另起样式。
  */
 function typeChip(typeEn: string): string {
-  return typeBadge(typeEn)
+  return typePillHtml(typeEn)
 }
 
-/** 属性徽标：宝冠军方形色底图标（OP.GG 白字形贴在 16px 色底盘上）+ 中文名 + 倍率。
-    外层不套彩色药丸背景（与相克表三组总结同款去框样式）。 */
+/** 属性徽标：圆角药丸（左图标 + 右中文名 + 可选倍率），全 App 统一。 */
 function typeBadge(typeEn: string, mult?: number): string {
-  const zh = TYPE_ZH[typeEn] ?? typeEn
-  const bg = TYPE_COLORS[typeEn] ?? '#888888'
-  return `<span class="dex-type-badge"><span class="dex-type-badge-icon" style="background:${bg}"><img src="${typeIcon(typeEn)}" width="11" height="11" alt="" loading="lazy" decoding="async" onerror="this.style.display='none'"></span>${esc(zh)}${mult !== undefined ? ` ×${mult}` : ''}</span>`
+  return typePillHtml(typeEn, mult)
 }
 
 /** 招式详情卡（习得表 / 招式图鉴共用）：中文说明优先，
@@ -176,14 +178,33 @@ export function mountDex(el: HTMLElement): void {
   let species: SpeciesListItem[] = []
   let query = ''
   let typeFilter: string | null = null
+  /** 图鉴浏览方式：按世代 / 按游戏（默认按世代；选择记 localStorage）。 */
+  const BROWSE_MODE_KEY = 'pca:dex-browse-mode'
+  let browseMode: 'gen' | 'game' = 'gen'
+  try {
+    browseMode = localStorage.getItem(BROWSE_MODE_KEY) === 'game' ? 'game' : 'gen'
+  } catch {
+    /* 隐私模式等读不到时用默认 */
+  }
+  /** 世代网格排序：正序 / 倒序（默认正序；选择记 localStorage，切世代/游戏不重置）。 */
+  const GRID_ORDER_KEY = 'pca:dex-grid-order'
+  let gridOrder: 'asc' | 'desc' = 'asc'
+  try {
+    gridOrder = localStorage.getItem(GRID_ORDER_KEY) === 'desc' ? 'desc' : 'asc'
+  } catch {
+    /* 隐私模式等读不到时用默认 */
+  }
+  /** 当前网格标题（世代名 / 游戏名，网格上方工具条显示）。 */
+  let gridTitle = ''
   let detail: DexDetail | null = null
   let formKey = ''
   let shiny = false
   let selectedMove: string | null = null
   /** 图鉴详情页当前展开的特性（形态切换后只恢复当前形态仍有的特性）。 */
   let selectedAbility: string | null = null
-  /** 从队伍页队员跳过来时记下回跳信息（详情页 FAB“← 返回队伍”用）。 */
-  let activeJump: { returnTo: { teamId: string; expanded: boolean } } | null = null
+  /** 从队伍页 / 使用率页跳过来时记下回跳信息（详情页 FAB“← 返回队伍 /
+   * “← 返回使用率”用）。 */
+  let activeJump: DexJump | null = null
   /** 招式行懒加载观察器：详情重绘（形态/闪光切换）时先断开旧的，避免泄漏。 */
   let moveIo: IntersectionObserver | null = null
   el.innerHTML = `
@@ -193,8 +214,14 @@ export function mountDex(el: HTMLElement): void {
         <button type="button" data-dex-mode="species" class="active">宝可梦</button>
         <button type="button" data-dex-mode="move">招式</button>
         <button type="button" data-dex-mode="ability">特性</button>
+        <button type="button" data-dex-mode="ball">精灵球</button>
+        <button type="button" data-dex-mode="egg">蛋群</button>
       </div>
       <div id="dexSpeciesHead">
+      <div class="dex-browse-row" style="margin-top:12px">
+        <button type="button" data-browse="gen" class="active">按世代</button>
+        <button type="button" data-browse="game">按游戏</button>
+      </div>
       <div class="dex-search-row" style="margin-top:12px">
         <div class="dex-search-wrap">
           <input id="dexSearch" type="search" autocomplete="off" value="${esc(query)}" aria-label="搜索宝可梦">
@@ -230,6 +257,26 @@ export function mountDex(el: HTMLElement): void {
       </section>
       <div id="dexAbilityList" style="margin-top:12px"></div>
     </div>
+    <div id="dexBallPane" hidden>
+      <section class="card">
+        <div class="dex-search-row">
+          <div class="dex-search-wrap">
+            <input id="dexBallSearch" type="search" autocomplete="off" aria-label="搜索精灵球">
+          </div>
+        </div>
+      </section>
+      <div id="dexBallList" style="margin-top:12px"></div>
+    </div>
+    <div id="dexEggPane" hidden>
+      <section class="card">
+        <div class="dex-search-row">
+          <div class="dex-search-wrap">
+            <input id="dexEggSearch" type="search" autocomplete="off" aria-label="搜索蛋群或宝可梦">
+          </div>
+        </div>
+      </section>
+      <div id="dexEggList" style="margin-top:12px"></div>
+    </div>
     <button id="dexFab" class="dex-fab" type="button" hidden></button>
   `
 
@@ -249,12 +296,93 @@ export function mountDex(el: HTMLElement): void {
     fab.onclick = null
   }
 
+  /** 详情页悬浮返回按钮：按当前浏览位置回蛋群 / 世代网格 / 游戏图鉴网格 / 列表。 */
+  function showDetailFab(): void {
+    if (detailReturn === 'egg') {
+      showFab('← 返回蛋群', () => {
+        detailReturn = null
+        setDexMode('egg')
+      })
+    } else if (genId !== null) {
+      const id = genId
+      showFab('← 返回这一世代', () => void renderGeneration(id))
+    } else if (gameSlug !== null) {
+      const slug = gameSlug
+      showFab('← 返回该游戏图鉴', () => void renderGameDex(slug))
+    } else {
+      showFab('← 返回这一世代', () => void renderGenerations())
+    }
+  }
+
+  // 按世代 / 按游戏切换（默认按世代；切浏览方式回到列表页）。
+  el.querySelectorAll<HTMLButtonElement>('[data-browse]').forEach((btn) => {
+    btn.classList.toggle('active', btn.dataset.browse === browseMode)
+    btn.addEventListener('click', () => {
+      const mode = btn.dataset.browse as 'gen' | 'game'
+      if (mode === browseMode) return
+      browseMode = mode
+      try {
+        localStorage.setItem(BROWSE_MODE_KEY, mode)
+      } catch {
+        /* 隐私模式等写不进时忽略 */
+      }
+      el.querySelectorAll<HTMLButtonElement>('[data-browse]').forEach((b) => {
+        b.classList.toggle('active', b.dataset.browse === mode)
+      })
+      // 切浏览方式回到列表页：把物种搜索框的旧查询也清掉，否则新列表会被
+      // 上一个搜索词过滤（比如搜完太乐巴戈斯再切按游戏，帕底亚图鉴会显示 0 只）。
+      query = ''
+      const searchInput = el.querySelector('#dexSearch') as HTMLInputElement | null
+      if (searchInput) searchInput.value = ''
+      if (suggestBox) suggestBox.hidden = true
+      void renderGenerations()
+    })
+  })
+
   /* ---------------- 世代目录 ---------------- */
 
   async function renderGenerations(): Promise<void> {
     detail = null
     genId = null
+    gameSlug = null
+    detailReturn = null
     hideFab()
+    if (browseMode === 'game') {
+      body.innerHTML = '<div class="dex-loading">正在加载游戏列表…</div>'
+      try {
+        if (!gameDexes) gameDexes = await loadSeedGameDexes()
+        if (gameDexes.length === 0) {
+          body.innerHTML = '<p class="dex-note">游戏图鉴数据暂不可用。</p>'
+          return
+        }
+        body.innerHTML = `
+        <h2 class="dex-section-title">全国图鉴 · 按游戏</h2>
+        <div class="dex-gen-list">
+          ${gameDexes
+            .map(
+              (d) => `
+            <button type="button" class="dex-gen-row" data-game="${esc(d.slug)}">
+              <span class="dex-gen-main">
+                <strong>${esc(d.zh)}</strong>
+                <span>${esc(d.gameZh ?? '全部世代')}</span>
+              </span>
+              <span class="dex-gen-count">${d.count} 只</span>
+              <span class="dex-gen-arrow">›</span>
+            </button>`,
+            )
+            .join('')}
+        </div>`
+        body.querySelectorAll<HTMLButtonElement>('[data-game]').forEach((btn) => {
+          btn.addEventListener('click', () => void renderGameDex(btn.dataset.game ?? ''))
+        })
+      } catch (e) {
+        body.innerHTML = `<p class="dex-error">游戏列表加载失败：${esc(e instanceof Error ? e.message : String(e))}。请检查网络后重试。</p>
+        <button type="button" class="secondary" id="dexRetry">重试</button>`
+        const retry = body.querySelector('#dexRetry') as HTMLButtonElement
+        retry.addEventListener('click', () => void renderGenerations())
+      }
+      return
+    }
     body.innerHTML = '<div class="dex-loading">正在加载世代列表…</div>'
     try {
       if (generations.length === 0) generations = await getGenerations()
@@ -304,27 +432,46 @@ export function mountDex(el: HTMLElement): void {
 
   function renderGrid(): void {
     const list = filteredSpecies()
+    // 排序：按显示编号（游戏图鉴用该游戏的图鉴编号，世代网格用全国图鉴号）。
+    const sorted = [...list].sort((a, b) => {
+      const ka = a.displayNo ?? a.id
+      const kb = b.displayNo ?? b.id
+      return gridOrder === 'asc' ? ka - kb : kb - ka
+    })
     body.innerHTML = `
+      <div class="dex-grid-bar">
+        <span>${esc(gridTitle)} · ${sorted.length} 只</span>
+        <button type="button" id="dexGridOrder">${gridOrder === 'asc' ? '正序 ↓' : '倒序 ↑'}</button>
+      </div>
       <div class="dex-grid">
-        ${list
+        ${sorted
           .map(
             (s, i) => `
           <button type="button" class="dex-cell" data-id="${s.id}">
             <img src="${s.sprite}" data-full="${s.spriteFull ?? ''}" alt="${esc(s.nameZh ?? s.nameEn)}" loading="${i < 18 ? 'eager' : 'lazy'}"${i < 18 ? ' fetchpriority="high"' : ''} decoding="async" onerror="window.__dexImgFallback(this)">
-            <div class="dex-cell-id">No.${s.id}</div>
+            <div class="dex-cell-id">No.${s.displayNo ?? s.id}</div>
             <div class="dex-cell-name">${esc(s.nameZh ?? s.nameEn)}</div>
             <div class="dex-cell-en">${esc(s.nameEn)}</div>
           </button>`,
           )
           .join('') || '<p class="dex-note">没有匹配的宝可梦。</p>'}
       </div>`
+    body.querySelector('#dexGridOrder')?.addEventListener('click', () => {
+      gridOrder = gridOrder === 'asc' ? 'desc' : 'asc'
+      try {
+        localStorage.setItem(GRID_ORDER_KEY, gridOrder)
+      } catch {
+        /* 隐私模式等写不进时忽略 */
+      }
+      renderGrid()
+    })
     body.querySelectorAll<HTMLButtonElement>('.dex-cell').forEach((btn) => {
       btn.addEventListener('click', () => void openDetail(Number(btn.dataset.id)))
     })
     // 空闲时预热下一屏原画进 SW 缓存：往下滚时秒出；只在浏览器空闲时跑，
     // 不抢首屏带宽（requestIdleCallback 不可用时 1.5s 后跑一次）。
     const prefetch = () => {
-      const next = list.slice(18, 36)
+      const next = sorted.slice(18, 36)
       next.forEach((s) => {
         if (!s.sprite) return
         void fetch(s.sprite, { mode: 'cors', credentials: 'omit' }).catch(() => {})
@@ -339,7 +486,10 @@ export function mountDex(el: HTMLElement): void {
 
   async function renderGeneration(id: number): Promise<void> {
     genId = id
+    gameSlug = null
     detail = null
+    detailReturn = null
+    gridTitle = `第${id}世代`
     showFab('← 世代目录', () => void renderGenerations())
     body.innerHTML = '<div class="dex-loading">正在加载该世代宝可梦…</div>'
     try {
@@ -363,16 +513,94 @@ export function mountDex(el: HTMLElement): void {
     }
   }
 
+  /** 打开某个游戏的图鉴列表（按该游戏图鉴的编号顺序，种子数据，离线可用）。 */
+  async function renderGameDex(slug: string): Promise<void> {
+    gameSlug = slug
+    genId = null
+    detail = null
+    detailReturn = null
+    if (!gameDexes) gameDexes = await loadSeedGameDexes()
+    const dex = gameDexes.find((d) => d.slug === slug)
+    gridTitle = dex ? `${dex.zh}${dex.gameZh ? ` · ${dex.gameZh}` : ''}` : '游戏图鉴'
+    showFab('← 游戏列表', () => void renderGenerations())
+    body.innerHTML = '<div class="dex-loading">正在加载该游戏图鉴…</div>'
+    try {
+      // 种子里中文名齐全（生成时已并入 species.json），不用再逐个补名。
+      await loadSeedNames()
+      species = await getGameDexSpeciesList(slug)
+      renderGrid()
+    } catch (e) {
+      body.innerHTML = `<p class="dex-error">加载失败：${esc(e instanceof Error ? e.message : String(e))}</p>
+        <button type="button" class="secondary" id="dexRetry">重试</button>`
+      const retry = body.querySelector('#dexRetry') as HTMLButtonElement
+      retry.addEventListener('click', () => void renderGameDex(slug))
+    }
+  }
+
   /* ---------------- 详情页 ---------------- */
 
   function currentForm(): DexFormData | undefined {
     return detail?.forms.find((f) => f.key === formKey) ?? detail?.forms[0]
   }
 
+  /** 基本资料板块（v1.1.3）：全部取自详情页已拉的 species / pokemon 响应，
+   * 不多发请求；没有的数据标“—”，绝不编造。蛋群名可点，跳到蛋群图鉴展开该群。 */
+  function basicsHtml(b: DexBasics, form: DexFormData): string {
+    const fmtPct = (v: number): string => (Number.isInteger(v) ? String(v) : v.toFixed(1))
+    const genderText =
+      b.gender.kind === 'none'
+        ? '无性别'
+        : `♂ ${fmtPct(b.gender.malePct)}% / ♀ ${fmtPct(b.gender.femalePct)}%`
+    const legendText = [b.isLegendary ? '传说宝可梦' : '', b.isMythical ? '幻之宝可梦' : '']
+      .filter(Boolean)
+      .join(' · ')
+    const rows: Array<[string, string]> = [
+      ['性别比例', genderText],
+      ['孵化', b.hatchCycles == null ? '—' : `${b.hatchCycles} 周期 · ${b.hatchSteps ?? '—'} 步`],
+      [
+        '捕获率',
+        b.captureRate == null
+          ? '—'
+          : `${b.captureRate}${b.captureChancePct == null ? '' : `（满血精灵球约 ${fmtPct(b.captureChancePct)}%）`}`,
+      ],
+      [
+        '蛋群',
+        b.eggGroups.length
+          ? b.eggGroups
+              .map(
+                (g) =>
+                  `<button type="button" class="dex-basic-link" data-egg-group="${esc(g.slug)}">${esc(g.zh)}</button>`,
+              )
+              .join(' · ')
+          : '—',
+      ],
+      ['初始亲密度', b.baseHappiness == null ? '—' : String(b.baseHappiness)],
+      ['成长速度', b.growthRateZh ?? '—'],
+      ['基础经验值', form.baseExperience == null ? '—' : String(form.baseExperience)],
+    ]
+    if (legendText) rows.push(['分类', legendText])
+    return `
+    <div class="dex-basics">
+      ${rows.map(([k, v]) => `<div class="dex-basic-row"><span>${k}</span><span>${v}</span></div>`).join('')}
+    </div>
+    ${
+      b.flavorTexts.length
+        ? `
+    <h3 class="dex-flavor-title">各版本图鉴描述</h3>
+    <div class="dex-flavor">
+      ${b.flavorTexts.map((f) => `<div class="dex-flavor-row"><span>${esc(f.versions)}</span><p>${esc(f.text)}</p></div>`).join('')}
+    </div>`
+        : ''
+    }`
+  }
+
   function renderDetail(): void {
     if (!detail) return
     const form = currentForm()
     if (!form) return
+    /** 当前形态的大图：官方原画优先、像素兜底（与 sprite 回落链一致）；
+     * 4 个骑行形态（故勒顿/密勒顿各形态）两种图都没有，显示占位不破图。 */
+    const artSrc = shiny ? form.shinySprite : form.sprite
     const megaBadge = form.isMega ? '<span class="dex-mega-badge">MEGA</span>' : ''
     const statRows: Array<[string, number]> = [
       ['HP', form.baseStats.hp],
@@ -407,7 +635,7 @@ export function mountDex(el: HTMLElement): void {
     body.innerHTML = `
       <div class="card dex-detail-art">
         <div class="dex-detail-top">
-          <img src="${shiny ? form.shinySprite : form.sprite}" decoding="async" alt="${esc(detail.nameZh ?? detail.nameEn)}${form.isMega ? '（超级进化）' : ''}">
+          ${artSrc ? `<img src="${artSrc}" decoding="async" alt="${esc(detail.nameZh ?? detail.nameEn)}${form.isMega ? '（超级进化）' : ''}">` : '<div class="dex-no-art">暂无图片</div>'}
           <div class="dex-detail-info">
             <h2>No.${detail.id} ${esc(detail.nameZh ?? detail.nameEn)}${megaBadge}</h2>
             <p>${esc(detail.nameEn)}${detail.genusZh ? ` · ${esc(detail.genusZh)}` : ''}</p>
@@ -419,7 +647,7 @@ export function mountDex(el: HTMLElement): void {
           ${detail.forms
             .map(
               (f) =>
-                `<button type="button" data-form="${esc(f.key)}" class="${f.key === form.key ? '' : 'secondary'}">${esc(f.labelZh)}${f.isMega ? ' ★' : ''}</button>`,
+                `<button type="button" data-form="${esc(f.key)}" class="${f.key === form.key ? '' : 'secondary'}">${esc(megaShortLabel(f.labelZh))}${f.isMega ? ' ★' : ''}</button>`,
             )
             .join('')}
           ${
@@ -457,11 +685,15 @@ export function mountDex(el: HTMLElement): void {
               (g) => `
           <div class="dex-weak-group">
             <h3 class="${g.cls}">${g.title}</h3>
-            <div>${g.items.length ? g.items.map((x) => typeBadge(x.en, x.mult)).join('') : '无'}</div>
+            <div class="dex-weak-chips">${g.items.length ? g.items.map((x) => typeBadge(x.en, x.mult)).join('') : '无'}</div>
           </div>`,
             )
             .join('')}
         </div>
+      </div>
+      <div class="card">
+        <h2>基本资料</h2>
+        ${basicsHtml(detail.basics, form)}
       </div>
       <div class="card dex-teams-line">
         <span>出现在 <strong id="dexTeamsCount">…</strong> 支高手队伍里</span>
@@ -517,6 +749,10 @@ export function mountDex(el: HTMLElement): void {
     body.querySelector('#dexTeamsBtn')?.addEventListener('click', () => {
       requestTeamsQuery(dNameZh ?? dNameEn)
       navigateTo('#/teams')
+    })
+    // 基本资料里的蛋群名：点一下跳到蛋群图鉴、展开该群。
+    body.querySelectorAll<HTMLButtonElement>('[data-egg-group]').forEach((btn) => {
+      btn.addEventListener('click', () => void openEggGroup(btn.dataset.eggGroup ?? ''))
     })
     body.querySelectorAll<HTMLButtonElement>('[data-move]').forEach((btn) => {
       btn.addEventListener('click', () => void showMoveDetail(btn.dataset.move ?? ''))
@@ -651,24 +887,28 @@ export function mountDex(el: HTMLElement): void {
   /**
    * 打开宝可梦详情。idOrSlug 可以是全国图鉴号或 PokeAPI 种族 slug。
    * opts.fromTeams：从队伍页队员跳过来时，悬浮返回按钮改成“← 返回队伍”，
-   * 点它回到队伍页刚才那支队伍的位置；opts.formKey：队员的形态提示
-   * （如 charizard-mega-x），详情里有该形态才选中，没有就用默认形态。
+   * 点它回到队伍页刚才那支队伍的位置；opts.fromUsage：从使用率页跳过来时
+   * 改成“← 返回使用率”，点它回到使用率页刚才那一行的位置；
+   * opts.formKey：队员的形态提示（如 charizard-mega-x），详情里有该形态
+   * 才选中，没有就用默认形态。
    */
   async function openDetail(
     idOrSlug: string | number,
-    opts?: { formKey?: string; fromTeams?: boolean },
+    opts?: { formKey?: string; fromTeams?: boolean; fromUsage?: boolean },
   ): Promise<void> {
     if (opts?.fromTeams) {
       showFab('← 返回队伍', () => {
-        if (activeJump) requestTeamsReturn(activeJump.returnTo)
+        if (activeJump?.returnTo) requestTeamsReturn(activeJump.returnTo)
         navigateTo('#/teams')
+      })
+    } else if (opts?.fromUsage) {
+      showFab('← 返回使用率', () => {
+        if (activeJump?.returnToUsage) requestUsageReturn(activeJump.returnToUsage)
+        navigateTo('#/usage')
       })
     } else {
       activeJump = null
-      showFab('← 返回这一世代', () => {
-        if (genId !== null) void renderGeneration(genId)
-        else void renderGenerations()
-      })
+      showDetailFab()
     }
     body.innerHTML = '<div class="dex-loading">正在加载宝可梦详情（含全部形态）…</div>'
     try {
@@ -715,7 +955,7 @@ export function mountDex(el: HTMLElement): void {
       suggestBox.innerHTML = results
         .map(
           (r) => `
-            <button type="button" data-id="${r.id}">
+            <button type="button" data-id="${r.id}" data-name="${esc(r.nameZh ?? r.nameEn)}">
               <img src="${r.sprite}" alt="" loading="lazy" decoding="async">
               <span>${esc(r.nameZh ?? r.nameEn)}</span>
               <span class="dex-suggest-id">No.${r.id} · ${esc(r.nameEn)}</span>
@@ -725,7 +965,12 @@ export function mountDex(el: HTMLElement): void {
       suggestBox.querySelectorAll<HTMLButtonElement>('button').forEach((btn) => {
         btn.addEventListener('click', () => {
           suggestBox.hidden = true
-          // 保留输入框里的查询：返回列表后点进搜索框可重新拉联想。
+          // 点中结果后搜索框显示被选中的宝可梦全名（不是输入的片段）。
+          const fullName = btn.dataset.name ?? ''
+          if (fullName) {
+            searchInput.value = fullName
+            query = fullName
+          }
           void openDetail(Number(btn.dataset.id))
         })
       })
@@ -736,14 +981,14 @@ export function mountDex(el: HTMLElement): void {
 
   searchInput.addEventListener('input', () => {
     query = searchInput.value
-    if (genId !== null && detail === null) renderGrid()
+    if ((genId !== null || gameSlug !== null) && detail === null) renderGrid()
     window.clearTimeout(suggestTimer)
     const q = query.trim()
-    if (!q) {
-      suggestBox.hidden = true
-      suggestBox.innerHTML = ''
-      return
-    }
+    // 换词时先把旧联想清掉再等新结果：不等它回来，旧按钮还留在那里，
+    // 点上去会跳回上一只宝可梦（搜完太乐巴戈斯再搜妙蛙种子就中招）。
+    suggestBox.hidden = true
+    suggestBox.innerHTML = ''
+    if (!q) return
     suggestTimer = window.setTimeout(() => {
       void fetchSuggestions(q)
     }, 200)
@@ -815,9 +1060,9 @@ export function mountDex(el: HTMLElement): void {
     })
   }
 
-  /* ---------------- 招式图鉴 / 特性图鉴（v1.0.13） ---------------- */
+  /* ---------------- 招式图鉴 / 特性图鉴 / 精灵球图鉴 / 蛋群图鉴（v1.0.13 / v1.1.3） ---------------- */
 
-  type DexSubMode = 'species' | 'move' | 'ability'
+  type DexSubMode = 'species' | 'move' | 'ability' | 'ball' | 'egg'
   let dexMode: DexSubMode = 'species'
   let moveDexData: Array<[string, SeedMoveDetail]> | null = null
   let abilityDexData: Array<[string, SeedAbilityDetail]> | null = null
@@ -829,14 +1074,37 @@ export function mountDex(el: HTMLElement): void {
   let abilityVisible = 60
   let selectedDexMove: string | null = null
   let selectedDexAbility: string | null = null
+  /** 精灵球图鉴（种子，38 只）。 */
+  let ballData: SeedBallDetail[] | null = null
+  let ballQuery = ''
+  let ballVisible = 60
+  let selectedBall: string | null = null
+  /** 蛋群图鉴（种子，15 群）。 */
+  let eggData: SeedEggGroup[] | null = null
+  let eggQuery = ''
+  /** 当前展开的蛋群（一次只展开一个）；每群已显示的成员数（默认 60）。 */
+  let expandedEgg: string | null = null
+  const eggVisibleMap = new Map<string, number>()
+  /** 按游戏浏览：全部游戏图鉴（种子，全国 + 各地区图鉴）。 */
+  let gameDexes: SeedGameDex[] | null = null
+  /** 从蛋群成员跳进详情页时，悬浮按钮回蛋群（而不是回世代网格）。 */
+  let detailReturn: 'egg' | null = null
+  /** 当前打开的游戏图鉴 slug（null = 还在游戏列表）。 */
+  let gameSlug: string | null = null
 
   const movePane = el.querySelector('#dexMovePane') as HTMLElement
   const abilityPane = el.querySelector('#dexAbilityPane') as HTMLElement
+  const ballPane = el.querySelector('#dexBallPane') as HTMLElement
+  const eggPane = el.querySelector('#dexEggPane') as HTMLElement
   const speciesHead = el.querySelector('#dexSpeciesHead') as HTMLElement
   const moveSearchInput = el.querySelector('#dexMoveSearch') as HTMLInputElement
   const abilitySearchInput = el.querySelector('#dexAbilitySearch') as HTMLInputElement
+  const ballSearchInput = el.querySelector('#dexBallSearch') as HTMLInputElement
+  const eggSearchInput = el.querySelector('#dexEggSearch') as HTMLInputElement
   const moveListEl = el.querySelector('#dexMoveList') as HTMLElement
   const abilityListEl = el.querySelector('#dexAbilityList') as HTMLElement
+  const ballListEl = el.querySelector('#dexBallList') as HTMLElement
+  const eggListEl = el.querySelector('#dexEggList') as HTMLElement
 
   function setDexMode(mode: DexSubMode): void {
     dexMode = mode
@@ -847,15 +1115,16 @@ export function mountDex(el: HTMLElement): void {
     body.hidden = mode !== 'species'
     movePane.hidden = mode !== 'move'
     abilityPane.hidden = mode !== 'ability'
+    ballPane.hidden = mode !== 'ball'
+    eggPane.hidden = mode !== 'egg'
     if (mode === 'species') {
       // 切回宝可梦页：按当前浏览位置恢复悬浮返回按钮。
       if (detail) {
-        showFab('← 返回这一世代', () => {
-          if (genId !== null) void renderGeneration(genId)
-          else void renderGenerations()
-        })
+        showDetailFab()
       } else if (genId !== null) {
         showFab('← 世代目录', () => void renderGenerations())
+      } else if (gameSlug !== null) {
+        showFab('← 游戏列表', () => void renderGenerations())
       } else {
         hideFab()
       }
@@ -864,6 +1133,8 @@ export function mountDex(el: HTMLElement): void {
     }
     if (mode === 'move') void renderMoveDex()
     if (mode === 'ability') void renderAbilityDex()
+    if (mode === 'ball') void renderBallDex()
+    if (mode === 'egg') void renderEggDex()
   }
 
   el.querySelectorAll<HTMLButtonElement>('[data-dex-mode]').forEach((btn) => {
@@ -939,7 +1210,7 @@ export function mountDex(el: HTMLElement): void {
           ([slug, m]) => `
         <button type="button" class="dex-dex-row" data-move="${esc(slug)}">
           <span class="dex-dex-name">${esc(m.zh ?? m.en)}<span class="dex-dex-en">${esc(m.en)}</span></span>
-          <span class="dex-dex-meta">${typeBadge(m.type)}<span class="dex-dex-tag">${moveCatZh(m.category)}</span><span class="dex-dex-tag">威力 ${m.power ?? '—'}</span><span class="dex-dex-tag">命中 ${m.accuracy ?? '—'}</span><span class="dex-dex-tag">PP ${m.pp ?? '—'}</span><span class="dex-dex-tag">优先度 ${m.priority >= 0 ? `+${m.priority}` : m.priority}</span></span>
+          <span class="dex-dex-meta"><span class="dex-dex-type">${typeBadge(m.type)}</span><span class="dex-dex-tag">${moveCatZh(m.category)}</span><span class="dex-dex-tag">威力 ${m.power ?? '—'}</span><span class="dex-dex-tag">命中 ${m.accuracy ?? '—'}</span><span class="dex-dex-tag">PP ${m.pp ?? '—'}</span><span class="dex-dex-tag">优先度 ${m.priority >= 0 ? `+${m.priority}` : m.priority}</span></span>
         </button>`,
         )
         .join('') +
@@ -947,7 +1218,15 @@ export function mountDex(el: HTMLElement): void {
         ? `<button type="button" class="dex-more" id="dexMoveMore">显示更多（还剩 ${list.length - moveVisible} 条）</button>`
         : '')
     moveListEl.querySelectorAll<HTMLButtonElement>('[data-move]').forEach((btn) => {
-      btn.addEventListener('click', () => void showDexMoveDetail(btn.dataset.move ?? ''))
+      btn.addEventListener('click', () => {
+        // 点一行后搜索框显示该招式的完整中文名。
+        const m = moveDexData?.find(([s]) => s === btn.dataset.move)?.[1]
+        if (m) {
+          moveSearchInput.value = m.zh ?? m.en
+          moveQuery = moveSearchInput.value
+        }
+        void showDexMoveDetail(btn.dataset.move ?? '')
+      })
     })
     moveListEl.querySelector('#dexMoveMore')?.addEventListener('click', () => {
       moveVisible += 60
@@ -1025,7 +1304,15 @@ export function mountDex(el: HTMLElement): void {
         ? `<button type="button" class="dex-more" id="dexAbilityMore">显示更多（还剩 ${list.length - abilityVisible} 条）</button>`
         : '')
     abilityListEl.querySelectorAll<HTMLButtonElement>('[data-ability]').forEach((btn) => {
-      btn.addEventListener('click', () => void showDexAbilityDetail(btn.dataset.ability ?? ''))
+      btn.addEventListener('click', () => {
+        // 点一行后搜索框显示该特性的完整中文名。
+        const a = abilityDexData?.find(([s]) => s === btn.dataset.ability)?.[1]
+        if (a) {
+          abilitySearchInput.value = a.zh ?? displayAbilityName(btn.dataset.ability ?? '')
+          abilityQuery = abilitySearchInput.value
+        }
+        void showDexAbilityDetail(btn.dataset.ability ?? '')
+      })
     })
     abilityListEl.querySelector('#dexAbilityMore')?.addEventListener('click', () => {
       abilityVisible += 60
@@ -1086,6 +1373,202 @@ export function mountDex(el: HTMLElement): void {
     void renderAbilityDex()
   })
 
+  /* ---------------- 精灵球图鉴（v1.1.3） ---------------- */
+
+  function filteredBalls(): SeedBallDetail[] {
+    const q = ballQuery.trim().toLowerCase()
+    return (ballData ?? []).filter((b) => {
+      if (!q) return true
+      return bestNameTier(q, b.zh, b.en, b.pinyin ?? undefined) >= 0
+    })
+  }
+
+  async function renderBallDex(): Promise<void> {
+    if (!ballData) {
+      ballListEl.innerHTML = '<div class="dex-loading">正在加载精灵球列表…</div>'
+      ballData = await loadSeedBalls()
+    }
+    const list = filteredBalls()
+    const shown = list.slice(0, ballVisible)
+    if (list.length === 0) {
+      ballListEl.innerHTML = '<p class="dex-note">没有匹配的精灵球，换个关键词试试。</p>'
+      return
+    }
+    ballListEl.innerHTML =
+      shown
+        .map(
+          (b) => `
+        <button type="button" class="dex-dex-row dex-ball-row" data-ball="${esc(b.slug)}">
+          <img src="${esc(b.sprite)}" alt="" loading="lazy" decoding="async" class="dex-ball-icon">
+          <span class="dex-ball-text">
+            <span class="dex-dex-name">${esc(b.zh)}<span class="dex-dex-en">${esc(b.en)}</span></span>
+            <span class="dex-dex-effect">${esc(b.rate ?? b.desc ?? '')}</span>
+          </span>
+        </button>`,
+        )
+        .join('') +
+      (list.length > ballVisible
+        ? `<button type="button" class="dex-more" id="dexBallMore">显示更多（还剩 ${list.length - ballVisible} 个）</button>`
+        : '')
+    ballListEl.querySelectorAll<HTMLButtonElement>('[data-ball]').forEach((btn) => {
+      btn.addEventListener('click', () => void showDexBallDetail(btn.dataset.ball ?? ''))
+    })
+    ballListEl.querySelector('#dexBallMore')?.addEventListener('click', () => {
+      ballVisible += 60
+      void renderBallDex()
+    })
+  }
+
+  /** 精灵球图鉴行内展开：详情卡贴在被点的球行正下方（种子数据，无网络请求）。 */
+  function showDexBallDetail(slug: string): void {
+    const existing = ballListEl.querySelector('#dexBallDexDetail') as HTMLElement | null
+    if (selectedBall === slug && existing) {
+      selectedBall = null
+      existing.remove()
+      return
+    }
+    selectedBall = slug
+    const row = ballListEl.querySelector<HTMLButtonElement>(`[data-ball="${CSS.escape(slug)}"]`)
+    let box = existing
+    if (!box) {
+      box = document.createElement('div')
+      box.id = 'dexBallDexDetail'
+    }
+    const b = (ballData ?? []).find((x) => x.slug === slug)
+    if (!b) {
+      box.innerHTML = '<div class="dex-move-detail dex-error">找不到这只精灵球。</div>'
+      row?.after(box)
+      return
+    }
+    // 点一行后搜索框显示该球的完整中文名。
+    ballSearchInput.value = b.zh
+    ballQuery = b.zh
+    box.innerHTML = `
+    <div class="dex-move-detail">
+      <div class="dex-ball-detail-head">
+        <img src="${esc(b.sprite)}" alt="" decoding="async">
+        <div><strong>${esc(b.zh)}</strong><span>${esc(b.en)}</span></div>
+      </div>
+      ${b.rate ? `<p><strong>捕获率：</strong>${esc(b.rate)}</p>` : ''}
+      ${b.desc ? `<p>${esc(b.desc)}</p>` : ''}
+      ${b.cost != null ? `<p><strong>价格：</strong>${b.cost} 元</p>` : ''}
+      <button type="button" class="dex-detail-close">关闭</button>
+    </div>`
+    row?.after(box)
+    box.querySelector('.dex-detail-close')?.addEventListener('click', () => void showDexBallDetail(slug))
+    box.scrollIntoView({ behavior: 'smooth', block: 'center' })
+  }
+
+  ballSearchInput.addEventListener('input', () => {
+    ballQuery = ballSearchInput.value
+    ballVisible = 60
+    selectedBall = null
+    void renderBallDex()
+  })
+
+  /* ---------------- 蛋群图鉴（v1.1.3） ---------------- */
+
+  function filteredEggGroups(): SeedEggGroup[] {
+    const q = eggQuery.trim().toLowerCase()
+    if (!q) return eggData ?? []
+    return (eggData ?? []).filter((g) => {
+      if (bestNameTier(q, g.zh, g.en, g.pinyin ?? undefined) >= 0) return true
+      if ((g.aliases ?? []).some((a) => a.toLowerCase().includes(q))) return true
+      // 按宝可梦名搜：成员里有名字匹配的群也列出来。
+      return g.members.some((m) => (m.zh ?? '').toLowerCase().includes(q) || m.slug.toLowerCase().includes(q))
+    })
+  }
+
+  async function renderEggDex(): Promise<void> {
+    if (!eggData) {
+      eggListEl.innerHTML = '<div class="dex-loading">正在加载蛋群列表…</div>'
+      eggData = await loadSeedEggGroups()
+    }
+    const list = filteredEggGroups()
+    if (list.length === 0) {
+      eggListEl.innerHTML = '<p class="dex-note">没有匹配的蛋群或宝可梦，换个关键词试试。</p>'
+      return
+    }
+    eggListEl.innerHTML = list
+      .map((g) => {
+        const isOpen = expandedEgg === g.slug
+        const visible = eggVisibleMap.get(g.slug) ?? 60
+        const members = isOpen ? g.members.slice(0, visible) : []
+        return `
+    <div class="dex-egg-group" data-egg="${esc(g.slug)}">
+      <button type="button" class="dex-dex-row dex-egg-head" data-egg-head="${esc(g.slug)}">
+        <span class="dex-dex-name">${esc(g.zh)}<span class="dex-dex-en">${esc(g.en)}${g.zhApi ? ` · ${esc(g.zhApi)}` : ''}</span></span>
+        <span class="dex-dex-tag">${g.count} 只</span>
+        <span class="dex-egg-arrow">${isOpen ? '▾' : '▸'}</span>
+      </button>
+      ${
+        isOpen
+          ? `
+      <div class="dex-egg-members">
+        ${members
+          .map(
+            (m) => `
+          <button type="button" class="dex-egg-member" data-species-id="${m.id}" data-member-name="${esc(m.zh ?? m.slug)}">
+            <img src="${spriteUrl(m.id)}" alt="" loading="lazy" decoding="async">
+            <span>${esc(m.zh ?? m.slug)}</span>
+          </button>`,
+          )
+          .join('')}
+        ${g.members.length > visible ? `<button type="button" class="dex-more dex-egg-more" data-egg-more="${esc(g.slug)}">显示更多（还剩 ${g.members.length - visible} 只）</button>` : ''}
+      </div>`
+          : ''
+      }
+    </div>`
+      })
+      .join('')
+    eggListEl.querySelectorAll<HTMLButtonElement>('[data-egg-head]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const slug = btn.dataset.eggHead ?? ''
+        expandedEgg = expandedEgg === slug ? null : slug
+        if (expandedEgg === slug && !eggVisibleMap.has(slug)) eggVisibleMap.set(slug, 60)
+        void renderEggDex()
+      })
+    })
+    eggListEl.querySelectorAll<HTMLButtonElement>('[data-egg-more]').forEach((btn) => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation()
+        const slug = btn.dataset.eggMore ?? ''
+        eggVisibleMap.set(slug, (eggVisibleMap.get(slug) ?? 60) + 60)
+        void renderEggDex()
+      })
+    })
+    // 点成员跳图鉴详情（同时把蛋群搜索框填成该成员全名）。
+    eggListEl.querySelectorAll<HTMLButtonElement>('[data-species-id]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const name = btn.dataset.memberName ?? ''
+        if (name) {
+          eggSearchInput.value = name
+          eggQuery = name
+        }
+        detailReturn = 'egg'
+        setDexMode('species')
+        void openDetail(Number(btn.dataset.speciesId))
+      })
+    })
+  }
+
+  eggSearchInput.addEventListener('input', () => {
+    eggQuery = eggSearchInput.value
+    expandedEgg = null
+    void renderEggDex()
+  })
+
+  /** 从详情页基本资料的蛋群链接跳到蛋群图鉴，并展开该群。 */
+  async function openEggGroup(slug: string): Promise<void> {
+    setDexMode('egg')
+    eggQuery = ''
+    eggSearchInput.value = ''
+    expandedEgg = slug
+    eggVisibleMap.set(slug, 60)
+    await renderEggDex()
+    eggListEl.querySelector(`[data-egg="${CSS.escape(slug)}"]`)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  }
+
   /** 从特性图鉴拥有者列表跳回宝可梦图鉴详情页。 */
   async function jumpToSpecies(speciesSlug: string): Promise<void> {
     const all = await getAllSpecies()
@@ -1095,16 +1578,25 @@ export function mountDex(el: HTMLElement): void {
     await openDetail(item.id)
   }
 
-  // 每次挂载都从世代目录开始（不恢复上次浏览的世代）；队伍页队员跳过来时
-  // 直接打开该宝可梦的详情页（带形态提示），悬浮按钮为“← 返回队伍”。
+  // 每次挂载都从世代目录开始（不恢复上次浏览的世代）；队伍页队员 /
+  // 使用率页跳过来时直接打开该宝可梦的详情页（带形态提示），悬浮按钮为
+  // “← 返回队伍”/“← 返回使用率”。
+  // 世代列表是静态的，立即渲染，不等种子中文名（之前等它导致
+  // “正在加载世代列表…”久转）；中文名在后台补，补好就地更新。
+  void loadSeedNames().catch(() => undefined)
   void (async () => {
-    await loadSeedNames().catch(() => undefined)
+    // 先渲染世代/游戏列表（静态种子，立即显示），再打开跳过来的详情：
+    // 详情要拉 PokeAPI，慢的时候也不能让整个图鉴页只剩一句“正在加载”
+    // （旧代码是跳过来时只开详情、不渲染列表，详情一卡整个图鉴页就空了）。
+    await renderGenerations()
     const jump = consumeDexJump()
     if (jump) {
       activeJump = jump
-      await openDetail(jump.speciesSlug, { formKey: jump.formKey, fromTeams: true })
-    } else {
-      await renderGenerations()
+      await openDetail(jump.speciesSlug, {
+        formKey: jump.formKey,
+        fromTeams: jump.from === 'teams',
+        fromUsage: jump.from === 'usage',
+      })
     }
   })()
 }

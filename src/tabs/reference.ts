@@ -22,8 +22,10 @@ import {
   TYPE_COLORS,
   TYPE_GREY,
   WEATHER_TABLE,
+  typePillHtml,
 } from '../lib/reference-data'
 import { FALLBACK_CURRENT_SEASON, getCurrentSeason } from '../lib/season'
+import { itemSpriteUrl } from '../lib/pokeapi'
 
 function esc(s: string): string {
   return s
@@ -46,9 +48,9 @@ function typeIconHtml(typeEn: string, zh: string, size = 26): string {
   return `<span class="ref-type-icon on" style="width:${size}px;height:${size}px;background:${bg}"><img src="https://s-stats-platform-cdn.op.gg/pokemon/images/type/${typeEn}.svg" width="${glyph}" height="${glyph}" alt="" loading="lazy" decoding="async" onerror="this.style.display='none';this.nextElementSibling.style.display='flex'"><span class="ref-type-fallback" style="font-size:${fontSize}px">${esc(zh)}</span></span>`
 }
 
-/** 汇总组条目：只留官方属性图标（与选择器同尺寸 26px）+ 属性名，不套背景框。 */
+/** 汇总组条目：圆角药丸徽标（左图标 + 右中文名），外层只留间距，不套框。 */
 function typeSummaryChipHtml(typeEn: string, zh: string): string {
-  return `<span class="ref-type-item">${typeIconHtml(typeEn, zh, 26)}<span>${esc(zh)}</span></span>`
+  return `<span class="ref-type-item">${typePillHtml(typeEn)}</span>`
 }
 
 /**
@@ -57,7 +59,7 @@ function typeSummaryChipHtml(typeEn: string, zh: string): string {
  * 异常状态=火焰宝珠、天气=炽热岩石、场地=地形扩展器、道具列表=生命宝珠、规则速记=精灵球。
  */
 function itemIconHtml(slug: string, alt: string): string {
-  return `<span class="ref-section-icon-wrap"><img class="ref-section-icon" src="https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/items/${slug}.png" alt="${esc(alt)}" loading="lazy" decoding="async" onerror="this.style.display='none'"></span>`
+  return `<span class="ref-section-icon-wrap"><img class="ref-section-icon" src="${itemSpriteUrl(slug)}" alt="${esc(alt)}" loading="lazy" decoding="async" onerror="this.style.display='none'"></span>`
 }
 
 /** 道具图 slug：英文名小写、空格转连字符（PokeAPI sprites 仓库命名）。
@@ -84,7 +86,6 @@ export function mountReference(el: HTMLElement): void {
     <section class="card ref-section" data-open="false">
       <button type="button" class="ref-section-head" aria-expanded="false">${itemIconHtml('adamant-mint', '固执薄荷')}<span class="ref-section-title">性格修正</span><span class="ref-section-chevron">▼</span></button>
       <div class="ref-section-body">
-      <p class="ref-note">性格提升一项能力 ×1.1、降低一项 ×0.9；中性性格（勤奋 / 坦率 / 认真 / 害羞 / 古怪）无修正。HP 不受性格影响。</p>
       <div class="ref-nature-grid">
         ${NATURES.map(
           (n) => `
@@ -99,7 +100,6 @@ export function mountReference(el: HTMLElement): void {
     <section class="card ref-section" data-open="false">
       <button type="button" class="ref-section-head" aria-expanded="false">${itemIconHtml('x-attack', '攻击增强剂')}<span class="ref-section-title">能力等级</span><span class="ref-section-chevron">▼</span></button>
       <div class="ref-section-body">
-      <p class="ref-note">攻击 / 防御 / 特攻 / 特防 / 速度每升 1 级按倍率变化（向下取整在伤害计算里做）；命中率与闪避率另算。</p>
       <table class="ref-table">
         <thead><tr><th>等级</th><th>攻 / 防 / 特攻 / 特防 / 速度</th><th>命中率 / 闪避率</th></tr></thead>
         <tbody>
@@ -120,7 +120,6 @@ export function mountReference(el: HTMLElement): void {
     <section class="card ref-section" data-open="false">
       <button type="button" class="ref-section-head" aria-expanded="false">${itemIconHtml('quick-claw', '先制之爪')}<span class="ref-section-title">招式优先度</span><span class="ref-section-chevron">▼</span></button>
       <div class="ref-section-body">
-      <p class="ref-note">优先度高的先出手；同优先度按速度决定顺序。戏法空间下 5 回合内速度慢的先出手。</p>
       <table class="ref-table">
         <thead><tr><th>优先度</th><th>招式举例</th><th>说明</th></tr></thead>
         <tbody>
@@ -149,7 +148,6 @@ export function mountReference(el: HTMLElement): void {
     <section class="card ref-section" data-open="false">
       <button type="button" class="ref-section-head" aria-expanded="false">${itemIconHtml('heat-rock', '炽热岩石')}<span class="ref-section-title">天气</span><span class="ref-section-chevron">▼</span></button>
       <div class="ref-section-body">
-      <p class="ref-note"><strong>注意：</strong>天气叫 晴天 / 雨天 / 沙暴 / 雪天——「大晴天」是招式名，不是天气名；「下雨」「下雪」也不是游戏内天气名。</p>
       <table class="ref-table">
         <thead><tr><th>天气</th><th>效果</th><th>备注</th></tr></thead>
         <tbody>
@@ -159,7 +157,6 @@ export function mountReference(el: HTMLElement): void {
         </tbody>
       </table>
       <h2 style="margin-top:16px">原始天气</h2>
-      <p class="ref-note">原始固拉多 / 原始盖欧卡 / 原始烈空坐的专属天气，不会被普通天气覆盖。</p>
       <table class="ref-table">
         <thead><tr><th>原始天气</th><th>效果</th><th>备注</th></tr></thead>
         <tbody>
@@ -192,7 +189,7 @@ export function mountReference(el: HTMLElement): void {
         <thead><tr><th>道具</th><th>效果</th></tr></thead>
         <tbody>
           ${REAL_HELD_ITEMS.map(
-            (it) => `<tr><td><span class="ref-item-cell"><img class="ref-item-icon" src="https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/items/${itemSlug(it.en)}.png" alt="${esc(it.zh)}" loading="lazy" decoding="async" onerror="this.style.display='none'"><span><strong>${esc(it.zh)}</strong><br><span class="ref-note">${esc(it.en)}</span></span></span></td><td>${esc(it.desc)}</td></tr>`,
+            (it) => `<tr><td><span class="ref-item-cell"><img class="ref-item-icon" src="${itemSpriteUrl(itemSlug(it.en))}" alt="${esc(it.zh)}" loading="lazy" decoding="async" onerror="this.style.display='none'"><span><strong>${esc(it.zh)}</strong><br><span class="ref-note">${esc(it.en)}</span></span></span></td><td>${esc(it.desc)}</td></tr>`,
           ).join('')}
         </tbody>
       </table>
@@ -209,7 +206,6 @@ export function mountReference(el: HTMLElement): void {
           ).join('')}
         </tbody>
       </table>
-      <p class="ref-note" style="margin-top:8px">赛季号按官方榜单自动更新；规则与禁赛名单以游戏内公告为准。</p>
       </div>
     </section>
   `
@@ -244,7 +240,7 @@ export function mountReference(el: HTMLElement): void {
     const sel = el.querySelector('#refTypeSelector') as HTMLElement
     sel.innerHTML = TYPES.map(
       (t) =>
-        `<button type="button" class="ref-type-pick ${selectedAtk === t.en ? 'selected' : ''}" data-type="${t.en}">${typeIconHtml(t.en, t.zh, 26)}<span class="ref-type-label">${esc(t.zh)}</span></button>`,
+        `<button type="button" class="ref-type-pick ${selectedAtk === t.en ? 'selected' : ''}" data-type="${t.en}">${typePillHtml(t.en)}</button>`,
     ).join('')
     sel.querySelectorAll<HTMLButtonElement>('.ref-type-pick').forEach((btn) => {
       btn.addEventListener('click', () => {

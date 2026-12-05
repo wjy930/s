@@ -1,19 +1,22 @@
 /**
  * 更新提醒：仅安卓 Capacitor 壳内生效。
  *
- * 启动时查一次 GitHub 最新 Release（公开接口，无需鉴权）。有新版且该版本
- * 未被用户点过“稍后再说”时弹提示；浏览器 PWA 里绝不弹（PWA 靠 Service
- * Worker 自己更新）；网络失败静默。APK 无法静默更新：点“立即下载”后由
- * 系统下载管理器下载，安装时仍需用户点一下确认。
+ * 启动时查一次 GitHub 最新 Release（公开接口，无需鉴权）发现新版；有新版
+ * 且该版本未被用户点过“稍后再说”时弹提示；浏览器 PWA 里绝不弹（PWA 靠
+ * Service Worker 自己更新）；网络失败静默。APK 无法静默更新：点“立即下载”
+ * 后由系统下载管理器下载，安装时仍需用户点一下确认。
+ *
+ * 下载走腾讯云开发静态托管的固定地址（国内快），每次发版后新 APK 都会
+ * 传到这个地址；版本检查仍走 GitHub Release。
  */
 import { Capacitor } from '@capacitor/core'
 import { APP_VERSION } from '../config'
 import { makeOverlay } from '../more'
 
 const LATEST_URL = 'https://api.github.com/repos/wjy930/s/releases/latest'
+const CLOUDBASE_APK_URL =
+  'https://liberal-jay-d1gzr6ef1638e7107-1551118673.tcloudbaseapp.com/app-debug.apk'
 const DISMISS_KEY_PREFIX = 'pca:update-dismissed:'
-const apkFallback = (tag: string): string =>
-  `https://github.com/wjy930/s/releases/download/${tag}/app-debug.apk`
 
 /** 语义化版本比较：1 = a 更新，-1 = a 更旧，0 = 相同。只比较数字段，忽略 v 前缀与 -后缀。 */
 export function compareVersions(a: string, b: string): number {
@@ -27,13 +30,8 @@ export function compareVersions(a: string, b: string): number {
   return 0
 }
 
-interface ReleaseAsset {
-  name: string
-  browser_download_url: string
-}
 interface ReleaseInfo {
   tag_name: string
-  assets?: ReleaseAsset[]
 }
 
 function isDismissed(version: string): boolean {
@@ -52,7 +50,7 @@ function dismiss(version: string): void {
   }
 }
 
-function showUpdateModal(version: string, tag: string, downloadUrl: string): void {
+function showUpdateModal(version: string, downloadUrl: string): void {
   if (document.querySelector('.sheet-overlay')) return // 已有浮层（如更新公告）时不叠加
   const overlay = makeOverlay()
   overlay.classList.add('sheet-overlay--modal')
@@ -90,17 +88,26 @@ export async function checkForUpdate(): Promise<void> {
   if (Capacitor.getPlatform() !== 'android') return
   let info: ReleaseInfo
   try {
-    const res = await fetch(LATEST_URL, { headers: { Accept: 'application/vnd.github+json' } })
-    if (!res.ok) return
-    info = (await res.json()) as ReleaseInfo
+    // GitHub 在国内可能半天不回：5 秒超时，绝不拖住启动。
+    const ctrl = new AbortController()
+    const timer = window.setTimeout(() => ctrl.abort(), 5000)
+    try {
+      const res = await fetch(LATEST_URL, {
+        headers: { Accept: 'application/vnd.github+json' },
+        signal: ctrl.signal,
+      })
+      if (!res.ok) return
+      info = (await res.json()) as ReleaseInfo
+    } finally {
+      window.clearTimeout(timer)
+    }
   } catch {
-    return // 网络失败静默
+    return // 网络失败 / 超时静默
   }
   const tag = info.tag_name ?? ''
   const version = tag.replace(/^v/i, '')
   if (!version) return
   if (compareVersions(version, APP_VERSION) <= 0) return
   if (isDismissed(version)) return
-  const apk = info.assets?.find((a) => a.name.toLowerCase().endsWith('.apk'))
-  showUpdateModal(version, tag, apk?.browser_download_url ?? apkFallback(tag))
+  showUpdateModal(version, CLOUDBASE_APK_URL)
 }

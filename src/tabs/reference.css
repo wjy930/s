@@ -53,10 +53,12 @@
   display: none;
 }
 
+/* 相克表攻击方选择器：3 列药丸格（窄屏一格约 112px，圆角药丸放得下；
+ * 宽屏 9 列）。药丸是格子里的全部内容，选中只用金色描边区分。 */
 .ref-type-selector {
   display: grid;
-  grid-template-columns: repeat(6, 1fr);
-  gap: 2px;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 4px;
   background: var(--bg);
   border-radius: var(--radius-input);
   padding: 6px;
@@ -71,32 +73,18 @@
 
 .ref-type-pick {
   display: flex;
-  flex-direction: column;
   align-items: center;
-  gap: 2px;
+  justify-content: center;
   padding: 6px 2px;
   background: transparent;
   border: 2px solid transparent;
   border-radius: 10px;
-  font-size: 11px;
-  font-weight: 600;
-  color: var(--text);
-  min-height: 0;
   cursor: pointer;
 }
 
 .ref-type-pick.selected {
   background: var(--gold-soft);
   border-color: var(--gold);
-}
-
-/* 选择格文字：未选中为次要灰，选中为正文色（与空间一致）。 */
-.ref-type-pick .ref-type-label {
-  color: var(--muted);
-}
-
-.ref-type-pick.selected .ref-type-label {
-  color: var(--text);
 }
 
 .ref-type-summary {
@@ -144,11 +132,6 @@
   font-size: 14px;
   font-weight: 600;
   color: var(--text);
-}
-
-/* 汇总组条目里的图标与文字间距（图标与选择器同尺寸 26px）。 */
-.ref-type-item .ref-type-icon {
-  margin-right: 6px;
 }
 
 .ref-type-chart {

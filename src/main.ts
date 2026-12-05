@@ -73,6 +73,15 @@ for (const tab of TABS) {
   topLink.className = 'topnav-link'
   topLink.innerHTML = `${tab.icon}<span>${tab.label}</span>`
   topLink.dataset.tab = tab.id
+  // 点导航走 navigateTo（pushState），不要走 <a> 默认跳转：默认跳转是
+  // location.hash 赋值，Chrome / Safari 会为它触发 popstate（回声），
+  // 下面的 popstate 处理会误认成返回手势、把刚打开的页弹回首页。
+  // 修饰键/非左键点击放行默认行为（新标签页打开等）。
+  topLink.addEventListener('click', (e) => {
+    if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return
+    e.preventDefault()
+    navigateTo(tab.hash)
+  })
   topnav.appendChild(topLink)
 }
 
@@ -156,22 +165,34 @@ setTimeout(() => maybeShowChangelogModal(), 500)
 
 window.addEventListener('hashchange', render)
 
-// 切到后台再回来：重置到初始状态（v1.1.2）。
-// APK 的 WebView 切后台不销毁页面，不处理的话回来还停在旧页面。
-let wasHidden = false
-document.addEventListener('visibilitychange', () => {
-  if (document.hidden) {
-    wasHidden = true
-    return
+// iOS 左滑返回手势：从任意页直接回首页（队伍配置），不要只退一层。
+// 程序内跳转全部走 navigateTo（history.pushState，不触发 popstate），
+// 所以这里收到的 popstate 只来自真实前进/后退手势，不用再区分回声。
+// 拦的时候用 replaceState 把当前历史条目替换成首页，而不是 push 一个新
+// 首页——push 会让用户在首页再左滑时反复弹回、退不出 App。
+// 注意：页内“← 返回”按钮走 navigateTo，不经过这里，层级行为不变。
+// 安卓壳的系统返回键不在这里处理（Capacitor 另有机制）；真机手势待用户确认。
+const APP_HASHES = new Set([
+  '#/teams',
+  '#/usage',
+  '#/dex',
+  '#/calculator',
+  '#/reference',
+  '#/about',
+  '#/feedback',
+])
+window.addEventListener('popstate', () => {
+  const hash = window.location.hash
+  if (hash !== '#/teams' && APP_HASHES.has(hash)) {
+    history.replaceState(null, '', '#/teams')
+    window.dispatchEvent(new Event('hashchange'))
   }
-  if (!wasHidden) return
-  wasHidden = false
-  navigateTo('#/teams')
 })
 
-// 首次打开永远从队伍页进：上次的页签 / 路由不恢复（v1.1.2）。
+// 首次打开（冷启动）永远从队伍页进：上次的页签 / 路由不恢复。
+// 只在页面加载时重置一次；切到后台再回来停在原地（不重置）。
 if (window.location.hash !== '#/teams') {
-  window.location.hash = '#/teams'
+  navigateTo('#/teams')
 } else {
   render()
 }

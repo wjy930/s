@@ -7,7 +7,12 @@
 export interface DexJump {
   speciesSlug: string
   formKey?: string
-  returnTo: { teamId: string; expanded: boolean }
+  /** 跳过来的页签（队伍页 / 使用率页），决定详情页悬浮返回按钮去哪。 */
+  from: 'teams' | 'usage'
+  /** 从队伍页跳过来时回跳信息（详情页 FAB“← 返回队伍”用）。 */
+  returnTo: { teamId: string; expanded: boolean } | null
+  /** 从使用率页跳过来时回跳信息（详情页 FAB“← 返回使用率”用）。 */
+  returnToUsage?: { scrollY: number; season: string; format: 'double' | 'single' }
 }
 
 export interface TeamsReturn {
@@ -15,8 +20,15 @@ export interface TeamsReturn {
   expanded: boolean
 }
 
+export interface UsageReturn {
+  scrollY: number
+  season: string
+  format: 'double' | 'single'
+}
+
 let dexJump: DexJump | null = null
 let teamsReturn: TeamsReturn | null = null
+let usageReturn: UsageReturn | null = null
 let teamsQuery: string | null = null
 
 /** 队伍页点队员 → 图鉴详情。 */
@@ -38,6 +50,17 @@ export function requestTeamsReturn(r: TeamsReturn): void {
 export function consumeTeamsReturn(): TeamsReturn | null {
   const r = teamsReturn
   teamsReturn = null
+  return r
+}
+
+/** 图鉴详情页返回 → 使用率页（回到刚才那一行的位置）。 */
+export function requestUsageReturn(r: UsageReturn): void {
+  usageReturn = r
+}
+
+export function consumeUsageReturn(): UsageReturn | null {
+  const r = usageReturn
+  usageReturn = null
   return r
 }
 

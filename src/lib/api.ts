@@ -8,6 +8,7 @@
 
 import teamsUrl from '../data/seed/teams.json?url'
 import spritesUrl from '../data/seed/sprites.json?url'
+import usageSeedUrl from '../data/seed/usage.json?url'
 import { getRankedName } from './names'
 import type { DexEntry, Team, UsageEntry } from './types'
 import { getAllUserTeams } from './user-teams'
@@ -146,6 +147,9 @@ const rankingsCache = new Map<string, { entries: UsageEntry[]; fetchedAt: string
  * @param format 'double' 双打 / 'single' 单打
  * 榜单只有名次，没有每只宝可梦的使用率百分比——绝不编造百分比。
  * 中文名与图鉴编号来自种子 names.json，种子未覆盖时显示英文名。
+ * 种子优先（v1.1.3）：当前赛季先用打包进 App 的种子数据即时渲染
+ * （离线/不挂梯子也能看），后台再拉新的覆盖缓存；网络不通时直接用
+ * 种子，不报错、不空白。往届赛季没有种子，走原有联网逻辑。
  */
 export async function fetchUsage(
   season: string,
@@ -157,6 +161,31 @@ export async function fetchUsage(
   if (!force && cached) {
     return { entries: cached.entries, status: { source: 'live', fetchedAt: cached.fetchedAt } }
   }
+  if (!force && season === 'Current') {
+    const seed = await loadUsageSeed()
+    const seedRankings = seed?.rankings[format]
+    if (seedRankings && seedRankings.length > 0) {
+      // 后台拉新：成功则更新缓存（下次打开即为新数据），失败静默留种子。
+      void refreshUsageLive(season, format)
+      const entries: UsageEntry[] = seedRankings.map((r) => ({
+        rank: r.rank,
+        nameZh: r.nameZh,
+        nameEn: r.nameEn,
+        id: r.id,
+        slug: r.slug,
+      }))
+      return { entries, status: { source: 'seed', fetchedAt: seed.generatedAt } }
+    }
+  }
+  return fetchUsageLive(season, format)
+}
+
+/** 联网拉取榜单（原 fetchUsage 的网络部分；失败时抛错，由调用方决定兜底）。 */
+async function fetchUsageLive(
+  season: string,
+  format: 'double' | 'single',
+): Promise<{ entries: UsageEntry[]; status: DataStatus }> {
+  const cacheKey = `${season}|${format}`
   const url = `${BATTLE_DATA_BASE}/rankings?format=${apiFormat(format)}&season=${encodeURIComponent(season)}`
   let res: Response
   try {
@@ -193,6 +222,111 @@ export async function fetchUsage(
   return { entries, status: { source: 'live', fetchedAt } }
 }
 
+/** 后台拉取最新榜单并更新缓存（种子渲染后调用；失败返回 null，不抛错）。 */
+const liveRefreshPromises = new Map<
+  string,
+  Promise<{ entries: UsageEntry[]; status: DataStatus } | null>
+>()
+export function refreshUsageLive(
+  season: string,
+  format: 'double' | 'single',
+): Promise<{ entries: UsageEntry[]; status: DataStatus } | null> {
+  const key = `${season}|${format}`
+  // 已是联网新数据时不用再拉。
+  if (rankingsCache.has(key)) return Promise.resolve(null)
+  const existing = liveRefreshPromises.get(key)
+  if (existing) return existing
+  const p = (async () => {
+    try {
+      return await fetchUsageLive(season, format)
+    } catch {
+      return null
+    }
+  })()
+  liveRefreshPromises.set(key, p)
+  void p.finally(() => {
+    if (liveRefreshPromises.get(key) === p) liveRefreshPromises.delete(key)
+  })
+  return p
+}
+
+/** 使用率种子（构建/同步时拉好的官方数据，随 App 一起发；见 scripts/gen-usage-seed.mjs）。 */
+export interface UsageSeed {
+  generatedAt: string
+  seasons: string[]
+  currentSeason: number
+  rankings: Record<
+    'double' | 'single',
+    Array<{ rank: number; nameZh: string; nameEn: string; id: number; slug: string }>
+  >
+  details: Record<
+    string,
+    {
+      moves?: Array<{ name: string; share: number }>
+      items?: Array<{ name: string; share: number }>
+      abilities?: Array<{ name: string; share: number }>
+      natures?: Array<{ name: string; share: number }>
+      pointsDist?: number[]
+      teammates?: string[]
+    }
+  >
+}
+
+let usageSeedPromise: Promise<UsageSeed | null> | null = null
+
+/** 打包进应用的使用率种子（只拉一次；失败返回 null，由调用方走联网逻辑）。 */
+export function loadUsageSeed(): Promise<UsageSeed | null> {
+  if (!usageSeedPromise) {
+    usageSeedPromise = (async () => {
+      try {
+        const res = await fetch(usageSeedUrl)
+        if (!res.ok) return null
+        const data: unknown = await res.json()
+        if (!data || typeof data !== 'object') return null
+        const seed = data as UsageSeed
+        if (!seed.rankings || !seed.details) return null
+        return seed
+      } catch {
+        return null
+      }
+    })()
+  }
+  return usageSeedPromise
+}
+
+/** 种子里的赛季列表（联网失败时的兜底，供 season.ts 用）。 */
+export async function getSeedSeasons(): Promise<string[]> {
+  const seed = await loadUsageSeed()
+  return seed?.seasons ?? []
+}
+
+function seedDetailToEntry(
+  seed: UsageSeed,
+  format: 'double' | 'single',
+  slug: string,
+): UsageEntry | null {
+  const detail = seed.details[`${format}|${slug}`]
+  if (!detail) return null
+  const ranked = seed.rankings[format]?.find((r) => r.slug === slug)
+  const toShare = (
+    rows: Array<{ name: string; share: number }> | undefined,
+  ): { nameZh: string; share: number }[] =>
+    (rows ?? []).map((r) => ({ nameZh: r.name, share: r.share }))
+  return {
+    rank: ranked?.rank ?? 0,
+    nameZh: ranked?.nameZh ?? slug,
+    nameEn: ranked?.nameEn ?? slug,
+    id: ranked?.id ?? 0,
+    slug,
+    moves: toShare(detail.moves),
+    items: toShare(detail.items),
+    abilities: toShare(detail.abilities),
+    natures: toShare(detail.natures),
+    pointsDist: detail.pointsDist,
+    teammates: detail.teammates,
+  }
+}
+
 /** 赛季列表：榜单响应自带的 seasons 数组（如 ["Current","M9","M8",…]）。会话内只拉一次，失败返回空数组由调用方兜底。 */
 let seasonsPromise: Promise<string[]> | null = null
 export function fetchSeasons(): Promise<string[]> {
@@ -204,7 +338,8 @@ export function fetchSeasons(): Promise<string[]> {
         const data = (await res.json()) as RankingsResponse
         return Array.isArray(data.seasons) ? data.seasons : []
       } catch {
-        return []
+        // 联网失败时用种子里的赛季列表兜底（离线也能切赛季）。
+        return getSeedSeasons()
       }
     })()
   }
@@ -258,6 +393,7 @@ function toPoints(value: string | undefined): number {
  * 拉取单只宝可梦的使用详情：招式/道具/特性/性格（带占比）、最常见能力点数
  * 分配、队友（只有名次，无占比）。
  * @param slug 榜单 slug，如 'rillaboom' / 'indeedee-f'
+ * 种子优先（v1.1.3）：当前赛季先用种子详情即时渲染，后台再拉新的覆盖缓存。
  */
 export async function fetchUsageDetail(
   season: string,
@@ -267,6 +403,50 @@ export async function fetchUsageDetail(
   const cacheKey = `${season}|${format}|${slug}`
   const cached = battleCache.get(cacheKey)
   if (cached) return cached
+  if (season === 'Current') {
+    const seed = await loadUsageSeed()
+    const entry = seed ? seedDetailToEntry(seed, format, slug) : null
+    if (entry) {
+      void refreshUsageDetailLive(season, format, slug)
+      return entry
+    }
+  }
+  return fetchUsageDetailLive(season, format, slug)
+}
+
+/** 后台拉取最新使用详情并更新缓存（种子渲染后调用；失败返回 null，不抛错）。 */
+const detailRefreshPromises = new Map<string, Promise<UsageEntry | null>>()
+export function refreshUsageDetailLive(
+  season: string,
+  format: 'double' | 'single',
+  slug: string,
+): Promise<UsageEntry | null> {
+  const key = `${season}|${format}|${slug}`
+  // 已是联网新数据时不用再拉（调用方已渲染的就是这份）。
+  if (battleCache.has(key)) return Promise.resolve(null)
+  const existing = detailRefreshPromises.get(key)
+  if (existing) return existing
+  const p = (async () => {
+    try {
+      return await fetchUsageDetailLive(season, format, slug)
+    } catch {
+      return null
+    }
+  })()
+  detailRefreshPromises.set(key, p)
+  void p.finally(() => {
+    if (detailRefreshPromises.get(key) === p) detailRefreshPromises.delete(key)
+  })
+  return p
+}
+
+/** 联网拉取单只使用详情（原 fetchUsageDetail 的网络部分）。 */
+async function fetchUsageDetailLive(
+  season: string,
+  format: 'double' | 'single',
+  slug: string,
+): Promise<UsageEntry> {
+  const cacheKey = `${season}|${format}|${slug}`
   const url = `${BATTLE_DATA_BASE}/battle/${apiFormat(format)}/${encodeURIComponent(slug)}?season=${encodeURIComponent(season)}`
   let res: Response
   try {

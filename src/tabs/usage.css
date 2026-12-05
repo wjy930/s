@@ -116,10 +116,17 @@
   padding: 0;
 }
 
+.usage-list li {
+  /* 屏外行不参与布局/绘制，滚到附近再渲染（与图鉴网格同路；行高约 60px）。 */
+  content-visibility: auto;
+  contain-intrinsic-size: auto 60px;
+}
+
 .usage-list li + li {
   border-top: 1px solid var(--border);
 }
 
+/* 行容器：左侧是跳图鉴的按钮（名次 + 图 + 名字 + 编号），右侧是“官方详情”按钮。 */
 .usage-row {
   display: flex;
   align-items: center;
@@ -127,16 +134,38 @@
   width: 100%;
   min-height: 48px;
   padding: 6px 4px;
-  background: transparent;
   color: var(--text);
+  font-size: 15px;
+}
+
+.usage-row.active {
+  color: var(--brand);
+}
+
+/* 点名字 / 图跳图鉴详情页（与队伍页点队员一致）。 */
+.usage-jump {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  background: transparent;
+  color: inherit;
   border: none;
   border-radius: 0;
   text-align: left;
   font-size: 15px;
 }
 
-.usage-row.active {
+.usage-detail-btn {
+  flex: none;
+  padding: 0;
+  background: transparent;
   color: var(--brand);
+  border: none;
+  font-size: 12px;
+  font-weight: 700;
 }
 
 .usage-rank {
@@ -181,13 +210,6 @@
 
 .usage-inline-loading p {
   margin: 0;
-}
-
-.usage-detail-link {
-  flex: none;
-  color: var(--brand);
-  font-size: 12px;
-  font-weight: 700;
 }
 
 .usage-detail {

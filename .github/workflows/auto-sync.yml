@@ -29,8 +29,12 @@ name: Auto Sync Teams
 # 拒绝覆盖安装；versionName 与新 tag 一致）。capacitor.config.ts 里
 # 没有版本字段，不用改。
 #
-# 变化判断：只看 src/data/seed/teams.json 有没有 diff。_sync-status.json
-# 里有 generatedAt 时间戳，每次跑都会变，不能用来判断。
+# 变化判断：看 src/data/seed/teams.json 与四份种子（usage.json /
+# ball-details.json / egg-groups.json / game-dexes.json）有没有 diff。
+# _sync-status.json 里有 generatedAt 时间戳，每次跑都会变，不能用来判断。
+# 注意：使用率排名每天都在变，usage.json 几乎每天都有 diff——
+# 也就是说自动同步几乎每天都会发一个 patch 版，这是设计如此（种子要跟上
+# 官方排名）；精灵球 / 蛋群 / 游戏图鉴几乎不变，很少触发。
 # 精灵图同步（npm run sync-sprites，resolve-sprites.mjs）跟在队伍同步后跑，
 # 失败不阻断（continue-on-error，脚本本身失败时也不写文件）；只在
 # teams.json 有变化时才随同提交，发版判断仍只看 teams.json。
@@ -72,6 +76,17 @@ jobs:
       - name: Sync team data
         run: npm run sync-data
 
+      - name: Sync usage / ball / egg / game seeds
+        # 使用率、精灵球、蛋群、游戏图鉴四份种子（PokeAPI / championsbattledata）：
+        # 失败不阻断队伍同步（continue-on-error；生成器失败时不写文件，
+        # 旧种子保留，下次再试）。成功时四份种子随本次同步一起提交、发版。
+        continue-on-error: true
+        run: |
+          npm run sync-usage
+          npm run sync-balls
+          npm run sync-eggs
+          npm run sync-games
+
       - name: Sync sprites
         # 精灵图 CDN 失败绝不能阻断队伍数据同步；脚本本身失败时不写文件。
         continue-on-error: true
@@ -111,12 +126,12 @@ jobs:
             fs.appendFileSync(process.env.GITHUB_OUTPUT, 'breakdown=' + breakdown + '\n');
             console.log('队伍总数：' + total + '（旧 ' + oldTotal + '，变化 ' + (total - oldTotal) + '）');
           "
-          if git diff --quiet -- src/data/seed/teams.json; then
+          if git diff --quiet -- src/data/seed/teams.json src/data/seed/usage.json src/data/seed/ball-details.json src/data/seed/egg-groups.json src/data/seed/game-dexes.json; then
             echo "changed=false" >> "$GITHUB_OUTPUT"
-            echo "teams.json 无变化，本次不提交、不发版。"
+            echo "队伍与四份种子均无变化，本次不提交、不发版。"
           else
             echo "changed=true" >> "$GITHUB_OUTPUT"
-            echo "teams.json 有变化，继续发版流程。"
+            echo "队伍或种子有变化，继续发版流程。"
           fi
 
       - name: Bump patch version
@@ -150,6 +165,8 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
           git add src/data/seed/teams.json src/data/seed/_sync-status.json \
+            src/data/seed/usage.json src/data/seed/ball-details.json \
+            src/data/seed/egg-groups.json src/data/seed/game-dexes.json \
             src/data/seed/names.json src/data/seed/_zh-name-cache.json \
             src/data/seed/sprites.json src/data/seed/usage-sprites.json \
             src/data/seed/_sprite-cache.json src/data/seed/_sprite-status.json \

@@ -1,61 +1,16 @@
-# 宝冠军绘卷 — 独立版 PWA / Android 应用
+<p align="center">
+  <img src="public/icons/icon-512.png" alt="宝冠军绘卷" width="120">
+</p>
 
-非官方粉丝工具，与 Nintendo / Creatures Inc. / GAME FREAK inc. 无关。
-Pokémon © Nintendo / Creatures Inc. / GAME FREAK inc.
+<h1 align="center">宝冠军绘卷</h1>
 
-Pokémon Champions 高手队伍配置、官方使用率、图鉴与伤害计算。
-呈现效果与「宝冠军高手队伍配置」空间一致，只多出「更多」菜单里的
-打赏作者 / 联系作者入口。
+<p align="center">宝可梦 Champions 高手队伍配置 App：高手队伍、使用率、图鉴、伤害计算。</p>
 
-Vite + vanilla TypeScript（无框架），移动优先，iPhone 优先，桌面端可用。
+<p align="center">
+  <b>安卓</b>：<a href="https://github.com/wjy930/s/releases/latest">GitHub Release</a>（<a href="https://liberal-jay-d1gzr6ef1638e7107-1551118673.tcloudbaseapp.com/app-debug.apk">国内下载</a>）<br>
+  <b>iOS</b>：<a href="https://liberal-jay-d1gzr6ef1638e7107-1551118673.tcloudbaseapp.com/">网页版</a>（Safari 打开 → 分享 → 添加到主屏幕）
+</p>
 
-## 平台
+<p align="center">觉得好用，去 <a href="https://github.com/wjy930/s">GitHub</a> 点个 Star ⭐</p>
 
-只做两条线：**安卓 APK**（GitHub Releases 直接下载安装）+ **iOS PWA**
-（GitHub Pages + 添加到主屏幕）。
-
-## 功能
-
-- **队伍配置**：MetaPulse / poch.ms / pokemonchamp.club 三站种子队伍
-  （构建时同步，当前 704 支），来源筛选、双打/单打切换、中英文名搜索
-  （高亮，子序列匹配：如「布拨」可搜到巴布土拨，连续匹配排前、跳字排后）、
-  收藏、展开看完整六只配置（道具/特性/性格/能力点数/招式）、
-  胜率/对局数/使用人数、名次徽章、租借码展示与复制、52px 精灵图；
-  列表分页（先显示 30 支，点“显示更多”每次 +30）。
-- **使用率**：Pokémon HOME 官方排位数据，经 championsbattledata.com API
-  浏览器实时拉取；赛季选择器 M9·当前～M1、双打/单打切换；榜单只有名次，
-  没有每只宝可梦的使用率百分比；点宝可梦看详情（招式/道具/特性/性格
-  带占比、最常见能力点数分配、队友只显示名次）。
-- **图鉴**：PokeAPI 实时拉取，九个世代可点开；世代列表与详情页右下角
-  有橙红悬浮按钮「← 世代目录」「← 返回这一世代」；形态切换（含 Mega
-  X/Y/Z 等新形态）与闪光切换；宝可梦名搜索用子序列匹配
-  （前缀 > 连续包含 > 跳字）；习得表明确标注为主系列习得表，
-  不是宝冠军习得表。
-- **计算器**：宝冠军 50 级规则（能力点数每项 0–32、合计 66，无个体值）；
-  伤害计算 / 能力值 / 速度线 / 数据对比 / 打击联防盲点（×4 描红边并有
-  「最高 ×4！」行）/ 队伍编辑（Showdown 导出）。所有宝可梦名选择器
-  用子序列匹配；招式合法性分三档标注（M9 实战出现 / 核心表收录 / 未核验），
-  未核验的绝不写成“宝冠军可学”。
-- **常用资料**：18×18 属性相克表（OP.GG CDN 官方宝冠军属性图标）、
-  性格修正、能力等级、招式优先度、异常状态、天气、场地、规则速记；
-  八个板块标题用游戏内道具像素图。天气名称按游戏内正式叫法：
-  晴天 / 雨天 / 沙暴 / 雪天（「大晴天」是招式名，不是天气名）。
-- **玩家上传**：只保留「粘贴配置（Showdown 文本）」和「逐只填写」
-  两种方式（没有租借码导入——没有任何公开接口能解析任意租借码）；
-  逐只填写的宝可梦中文名输入框带联想下拉（子序列匹配）；
-  提交前做服务端同款校验。云端同步走 Supabase `user_teams` 表；
-  未配置时仅保存在本机并明确提示。
-- **更多菜单**：打赏作者 / 联系作者 / 关于本应用。
-
-## 数据：实时 vs 构建时种子
-
-- **浏览器实时拉取**（CORS 开放）：championsbattledata.com（使用率）、
-  PokeAPI（图鉴/招式/属性）、OP.GG CDN（属性图标）。
-- **构建时种子**（打包进应用、离线可用）：三站队伍
-  （`src/data/seed/teams.json`）、中文名映射（`names.json`）、
-  成员精灵图地址（`sprites.json`）。种子用 `npm run sync-data` /
-  `npm run sync-sprites` 刷新；队伍数据每天变，种子会过期，
-  刷新节奏见 `.github/workflows/` 的定时任务（如有）。
-- 队伍种子里来源没公布的字段（如 poch.ms 不公布能力点数）显示“未公布”，
-  绝不编造；47 个无中文译名的名称（如宝冠军原创超级石/招式）显示英文原文。
-
+<p align="center"><sub>非官方粉丝工具，与 Nintendo / Creatures Inc. / GAME FREAK inc. 无关。Pokémon © Nintendo / Creatures Inc. / GAME FREAK inc.</sub></p>

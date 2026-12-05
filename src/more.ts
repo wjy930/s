@@ -9,6 +9,7 @@ import {
   AUTHOR_GITHUB,
   AUTHOR_WECHAT_ID,
   DONATE_WECHAT_QR,
+  REPO_URL,
 } from './config'
 import {
   CHANGELOG,
@@ -272,6 +273,7 @@ export function mountAbout(el: HTMLElement): void {
       <h2>作者</h2>
       <div class="kv-list">
         <div class="kv-row"><span>GitHub</span><a href="${AUTHOR_GITHUB}" target="_blank" rel="noopener noreferrer">github.com/wjy930</a></div>
+        <div class="kv-row"><span>仓库</span><a href="${REPO_URL}" target="_blank" rel="noopener noreferrer">去 GitHub 点个 Star</a></div>
         <div class="kv-row"><span>微信</span><span class="muted">${AUTHOR_WECHAT_ID || '待作者提供'}</span></div>
         <div class="kv-row"><span>抖音</span><span class="muted">${AUTHOR_DOUYIN_ID || '待作者提供'}</span></div>
       </div>

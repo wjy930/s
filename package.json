@@ -20,8 +20,12 @@
     "dev": "vite",
     "preview": "vite preview",
     "sync-data": "node scripts/sync-data.mjs",
-    "sync-sprites": "node scripts/resolve-sprites.mjs"
+    "sync-sprites": "node scripts/resolve-sprites.mjs",
+    "sync-usage": "node scripts/gen-usage-seed.mjs",
+    "sync-balls": "node scripts/gen-ball-details.mjs",
+    "sync-eggs": "node scripts/gen-egg-groups.mjs",
+    "sync-games": "node scripts/gen-game-dexes.mjs"
   },
   "type": "module",
-  "version": "1.1.2"
+  "version": "1.1.3"
 }

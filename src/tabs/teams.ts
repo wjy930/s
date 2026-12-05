@@ -16,9 +16,10 @@ import {
 import { bestNameTier } from '../lib/search'
 import { displayTitle } from '../lib/title'
 import { getFavorites, toggleFavorite } from '../lib/store'
-import { logRentalCodeCopy } from '../lib/cloudbase'
+import { getCopyCounts, logRentalCodeCopy } from '../lib/cloudbase'
 import { consumeTeamsQuery, consumeTeamsReturn, requestDexJump } from '../lib/nav-handoff'
 import { resolveDexTarget } from '../lib/names'
+import { megaShortLabel } from '../lib/pokeapi'
 import { navigateTo } from '../lib/router'
 import { mountUpload } from './upload'
 import type { Team, TeamMember } from '../lib/types'
@@ -111,7 +112,7 @@ function highlight(text: string, query: string): string {
 }
 
 function memberDisplayName(m: TeamMember): string {
-  return m.form ? `${m.speciesZh}（${m.form}）` : m.speciesZh
+  return m.form ? `${m.speciesZh}（${megaShortLabel(m.form)}）` : m.speciesZh
 }
 
 function pointsText(m: TeamMember): string {
@@ -224,7 +225,7 @@ function teamCardHtml(team: Team, query: string, expanded: boolean, favorite: bo
       <div class="team-members">
         ${team.members
           .map(
-            (m) => `<button type="button" class="member-chip" data-jump-species="${escapeHtml(m.speciesEn)}" data-jump-form="${escapeHtml(m.form ?? '')}" aria-label="查看${escapeHtml(memberDisplayName(m))}的图鉴">${m.sprite ? `<img class="member-sprite" src="${escapeHtml(m.sprite)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer">` : ''}<span>${highlight(memberDisplayName(m), query)}</span></button>`,
+            (m) => `<button type="button" class="member-chip" data-jump-species="${escapeHtml(m.speciesEn)}" data-jump-form="${escapeHtml(m.form ?? '')}" aria-label="查看${escapeHtml(memberDisplayName(m))}的图鉴">${m.sprite ? `<img class="member-sprite" src="${escapeHtml(m.sprite)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer">` : ''}<span class="member-name">${highlight(m.speciesZh, query)}</span>${m.form ? `<span class="member-form">${highlight(megaShortLabel(m.form), query)}</span>` : ''}</button>`,
           )
           .join('')}
       </div>
@@ -232,7 +233,8 @@ function teamCardHtml(team: Team, query: string, expanded: boolean, favorite: bo
         <button type="button" class="team-expand" data-expand="${escapeHtml(team.id)}">${expanded ? '收起详情 ▴' : '看完整配置（道具 · 特性 · 性格 · 能力点 · 招式） ▾'}</button>
         ${team.rentalCode
           ? `<span class="rental-code">租借码 <code>${escapeHtml(team.rentalCode)}</code></span>
-             <button type="button" class="secondary team-copy" data-copy="${escapeHtml(team.rentalCode)}" data-team="${escapeHtml(team.id)}">复制</button>`
+             <button type="button" class="secondary team-copy" data-copy="${escapeHtml(team.rentalCode)}" data-team="${escapeHtml(team.id)}">复制</button>
+             <span class="copy-count" data-copy-count="${escapeHtml(team.id)}"></span>`
           : ''}
       </div>
       ${expanded ? `<div class="team-detail">${team.members.map((m) => memberDetailHtml(m, query)).join('')}<button type="button" class="secondary team-detail-close" data-expand="${escapeHtml(team.id)}">关闭</button></div>` : ''}
@@ -240,7 +242,19 @@ function teamCardHtml(team: Team, query: string, expanded: boolean, favorite: bo
   `
 }
 
+/** 队伍页挂载代次（见 mountTeams 里的说明：el.isConnected 不能当守卫）。 */
+let teamsMountSeq = 0
+
 export function mountTeams(el: HTMLElement): void {
+  /**
+   * 挂载代次（与使用率页同一根因）：闭包状态是各次挂载私有的，loadTeams
+   * 是异步的——fetchTeams 回来时若已切走，不能调本挂载的 render()，
+   * render() 往 el（#view 本体）里重写整页，会把当前页整页盖掉。
+   * el.isConnected 不能当守卫：el 就是 #view，永远连在文档上。
+   */
+  const myMount = ++teamsMountSeq
+  const isCurrentMount = () => myMount === teamsMountSeq && window.location.hash === '#/teams'
+
   el.innerHTML = `
     <section class="card"><h2>队伍配置</h2><p>正在加载高手队伍……</p></section>
   `
@@ -260,6 +274,30 @@ export function mountTeams(el: HTMLElement): void {
   /** 分页：先显示 30 支，点“显示更多”每次 +30（与空间一致，避免移动端一次渲染几百张卡片）。 */
   const PAGE_SIZE = 30
   let visibleCount = PAGE_SIZE
+  /** 租借码复制次数缓存（teamKey → team_copy_events 行数）：已查过的复用，
+   * 列表每次渲染后只补查当前页还没查过的有租借码队伍。 */
+  let copyCounts = new Map<string, number>()
+
+  /** 列表渲染后批量补读当前页的复制次数并填进卡片：
+   * 读不到（集合不存在、网络不通）就静默不显示，不报错。 */
+  const refreshCopyCounts = (): void => {
+    const spans = [...el.querySelectorAll<HTMLElement>('[data-copy-count]')]
+    for (const s of spans) {
+      const n = copyCounts.get(s.dataset.copyCount as string)
+      if (n != null) s.textContent = `已被复制 ${n} 次`
+    }
+    const missing = spans
+      .map((s) => s.dataset.copyCount as string)
+      .filter((id) => !copyCounts.has(id))
+    if (missing.length === 0) return
+    void getCopyCounts(missing).then((counts) => {
+      for (const k of missing) copyCounts.set(k, counts.get(k) ?? 0)
+      for (const s of el.querySelectorAll<HTMLElement>('[data-copy-count]')) {
+        const n = copyCounts.get(s.dataset.copyCount as string)
+        if (n != null) s.textContent = `已被复制 ${n} 次`
+      }
+    })
+  }
 
   /** 今日推荐缓存（按日期+盐值）与「换一批」盐值（当天内 sessionStorage 记忆）。 */
   const dateKey = dailyDateKey()
@@ -503,6 +541,7 @@ export function mountTeams(el: HTMLElement): void {
         requestDexJump({
           speciesSlug: target.speciesSlug,
           formKey: target.formKey,
+          from: 'teams',
           returnTo: { teamId, expanded: expandedId === teamId },
         })
         navigateTo('#/dex')
@@ -534,6 +573,15 @@ export function mountTeams(el: HTMLElement): void {
           }, 1500)
           // 组队码复制统计：fire-and-forget，不影响复制本身与提示
           logRentalCodeCopy(teamId, code)
+          // 次数已读到过就立即 +1；没读到过不瞎猜（下次渲染时再读）。
+          const prev = copyCounts.get(teamId)
+          if (prev != null) {
+            copyCounts.set(teamId, prev + 1)
+            const span = el.querySelector<HTMLElement>(
+              `[data-copy-count="${CSS.escape(teamId)}"]`,
+            )
+            if (span) span.textContent = `已被复制 ${prev + 1} 次`
+          }
         }
         try {
           await navigator.clipboard.writeText(code)
@@ -553,11 +601,15 @@ export function mountTeams(el: HTMLElement): void {
         }
       })
     })
+    // 列表每次渲染后补读当前页的复制次数（有缓存的不再请求）。
+    refreshCopyCounts()
   }
 
   const loadTeams = async (isRefresh = false): Promise<void> => {
     try {
       const { teams, status } = await fetchTeams()
+      // 已切走（比如点了跳图鉴）：别碰页面，旧挂载的状态也不写。
+      if (!isCurrentMount()) return
       allTeams = teams
       seedOk = status.source !== 'unavailable'
       render()
@@ -579,6 +631,8 @@ export function mountTeams(el: HTMLElement): void {
         }
       }
     } catch {
+      // 已切走：别碰页面。
+      if (!isCurrentMount()) return
       if (!isRefresh) {
         el.innerHTML = `
         <section class="card">

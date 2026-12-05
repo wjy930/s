@@ -1,17 +1,26 @@
 /**
- * 使用率页签：浏览器直接拉 championsbattledata.com API（CORS *，
- * 官方 Pokémon HOME 排位数据，每日快照）。
+ * 使用率页签：官方 Pokémon HOME 排位数据（championsbattledata.com，每日快照）。
+ * 种子优先（v1.1.3）：当前赛季先用打包进 App 的种子数据即时渲染（离线 /
+ * 不挂梯子也能看），后台再拉新的覆盖；网络不通时直接用种子，不报错、不空白。
  * 赛季选择器：当前赛季·当前、往届赛季 … M1（列表与当前赛季号按接口返回
  * 的 seasons 数组生成，M10 来了不用改代码）；双打/单打切换。
  * 榜单只有名次，没有每只宝可梦的使用率百分比——绝不编造百分比。
  * 点一只宝可梦看详情：招式/道具/特性/性格（带占比）、最常见能力点数
  * 分配、队友（只有名次，无占比）。数据积极缓存（会话内）。
- * 离线 / CORS 失败时给友好提示。
+ * 离线 / CORS 失败时给友好提示（有种子数据时直接显示种子，不弹错）。
  */
 
 import './usage.css'
-import { fetchUsage, fetchUsageDetail, isCorsError } from '../lib/api'
-import { loadSeedNames, zhForMany } from '../lib/names'
+import {
+  fetchUsage,
+  fetchUsageDetail,
+  isCorsError,
+  refreshUsageDetailLive,
+  refreshUsageLive,
+} from '../lib/api'
+import { loadSeedNames, resolveDexTarget, zhForMany } from '../lib/names'
+import { consumeUsageReturn, requestDexJump } from '../lib/nav-handoff'
+import { navigateTo } from '../lib/router'
 import { spriteUrl } from '../lib/pokeapi'
 import usageSpritesUrl from '../data/seed/usage-sprites.json?url'
 import {
@@ -87,11 +96,48 @@ function shareBarHtml(name: string, share: number): string {
   `
 }
 
+/** 使用率页挂载代次（见 mountUsage 里的说明：el.isConnected 不能当守卫）。 */
+let usageMountSeq = 0
+
 export function mountUsage(el: HTMLElement): void {
+  /**
+   * 挂载代次：每次切进使用率页 mountUsage 都会重跑，闭包状态（entries / season /
+   * selectedSlug…）是各次挂载私有的。异步回调（后台拉新数据、赛季号、立绘映射）
+   * 完成时若已切走，必须什么都不做——不能调本挂载的 render()，因为 render()
+   * 是往 el（#view 本体）里重写整页，会把当前页（比如刚跳过去的图鉴详情）
+   * 整页盖掉。el.isConnected 不能当守卫：el 就是 #view，永远连在文档上。
+   */
+  const myMount = ++usageMountSeq
+  /**
+   * 本挂载是否仍是当前页：代次相同且路由仍在使用率。只看代次不够——切去
+   * 图鉴不会让代次变，旧回调仍以为自己是当前挂载；只看路由也不够——
+   * 从图鉴返回会重挂载（代次变了），旧回调不能往新挂载的页面里写。
+   */
+  const isCurrentMount = () => myMount === usageMountSeq && window.location.hash === '#/usage'
+
   let season: Season = 'Current'
   let format: FormatFilter = 'double'
+  /** 从图鉴详情页返回时恢复的滚动位置（只恢复一次）。 */
+  let pendingScrollY: number | null = null
+  /** 从图鉴详情页返回：回到刚才那一行（赛季/赛制/滚动位置都恢复）。 */
+  const usageRet = consumeUsageReturn()
+  if (usageRet) {
+    season = usageRet.season
+    format = usageRet.format
+    pendingScrollY = usageRet.scrollY
+  }
+
+  /** 从图鉴返回时恢复一次滚动位置（榜单渲染完后才滚）。 */
+  const restoreScroll = () => {
+    if (pendingScrollY === null) return
+    const y = pendingScrollY
+    pendingScrollY = null
+    requestAnimationFrame(() => window.scrollTo(0, y))
+  }
   let entries: UsageEntry[] = []
   let fetchedAt: string | null = null
+  /** 当前榜单来源：live 联网新数据 / seed 打包种子数据 / unavailable 两边都没有。 */
+  let dataSource: 'live' | 'seed' | 'unavailable' | null = null
   let rankByName = new Map<string, number>()
   let selectedSlug: string | null = null
   let detail: ResolvedDetail | null = null
@@ -125,7 +171,7 @@ export function mountUsage(el: HTMLElement): void {
                 `<button type="button" class="filter-chip ${season === s ? 'active' : ''}" data-season="${s}">${seasonLabel(s)}</button>`,
             ).join('')}
           </div>
-          ${!loading && entries.length > 0 ? `<p class="usage-info">官方排位排名 · 赛季 ${seasonLabel(season)} · 共 ${entries.length} 只上榜${fetchedAt ? ` · 更新于 ${new Date(fetchedAt).toLocaleString('zh-CN', { hour12: false })}` : ''} · 数据：<a href="https://championsbattledata.com" target="_blank" rel="noreferrer">Pokémon Champions Battle Data</a></p>` : ''}
+          ${!loading && entries.length > 0 ? `<p class="usage-info">官方排位排名 · 赛季 ${seasonLabel(season)} · 共 ${entries.length} 只上榜${fetchedAt ? ` · ${dataSource === 'seed' ? `种子数据（${new Date(fetchedAt).toLocaleDateString('zh-CN')}，联网后自动更新）` : `更新于 ${new Date(fetchedAt).toLocaleString('zh-CN', { hour12: false })}`}` : ''} · 数据：<a href="https://championsbattledata.com" target="_blank" rel="noreferrer">Pokémon Champions Battle Data</a></p>` : ''}
         </div>
       </section>
 
@@ -143,13 +189,15 @@ export function mountUsage(el: HTMLElement): void {
                     .map(
                       (e) => `
                     <li>
-                      <button type="button" class="usage-row ${slugOf(e) === selectedSlug ? 'active' : ''} ${e.rank <= 3 ? 'top3' : ''}" data-slug="${escapeHtml(slugOf(e))}">
-                        <span class="usage-rank">#${e.rank}</span>
-                        ${usageSprite(e) ? `<img class="usage-sprite" src="${usageSprite(e)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : ''}
-                        <span class="usage-name">${escapeHtml(e.nameZh)}${e.nameZh !== e.nameEn ? ` <span class="member-en">${escapeHtml(e.nameEn)}</span>` : ''}</span>
-                        ${e.id ? `<span class="usage-id">#${e.id}</span>` : ''}
-                        <span class="usage-detail-link">官方详情 ›</span>
-                      </button>
+                      <div class="usage-row ${slugOf(e) === selectedSlug ? 'active' : ''} ${e.rank <= 3 ? 'top3' : ''}">
+                        <button type="button" class="usage-jump" data-jump-slug="${escapeHtml(slugOf(e))}" data-jump-id="${e.id}" aria-label="查看${escapeHtml(e.nameZh)}的图鉴">
+                          <span class="usage-rank">#${e.rank}</span>
+                          ${usageSprite(e) ? `<img class="usage-sprite" src="${usageSprite(e)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer">` : ''}
+                          <span class="usage-name">${escapeHtml(e.nameZh)}${e.nameZh !== e.nameEn ? ` <span class="member-en">${escapeHtml(e.nameEn)}</span>` : ''}</span>
+                          ${e.id ? `<span class="usage-id">#${e.id}</span>` : ''}
+                        </button>
+                        <button type="button" class="usage-detail-btn" data-slug="${escapeHtml(slugOf(e))}">官方详情 ›</button>
+                      </div>
                       ${slugOf(e) === selectedSlug
                         ? detailLoading
                           ? '<div class="usage-inline-loading"><p>正在加载使用详情……</p></div>'
@@ -183,7 +231,7 @@ export function mountUsage(el: HTMLElement): void {
     })
     el.querySelector('.usage-retry')?.addEventListener('click', () => loadRankings())
     el.querySelector('[data-refresh]')?.addEventListener('click', () => loadRankings(true))
-    el.querySelectorAll('[data-slug]').forEach((btn) => {
+    el.querySelectorAll('.usage-detail-btn').forEach((btn) => {
       btn.addEventListener('click', () => {
         const slug = (btn as HTMLElement).dataset.slug as string
         // 再点一次收起；点别的行切换到那一行下面展开。
@@ -196,6 +244,27 @@ export function mountUsage(el: HTMLElement): void {
         }
         selectedSlug = slug
         loadDetail(slug)
+      })
+    })
+    // 点宝可梦的名字 / 图跳图鉴详情页（与队伍页点队员一致），返回按钮为
+    // “← 返回使用率”，点返回回到使用率页原行位置；“官方详情”仍行内展开。
+    el.querySelectorAll('.usage-jump').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const b = btn as HTMLElement
+        const slug = b.dataset.jumpSlug ?? ''
+        const id = Number(b.dataset.jumpId ?? 0)
+        const target = await resolveDexTarget(slug)
+        // 形态 slug 解析不到时（如厄诡椪面具形态）用全国图鉴号兜底，进默认形态。
+        const speciesSlug = target?.speciesSlug ?? (id ? String(id) : '')
+        if (!speciesSlug) return
+        requestDexJump({
+          speciesSlug,
+          formKey: target?.formKey,
+          from: 'usage',
+          returnTo: null,
+          returnToUsage: { scrollY: window.scrollY, season, format },
+        })
+        navigateTo('#/dex')
       })
     })
     el.querySelectorAll('.detail-close').forEach((btn) => {
@@ -256,6 +325,7 @@ export function mountUsage(el: HTMLElement): void {
       error = null
       loading = false
       render()
+      restoreScroll()
       return
     }
     loading = true
@@ -263,14 +333,39 @@ export function mountUsage(el: HTMLElement): void {
     render()
     try {
       const { entries: list, status } = await fetchUsage(season, format, force)
+      // 已切走（比如点了跳图鉴）：别碰页面，旧挂载的状态也不写。
+      if (!isCurrentMount()) return
       entries = list
       fetchedAt = status.fetchedAt ?? null
+      dataSource = status.source
       rankByName = new Map(list.map((e) => [e.nameEn.toLowerCase(), e.rank]))
       cache.set(key, list)
       loading = false
       render()
+      restoreScroll()
+      // 种子先渲染：后台拉到新数据后再覆盖一次（仍在同一赛季/赛制才换）。
+      if (status.source === 'seed') {
+        const seasonAtCall = season
+        const formatAtCall = format
+        const live = await refreshUsageLive(season, format)
+        if (live && isCurrentMount() && season === seasonAtCall && format === formatAtCall) {
+          entries = live.entries
+          fetchedAt = live.status.fetchedAt ?? null
+          dataSource = 'live'
+          rankByName = new Map(live.entries.map((e) => [e.nameEn.toLowerCase(), e.rank]))
+          cache.set(key, live.entries)
+          render()
+        }
+      }
     } catch (e) {
       loading = false
+      // 已切走：别碰页面。
+      if (!isCurrentMount()) return
+      // 已有榜单（种子）时后台失败不弹错、不清空，直接留着种子数据看。
+      if (entries.length > 0) {
+        render()
+        return
+      }
       error = friendlyError(e)
       render()
     }
@@ -291,9 +386,26 @@ export function mountUsage(el: HTMLElement): void {
       ])
       detail = { entry, movesZh, itemsZh, abilitiesZh, naturesZh, teammatesZh }
       detailLoading = false
+      // 已切走：别碰页面。
+      if (!isCurrentMount()) return
       render()
       const detailEl = el.querySelector('.usage-detail')
       detailEl?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+      // 种子详情先渲染：后台拉到新数据后再覆盖一次（仍展开同一只才换）。
+      const live = await refreshUsageDetailLive(season, format, slug)
+      if (live && isCurrentMount() && selectedSlug === slug) {
+        const [mZh, iZh, aZh, nZh, tZh] = await Promise.all([
+          zhForMany((live.moves ?? []).map((m) => ({ kind: 'move' as const, en: m.nameZh }))),
+          zhForMany((live.items ?? []).map((m) => ({ kind: 'item' as const, en: m.nameZh }))),
+          zhForMany((live.abilities ?? []).map((m) => ({ kind: 'ability' as const, en: m.nameZh }))),
+          zhForMany((live.natures ?? []).map((m) => ({ kind: 'nature' as const, en: m.nameZh }))),
+          zhForMany((live.teammates ?? []).map((name) => ({ kind: 'species' as const, en: name }))),
+        ])
+        if (isCurrentMount() && selectedSlug === slug) {
+          detail = { entry: live, movesZh: mZh, itemsZh: iZh, abilitiesZh: aZh, naturesZh: nZh, teammatesZh: tZh }
+          render()
+        }
+      }
     } catch (e) {
       detailLoading = false
       error = friendlyError(e)
@@ -305,16 +417,16 @@ export function mountUsage(el: HTMLElement): void {
   void loadSeedNames()
   void loadUsageSpriteMap().then((m) => {
     usageSprites = m
-    if (el.isConnected) render()
+    if (isCurrentMount()) render()
   })
   // 赛季列表与当前赛季号按接口返回生成（M10 来了自动变）；先渲染兜底列表，拿到后再刷新一次。
   void getSeasonList().then((list) => {
     SEASONS = list
-    if (el.isConnected) render()
+    if (isCurrentMount()) render()
   })
   void getCurrentSeason().then((n) => {
     currentSeason = n
-    if (el.isConnected) render()
+    if (isCurrentMount()) render()
   })
   loadRankings()
 }

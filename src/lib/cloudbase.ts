@@ -4,10 +4,11 @@
  * 方案：App 直连 CloudBase 数据库，不用云函数、不部署任何东西。
  * 只用环境 ID + 匿名登录；App 内绝不放 SecretId / SecretKey。
  *
- * 数据库集合（4 个，结构与 Supabase/Worker 一致；文档字段用驼峰，
+ * 数据库集合（5 个，结构与 Supabase/Worker 一致；文档字段用驼峰，
  * 与 App 的类型一致）：
  *   feedback         留言（nickname / kind / content / deviceId / createdAt）
  *   feedback_likes   点赞（messageId / voter / createdAt，文档 ID = messageId_voter）
+ *   feedback_comments 留言评论（messageId / nickname / content / deviceId / createdAt）
  *   user_teams       玩家上传队伍（Team 全量字段，文档 ID = 队伍 id）
  *   team_copy_events 租借码复制统计（teamKey / rentalCode / deviceId / createdAt）
  *
@@ -223,4 +224,32 @@ export function logRentalCodeCopy(teamKey: string, rentalCode: string): void {
       // 统计失败（集合不存在、网络不通等）静默，不影响复制本身
     }
   })()
+}
+
+/** 批量读租借码复制次数（team_copy_events 集合）：
+ * 一次查询拉回给定 teamKey 的全部事件行，客户端按 teamKey 计数；
+ * 只给当前页有租借码的队伍查，不逐支查。失败时返回空 Map
+ * （调用方不显示次数，不报错、不写测试记录）。 */
+export async function getCopyCounts(teamKeys: string[]): Promise<Map<string, number>> {
+  const counts = new Map<string, number>()
+  if (!cloudbaseConfigured() || teamKeys.length === 0) return counts
+  try {
+    const app = await ensureCloudbaseAuth()
+    const db = app.database()
+    const res = await db
+      .collection('team_copy_events')
+      .where({ teamKey: db.command.in(teamKeys) })
+      .limit(1000)
+      .get()
+    const rows = Array.isArray(res?.data) ? res.data : []
+    for (const row of rows) {
+      const k = typeof row?.teamKey === 'string' ? row.teamKey : ''
+      if (!k) continue
+      counts.set(k, (counts.get(k) ?? 0) + 1)
+    }
+  } catch {
+    // 读不到（集合不存在、网络不通）时返回空，调用方不显示次数
+    return new Map()
+  }
+  return counts
 }

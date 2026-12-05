@@ -82,6 +82,49 @@ export const TYPE_COLORS: Record<string, string> = {
 
 export const TYPE_GREY = '#8d99a6'
 
+/**
+ * 属性徽标深色（药丸左半图标底盘）：宝冠军色板每色加深一档，
+ * 白色字形图标贴在上面，与右半属性色底盘区分（参考图样式，v1.1.3）。
+ */
+export const TYPE_COLORS_DARK: Record<string, string> = {
+  normal: '#737373',
+  fire: '#d14e1e',
+  water: '#1473d6',
+  electric: '#c9a800',
+  grass: '#2f8f18',
+  ice: '#17a9d1',
+  fighting: '#d98200',
+  poison: '#7a37a6',
+  ground: '#8a5f2b',
+  flying: '#5f9fe0',
+  psychic: '#e04367',
+  bug: '#7c811c',
+  rock: '#a29d68',
+  ghost: '#553356',
+  dragon: '#3f4cb3',
+  dark: '#383232',
+  steel: '#4d8fb8',
+  fairy: '#d97ad9',
+}
+
+function escAttr(s: string): string {
+  return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
+}
+
+/**
+ * 属性徽标（圆角药丸，参考图样式，全 App 统一）：
+ * 左半白色属性图标（深色底盘）+ 右半白色中文属性名（属性色底盘），
+ * 整个药丸就是徽标，药丸外不再套框、加底色。图标加载失败时左半隐藏，
+ * 只剩名字段（仍是药丸，不出破图）。
+ * mult：弱点/抗性组用的倍率（如 ×2），以纯文字跟在药丸后面。
+ */
+export function typePillHtml(typeEn: string, mult?: number): string {
+  const zh = TYPE_ZH[typeEn] ?? typeEn
+  const bg = TYPE_COLORS[typeEn] ?? '#888888'
+  const dark = TYPE_COLORS_DARK[typeEn] ?? '#666666'
+  return `<span class="type-pill" style="--tc:${bg};--tcd:${dark}"><span class="type-pill-ico"><img src="${OPGG_TYPE_ICON(typeEn)}" width="12" height="12" alt="" loading="lazy" decoding="async" onerror="this.parentElement.style.display='none'"></span><span class="type-pill-name">${escAttr(zh)}</span></span>${mult !== undefined ? `<span class="type-pill-mult">×${mult}</span>` : ''}`
+}
+
 export const TYPE_EN_LIST: string[] = TYPES.map((t) => t.en)
 
 /** 攻击方属性 → 2 倍 / 0.5 倍 / 无效的防守方属性（第九世代标准相克表）。 */

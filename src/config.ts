@@ -5,12 +5,14 @@
  * 环境 ID 不是密钥，可写进代码；App 内绝不放 SecretId / SecretKey。
  */
 
-export const APP_VERSION = '1.1.2'
+export const APP_VERSION = '1.1.3'
 
 /** 腾讯云开发 CloudBase 环境 ID（免费环境，控制台 → 环境总览可查）。 */
 export const CLOUDBASE_ENV_ID = 'liberal-jay-d1gzr6ef1638e7107'
 
 export const AUTHOR_GITHUB = 'https://github.com/wjy930'
+/** 开源仓库（Star 入口跳这里；更新检查也走这个仓库的 Release）。 */
+export const REPO_URL = 'https://github.com/wjy930/s'
 export const AUTHOR_WECHAT_ID = '' // 用户提供微信号后填入
 export const AUTHOR_DOUYIN_ID = '' // 用户提供抖音号后填入
 
