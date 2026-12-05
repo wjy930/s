@@ -585,7 +585,7 @@ export function mountDex(el: HTMLElement): void {
     const genderText =
       b.gender.kind === 'none'
         ? '无性别'
-        : `♂ ${fmtPct(b.gender.malePct)}% / ♀ ${fmtPct(b.gender.femalePct)}%`
+        : `<span class="dex-gender"><span class="dex-gender-badge dex-gender-male">♂</span>${fmtPct(b.gender.malePct)}%</span> / <span class="dex-gender"><span class="dex-gender-badge dex-gender-female">♀</span>${fmtPct(b.gender.femalePct)}%</span>`
     const legendText = [b.isLegendary ? '传说宝可梦' : '', b.isMythical ? '幻之宝可梦' : '']
       .filter(Boolean)
       .join(' · ')
@@ -687,7 +687,7 @@ export function mountDex(el: HTMLElement): void {
             .join('')}
           ${
             form.hasShiny
-              ? `<button type="button" class="dex-shiny-btn ${shiny ? 'active' : ''}" id="dexShinyBtn">闪光</button>`
+              ? `<button type="button" class="dex-shiny-btn ${shiny ? 'active' : ''}" id="dexShinyBtn"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M9 7 L10 13 L16 14 L10 15 L9 21 L8 15 L2 14 L8 13 Z M16 4 L16.6 7.4 L20 8 L16.6 8.6 L16 12 L15.4 8.6 L12 8 L15.4 7.4 Z"/></svg>闪光</button>`
               : ''
           }
         </div>

@@ -19,7 +19,13 @@ import {
   type ChangelogEntry,
 } from './lib/changelog'
 import { navigateTo } from './lib/router'
-import { isAuthorUnlocked, lockAuthor, verifyAuthorPassword } from './lib/author'
+import { isAuthorUnlocked, getAuthorPassphrase, lockAuthor, verifyAuthorPassword } from './lib/author'
+import {
+  AUTHOR_MESSAGE_MAX,
+  AUTHOR_MESSAGE_PLACEHOLDER,
+  getAuthorMessage,
+  saveAuthorMessage,
+} from './lib/author-message'
 import { getThemePreference, setThemePreference, type ThemePreference } from './lib/theme'
 
 function esc(s: string): string {
@@ -307,6 +313,13 @@ export function mountAbout(el: HTMLElement): void {
         <button type="button" id="aboutFeedback" class="secondary">留言板</button>
       </div>
     </section>
+    <section class="card" id="aboutAuthorMessage">
+      <div class="author-message-head">
+        <h2>作者的话</h2>
+        ${isAuthorUnlocked() ? '<button type="button" class="secondary author-message-edit-btn">编辑</button>' : ''}
+      </div>
+      <p class="author-message-text author-message-empty">加载中……</p>
+    </section>
     <section class="card">
       <h2>数据来源</h2>
       <p>队伍配置：MetaPulse / poch.ms / pokemonchamp.club；使用率：Pokémon HOME 官方排位数据（championsbattledata.com）；图鉴：PokeAPI；属性图标：本地内置。</p>
@@ -318,4 +331,142 @@ export function mountAbout(el: HTMLElement): void {
   `
   el.querySelector('#aboutDonate')?.addEventListener('click', openDonateModal)
   el.querySelector('#aboutFeedback')?.addEventListener('click', () => navigateTo('#/feedback'))
+  renderAuthorMessageSection(el)
+}
+
+/**
+ * “作者的话”一栏（v1.1.5）：读云开发 author_message/author-words，公开可读；
+ * 未写过 / 读不到时显示占位文案。作者解锁后出“编辑”按钮，点开是多行文本框 +
+ * 保存，保存走 setAuthorMessage 云函数（服务端验口令）。
+ * window 上只绑一个 author:changed 监听，回调指向最近一次挂载的刷新函数
+ * （与留言板同款做法；挂载不存在时调用旧闭包只会操作已脱离的 DOM）。
+ */
+let currentRefreshAuthorMessage: (() => void) | null = null
+let authorMessageChangedBound = false
+
+function bindAuthorMessageChanged(): void {
+  if (authorMessageChangedBound) return
+  authorMessageChangedBound = true
+  window.addEventListener('author:changed', () => {
+    currentRefreshAuthorMessage?.()
+  })
+}
+
+/** 管理操作拿口令：内存里有刚验证过的口令直接用，没有就再弹一次口令框。 */
+function runAuthorMessageWithPassword(fn: (pw: string) => Promise<void>): void {
+  const cached = getAuthorPassphrase()
+  if (cached) {
+    void fn(cached)
+    return
+  }
+  openAuthorVerifyModal(() => {
+    const pw = getAuthorPassphrase()
+    if (pw) void fn(pw)
+  }, true)
+}
+
+function renderAuthorMessageSection(root: HTMLElement): void {
+  const section = root.querySelector<HTMLElement>('#aboutAuthorMessage')
+  if (!section) return
+  bindAuthorMessageChanged()
+
+  /** 当前文案（null = 未写过 / 读不到）；编辑态与草稿只活在本次挂载。 */
+  let message: string | null = null
+  let loaded = false
+  let editing = false
+  let draft = ''
+  let saving = false
+
+  const refresh = (): void => {
+    // 作者身份变化时重画编辑按钮（本机验证/退出后，关于页不重挂载也跟上）。
+    render()
+  }
+  currentRefreshAuthorMessage = refresh
+
+  const render = (): void => {
+    const head = section.querySelector('.author-message-head') as HTMLElement | null
+    if (head) {
+      head.innerHTML = `<h2>作者的话</h2>${
+        isAuthorUnlocked()
+          ? '<button type="button" class="secondary author-message-edit-btn">编辑</button>'
+          : ''
+      }`
+      head
+        .querySelector('.author-message-edit-btn')
+        ?.addEventListener('click', () => {
+          editing = true
+          draft = message ?? ''
+          render()
+          section.querySelector<HTMLTextAreaElement>('.author-message-input')?.focus()
+        })
+    }
+    const body = section.querySelector<HTMLElement>('.author-message-body')
+    if (!body) return
+    if (!loaded) {
+      body.innerHTML = '<p class="author-message-text author-message-empty">加载中……</p>'
+      return
+    }
+    if (editing) {
+      body.innerHTML = `
+        <textarea class="author-message-input" rows="4" maxlength="${AUTHOR_MESSAGE_MAX}" placeholder="写点什么…">${esc(draft)}</textarea>
+        <div class="author-message-foot">
+          <span class="author-message-count">${draft.length}/${AUTHOR_MESSAGE_MAX}</span>
+          <span class="author-message-error" role="alert"></span>
+          <button type="button" class="secondary author-message-cancel-btn">取消</button>
+          <button type="button" class="author-message-save-btn" ${saving ? 'disabled' : ''}>${saving ? '保存中…' : '保存'}</button>
+        </div>`
+      const input = body.querySelector<HTMLTextAreaElement>('.author-message-input')
+      const count = body.querySelector<HTMLElement>('.author-message-count')
+      const errorEl = body.querySelector<HTMLElement>('.author-message-error')
+      input?.addEventListener('input', () => {
+        draft = input.value
+        if (count) count.textContent = `${draft.length}/${AUTHOR_MESSAGE_MAX}`
+      })
+      body.querySelector('.author-message-cancel-btn')?.addEventListener('click', () => {
+        editing = false
+        render()
+      })
+      body.querySelector('.author-message-save-btn')?.addEventListener('click', () => {
+        if (saving) return
+        const text = draft.trim()
+        runAuthorMessageWithPassword(async (pw) => {
+          saving = true
+          render()
+          try {
+            await saveAuthorMessage(text, pw)
+            message = text || null
+            editing = false
+            saving = false
+            render()
+          } catch (e) {
+            saving = false
+            render()
+            const err = body.querySelector<HTMLElement>('.author-message-error')
+            if (err) err.textContent = e instanceof Error ? e.message : '保存失败'
+          }
+        })
+      })
+      return
+    }
+    body.innerHTML =
+      message === null
+        ? `<p class="author-message-text author-message-empty">${AUTHOR_MESSAGE_PLACEHOLDER}</p>`
+        : `<p class="author-message-text">${esc(message)}</p>`
+  }
+
+  // 初始结构：标题行 + 正文容器，随后异步读云开发。
+  section.innerHTML = `
+    <div class="author-message-head"></div>
+    <div class="author-message-body"></div>`
+  render()
+  void getAuthorMessage()
+    .then((text) => {
+      message = text
+      loaded = true
+      render()
+    })
+    .catch(() => {
+      loaded = true
+      render()
+    })
 }

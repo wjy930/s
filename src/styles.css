@@ -23,7 +23,7 @@
   --gold-soft: #fdf6e3; /* 金色浅底（选中行高亮） */
 
   /* 语义浅底与文字（深色模式另有取值；不要在组件里再写死色值） */
-  --chrome-bg: rgb(255 255 255 / 0.95); /* 顶栏胶囊 / 悬浮按钮半透明实底 */
+  --chrome-bg: #ffffff; /* 顶栏胶囊 / 悬浮按钮全不透明实底（v1.1.5：0.95 半透明透底色让顶栏发虚，改实底） */
   --warn-soft: #fff7e6; /* 琥珀提醒浅底 */
   --warn-text: #9a6700; /* 琥珀提醒文字 */
   --ok-soft: #e7f8ef; /* 绿色成功浅底 */
@@ -34,8 +34,10 @@
   --source-purple: #6d28d9; /* 来源徽标紫 */
   --source-green: #15803d; /* 来源徽标绿 */
   --teal: #0d9488; /* 青色标题（图鉴抗性） */
+  --gender-male: #2f80ed; /* 性别徽章 ♂ 蓝圆底（数据色，亮暗模式不变） */
+  --gender-female: #e5484d; /* 性别徽章 ♀ 红圆底（数据色，亮暗模式不变） */
   --nav-muted: #68707c; /* 顶栏未选中链接文字 */
-  --brand-glow: 0 2px 8px rgb(232 56 42 / 0.35); /* 品牌选中态辉光 */
+  --brand-glow: 0 1px 2px rgb(232 56 42 / 0.25); /* 品牌选中态微阴影（v1.1.5：原 0 2px 8px 红光晕模糊半径太大，选中格边缘发毛，改极淡小阴影） */
 
   /* 尺寸令牌 */
   --radius-card: 18px;
@@ -76,7 +78,7 @@
   --danger: #ef4444;
   --gold: #f2b33d;
   --gold-soft: #33270a;
-  --chrome-bg: rgb(28 31 36 / 0.95);
+  --chrome-bg: #1c1f24;
   --warn-soft: #33270a;
   --warn-text: #f0b429;
   --ok-soft: #0f2e1c;
@@ -88,7 +90,7 @@
   --source-green: #4ade80;
   --teal: #2dd4bf;
   --nav-muted: #a9adb6;
-  --brand-glow: 0 2px 8px rgb(232 56 42 / 0.2);
+  --brand-glow: 0 1px 2px rgb(232 56 42 / 0.2);
   --shadow-card: 0 1px 3px rgb(0 0 0 / 0.5), 0 4px 12px rgb(0 0 0 / 0.35);
   --shadow-float: 0 4px 16px rgb(0 0 0 / 0.55);
   --glass-bg: rgb(28 31 36 / 0.78);
@@ -163,10 +165,11 @@ body {
   align-items: center;
 }
 
-/* 顶部胶囊导航：6 格（5 个页签 + 更多），半透明实底（v1.1.2 起不再用
+/* 顶部胶囊导航：6 格（5 个页签 + 更多），全不透明实底（v1.1.2 起不再用
  * backdrop-filter：sticky 顶栏带 22px 磨砂是全 App 滚动卡顿的主因，
  * 6 倍 CPU 节流实测：磨砂开时 24.2% 帧超 34ms，去掉后 0.7%，外观
- * 几乎不变——0.95 白底 + 边框 + 阴影仍是胶囊质感）。 */
+ * 几乎不变——实底 + 边框 + 阴影仍是胶囊质感；v1.1.5 再把 0.95 半透明
+ * 改成全不透明：半透明透底色会让顶栏图标文字发虚、选中格光晕发毛）。 */
 .topnav {
   flex: 1;
   min-width: 0;
@@ -571,6 +574,80 @@ a:focus-visible {
 .btn-row button {
   flex: 1;
 }
+
+/* ---------- “作者的话”（v1.1.5，关于页） ---------- */
+
+.author-message-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.author-message-head h2 {
+  margin: 0;
+}
+
+.author-message-edit-btn {
+  min-height: 32px;
+  padding: 0 12px;
+  font-size: 13px;
+  flex: none;
+}
+
+.card p.author-message-text {
+  color: var(--text);
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.card p.author-message-text.author-message-empty {
+  color: var(--muted);
+}
+
+.author-message-input {
+  width: 100%;
+  min-height: 96px;
+  margin-top: 8px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-input);
+  background: var(--card);
+  color: var(--text);
+  font: inherit;
+  font-size: 14px;
+  line-height: 1.6;
+  resize: vertical;
+}
+
+.author-message-foot {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.author-message-count {
+  color: var(--muted);
+  font-size: 12px;
+  flex: none;
+}
+
+.author-message-error {
+  color: var(--danger);
+  font-size: 13px;
+  flex: 1;
+  min-width: 0;
+}
+
+.author-message-foot .author-message-cancel-btn,
+.author-message-foot .author-message-save-btn {
+  min-height: 36px;
+  padding: 0 14px;
+  font-size: 13px;
+  flex: none;
+}
+
 
 /* ---------- 液态玻璃（仅瞬时浮层：更多菜单、弹窗） ----------
  * 滚动时可见的铬层（顶部导航、悬浮按钮）不再用 backdrop-filter：

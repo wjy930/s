@@ -297,8 +297,8 @@
   }
 }
 
-/* 悬浮按钮：白底透红字、半透明实底（v1.1.2 起不用 backdrop-filter：
- * fixed 元素带磨砂同样拖慢滚动帧率；0.95 白底外观几乎不变）。 */
+/* 悬浮按钮：白底透红字、全不透明实底（v1.1.2 起不用 backdrop-filter：
+ * fixed 元素带磨砂同样拖慢滚动帧率；v1.1.5 随顶栏一并改实底）。 */
 .dex-fab {
   background: var(--chrome-bg);
   color: var(--brand);
@@ -351,11 +351,53 @@
   background: var(--bg);
   color: var(--text);
   border: none;
+  /* 图标 + 文字横排居中：官方闪光标记（两颗四角星）走 currentColor，
+   * 未选中跟文字灰、选中跟金底深字，亮暗模式都对。 */
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.dex-shiny-btn svg {
+  width: 15px;
+  height: 15px;
+  flex: none;
 }
 
 .dex-shiny-btn.active {
   background: var(--gold);
   color: #5c3d00;
+}
+
+/* 性别比例徽章：游戏官方样式，符号进彩色圆底（♂ 蓝、♀ 红），
+ * 白字符号是纯文本字符不是 emoji；无性别保持文字不动。 */
+.dex-gender {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+}
+
+.dex-gender-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  color: #fff;
+  font-size: 12px;
+  font-weight: 800;
+  line-height: 1;
+  flex: none;
+}
+
+.dex-gender-male {
+  background: var(--gender-male);
+}
+
+.dex-gender-female {
+  background: var(--gender-female);
 }
 
 .dex-weak-grid {

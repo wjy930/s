@@ -31,41 +31,41 @@ const BALL_RATE_ZH = {
   'master-ball': '必定捕获',
   'premier-ball': '×1',
   'heal-ball': '×1，捕获后回复 HP 与异常状态',
-  'net-ball': '水 / 虫属性 ×3，其他 ×1',
-  'nest-ball': '等级越低越高，最高 ×3.9（等级 30+ 时 ×1）',
+  'net-ball': '水 / 虫属性 ×3.5，其他 ×1',
+  'nest-ball': '等级越低越高，最高 ×4（等级 30+ 时 ×1）',
   'dive-ball': '水中 / 钓鱼时 ×3.5，其他 ×1',
-  'dusk-ball': '夜晚或洞穴 ×3.5，其他 ×1',
-  'timer-ball': '首回合 ×1.1，每回合 +0.1，最高 ×4（第 30 回合）',
+  'dusk-ball': '夜晚或洞穴 ×3，其他 ×1',
+  'timer-ball': '首回合 ×1.3，每回合 +0.3，最高 ×4（10 回合后）',
   'quick-ball': '第 1 回合 ×5，之后 ×1',
-  'repeat-ball': '已登记的宝可梦 ×3，其他 ×1',
+  'repeat-ball': '已登记的宝可梦 ×3.5，其他 ×1',
   'luxury-ball': '×1，捕获后亲密度提升更快',
   'cherish-ball': '×1',
-  'dream-ball': '×1（梦世界入口森林内必定捕获）',
+  'dream-ball': '睡眠时 ×4，其他 ×1',
   'beast-ball': '究极异兽 ×5，其他 ×0.1',
-  'park-ball': '×1（狩猎地带专用）',
+  'park-ball': '必定捕获（伙伴公园专用）',
   'safari-ball': '×1.5（狩猎地带）',
   'sport-ball': '×1.5（捕虫大赛）',
   'fast-ball': '速度种族值 ≥100 ×4，其他 ×1',
-  'level-ball': '对方等级 ≤ 己方一半 ×8，≤ 己方 ×4，< 己方 ×2，否则 ×1',
-  'lure-ball': '钓鱼遇到的宝可梦 ×3，其他 ×1',
-  'heavy-ball': '体重 ≥300kg +30，200–299kg +20，<100kg −20（捕获率修正，非倍率）',
+  'level-ball': '对方等级 ≤ 己方四分之一 ×8，≤ 己方一半 ×4，< 己方 ×2，否则 ×1',
+  'lure-ball': '钓鱼 / 水中时 ×4，其他 ×1',
+  'heavy-ball': '体重 ≥400kg +40，300–399kg +30，200–299kg +20，<100kg −20（捕获率修正，非倍率）',
   'love-ball': '同种异性 ×8，其他 ×1',
-  'friend-ball': '×1，捕获后亲密度初始 200',
+  'friend-ball': '×1，捕获后友好度初始 150',
   'moon-ball': '能用月之石进化的宝可梦 ×4，其他 ×1',
   'strange-ball': '×1（传送专用球）',
   // 传说：阿尔宙斯球（PokeAPI 没有 effect 文本；倍率按游戏内数据）：
-  // lapoke/lagreat/laultra 与主系列同倍率；飞羽/飞翼/飞梭只改飞行距离不改倍率；
-  // 沉重/超重/巨重按体重加成、投掷距离递减；起源球为起源形态专用；奇异球为传送专用。
-  'lapoke-ball': '×1',
+  // lapoke ×0.75、laultra ×2.25（与主系列不同）；飞羽/飞翼/飞梭对战中与飞在空中时倍率不同；
+  // 沉重/超重/巨重对睡着、进食、背袭的宝可梦有加成，投掷距离递减；起源球必定捕获；奇异球为传送专用。
+  'lapoke-ball': '×0.75',
   'lagreat-ball': '×1.5',
-  'laultra-ball': '×2',
-  'laheavy-ball': '体重越重越容易（投掷距离短）',
-  'laleaden-ball': '体重越重越容易（比沉重球更重，距离更短）',
-  'lagigaton-ball': '体重越重越容易（最重，距离最短）',
-  'lafeather-ball': '×1（飞得更远，适合远处或空中的宝可梦）',
-  'lawing-ball': '×1（比飞羽球飞得更远）',
-  'lajet-ball': '×1（飞得最远，适合高空中的宝可梦）',
-  'laorigin-ball': '×1（起源形态专用）',
+  'laultra-ball': '×2.25',
+  'laheavy-ball': '对战中 ×1，睡着 / 进食 / 背袭时 ×1.25（投掷距离短）',
+  'laleaden-ball': '对战中 ×1.75，睡着 / 进食 / 背袭时 ×2（比沉重球更重，距离更短）',
+  'lagigaton-ball': '对战中 ×2.5，睡着 / 进食 / 背袭时 ×2.75（最重，距离最短）',
+  'lafeather-ball': '对战中 ×0.5，飞在空中时 ×1.25（飞得更远）',
+  'lawing-ball': '对战中 ×1.25，飞在空中时 ×2（比飞羽球飞得更远）',
+  'lajet-ball': '对战中 ×2，飞在空中时 ×2.75（飞得最远）',
+  'laorigin-ball': '必定捕获（起源形态专用）',
   'lastrange-ball': '×1（传送专用，非投掷）',
 }
 
@@ -173,12 +173,11 @@ for (const slug of slugs) {
     en: enName,
     zh: zhName,
     pinyin: toPinyin(zhName),
-    sprite: d.sprites?.default
-      ? d.sprites.default.replace(
-          'https://raw.githubusercontent.com/PokeAPI/sprites/master/',
-          'https://cdn.jsdelivr.net/gh/PokeAPI/sprites@master/',
-        )
-      : '',
+    // 球图本地化（v1.1.5）：像素原图 30px 全部下到 public/balls/ 随包发布、
+    // SW 预取缓存，不再走 jsDelivr（安卓 WebView 在国内拉不到 jsDelivr，
+    // 与 v1.1.5 道具图标本地化同理；高清球图源不可靠、未换）。PokeAPI 的
+    // sprites.default 只用来确认该球确有道具图，输出一律走本地同源路径。
+    sprite: d.sprites?.default ? `/balls/${slug}.png` : '',
     cost: typeof d.cost === 'number' && d.cost > 0 ? d.cost : null,
     rate,
     desc,
