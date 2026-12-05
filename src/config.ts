@@ -5,7 +5,7 @@
  * 环境 ID 不是密钥，可写进代码；App 内绝不放 SecretId / SecretKey。
  */
 
-export const APP_VERSION = '1.1.1'
+export const APP_VERSION = '1.1.2'
 
 /** 腾讯云开发 CloudBase 环境 ID（免费环境，控制台 → 环境总览可查）。 */
 export const CLOUDBASE_ENV_ID = 'liberal-jay-d1gzr6ef1638e7107'

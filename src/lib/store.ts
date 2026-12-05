@@ -1,14 +1,12 @@
 /**
- * 本地存储：收藏、最近页签、图鉴滚动/筛选状态。
+ * 本地存储：收藏。
  * 全部 JSON 安全（try/catch），损坏数据直接丢弃不抛错。
+ * 注意：页签 / 图鉴浏览状态不持久化——v1.1.2 起退出重进永远从初始状态进，
+ * 上次的页签、路由、世代、搜索、展开详情一律不恢复。
  */
-
-type TabId = 'teams' | 'usage' | 'dex' | 'calculator' | 'reference'
 
 const KEYS = {
   favorites: 'pca:favorites',
-  lastTab: 'pca:lastTab',
-  dexState: 'pca:dexState',
 } as const
 
 function readJson<T>(key: string): T | null {
@@ -48,32 +46,4 @@ export function toggleFavorite(id: string): string[] {
 
 export function isFavorite(id: string): boolean {
   return getFavorites().includes(id)
-}
-
-/** 上次打开的页签（main.ts 路由恢复用）。 */
-export function getLastTab(): TabId | null {
-  const tab = readJson<TabId>(KEYS.lastTab)
-  return tab && ['teams', 'usage', 'dex', 'calculator', 'reference'].includes(tab)
-    ? tab
-    : null
-}
-
-export function setLastTab(tab: TabId): void {
-  writeJson(KEYS.lastTab, tab)
-}
-
-/** 图鉴页的滚动位置与筛选条件（由 dex 页签读写）。 */
-export interface DexState {
-  scrollY?: number
-  query?: string
-  generation?: number
-  typeFilter?: string
-}
-
-export function getDexState(): DexState {
-  return readJson<DexState>(KEYS.dexState) ?? {}
-}
-
-export function setDexState(state: DexState): void {
-  writeJson(KEYS.dexState, state)
 }

@@ -27,15 +27,12 @@
   color: #fff;
 }
 
-/* 液态玻璃：分段控件只做轻度玻璃化（卡片内，效果以半透明底 + 内高光为主）。 */
-@supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-  .teams-segmented {
-    background: var(--glass-bg-soft);
-    -webkit-backdrop-filter: blur(12px) saturate(160%);
-    backdrop-filter: blur(12px) saturate(160%);
-    border: 1px solid var(--glass-border);
-    box-shadow: var(--glass-highlight);
-  }
+/* 分段控件：半透明实底（v1.1.2 起不用 backdrop-filter：底下是白卡，
+ * 磨砂看不出区别还占性能）。 */
+.teams-segmented {
+  background: var(--glass-bg-soft);
+  border: 1px solid var(--glass-border);
+  box-shadow: var(--glass-highlight);
 }
 
 .teams-toolbar-row {
@@ -405,11 +402,28 @@
   border: none;
   background: transparent;
   border-radius: 0;
+  font: inherit;
+  color: inherit;
   font-size: 11px;
   font-weight: 600;
   text-align: center;
   overflow-wrap: anywhere;
   line-height: 1.3;
+  cursor: pointer;
+}
+
+/* 展开后队员详情块的头像 + 名字：点它跳图鉴详情页（与卡片队员行一致）。 */
+.member-detail-jump {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: none;
+  padding: 0;
+  cursor: pointer;
+  text-align: left;
 }
 
 .member-sprite {

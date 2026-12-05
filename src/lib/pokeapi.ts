@@ -848,6 +848,11 @@ function translateFormSuffix(key: string, species: string): string | undefined {
 }
 
 async function fetchAbilityZh(nameEn: string): Promise<string | undefined> {
+  // 先查内置种子表（315 个官方特性全有中文名，瞬时、离线可用）；
+  // 种子里没有才实时请求 PokeAPI——原来每只特性都要单独请求一次，
+  // 图鉴详情打开要多等 2–3 个来回，是点开详情卡顿的主因之一（v1.1.2）。
+  const seedZh = getSeedAbilityDetail(nameEn)?.zh
+  if (seedZh) return seedZh
   try {
     const ability = await fetchJson<ApiAbility>(`${BASE}/ability/${nameEn}/`)
     const zh = pickZhName(ability.names)
@@ -858,12 +863,22 @@ async function fetchAbilityZh(nameEn: string): Promise<string | undefined> {
   }
 }
 
+/** 图鉴详情内存缓存：同一只宝可梦来回点开不再重新请求（会话内有效）。 */
+const detailCache = new Map<string, DexDetail>()
+
 export async function getPokemonDetail(
   nameOrId: string | number,
 ): Promise<DexDetail> {
   const key =
     typeof nameOrId === 'number' ? String(nameOrId) : toSlug(String(nameOrId))
-  const species = await fetchJson<ApiSpecies>(`${BASE}/pokemon-species/${key}/`)
+  const cached = detailCache.get(key)
+  if (cached) return cached
+  // 特性中文名种子表与种族请求并行预热：fetchAbilityZh 先查种子，
+  // 表没加载好时它会回落网络请求，所以这里先并行拉一次。
+  const [species] = await Promise.all([
+    fetchJson<ApiSpecies>(`${BASE}/pokemon-species/${key}/`),
+    loadSeedAbilityDetails().catch(() => ({})),
+  ])
   const nameZh = pickZhName(species.names)
   if (nameZh) rememberZhName(species.name, nameZh)
   // 属：优先简体中文（zh-hans），没有再回落繁体（zh-hant）。
@@ -920,7 +935,7 @@ export async function getPokemonDetail(
 
   const defaultFormKey =
     species.varieties.find((v) => v.is_default)?.pokemon.name ?? forms[0]?.key ?? key
-  return {
+  const detail: DexDetail = {
     id: species.id,
     nameEn: displaySpeciesName(species.name),
     nameZh,
@@ -928,6 +943,9 @@ export async function getPokemonDetail(
     forms,
     defaultFormKey,
   }
+  detailCache.set(key, detail)
+  detailCache.set(String(species.id), detail)
+  return detail
 }
 
 export function displayAbilityName(slug: string): string {

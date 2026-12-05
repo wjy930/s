@@ -2,7 +2,7 @@ import './styles.css'
 import { Capacitor } from '@capacitor/core'
 import { StatusBar } from '@capacitor/status-bar'
 import { registerSW } from './pwa'
-import { getLastTab, setLastTab } from './lib/store'
+import { navigateTo } from './lib/router'
 import { loadSeedNames } from './lib/names'
 import { checkForUpdate } from './lib/update'
 import { maybeShowChangelogModal, mountAbout, openMoreSheet } from './more'
@@ -90,7 +90,7 @@ topnav.appendChild(moreBtn)
 function tabFromHash(): TabId {
   const hash = window.location.hash.replace(/^#\/?/, '')
   const found = TABS.find((t) => t.id === hash)
-  return found ? found.id : getLastTab() ?? DEFAULT_TAB
+  return found ? found.id : DEFAULT_TAB
 }
 
 function render(): void {
@@ -118,7 +118,6 @@ function render(): void {
   }
   const id = tabFromHash()
   const tab = TABS.find((t) => t.id === id) ?? TABS[0]
-  setLastTab(tab.id)
   document
     .querySelectorAll<HTMLElement>('[data-tab]')
     .forEach((el) => el.classList.toggle('active', el.dataset.tab === tab.id))
@@ -157,10 +156,22 @@ setTimeout(() => maybeShowChangelogModal(), 500)
 
 window.addEventListener('hashchange', render)
 
-// First load: if there is no hash, restore the last tab (or the default).
-if (!window.location.hash) {
-  const last = getLastTab()
-  window.location.hash = `#/${last ?? DEFAULT_TAB}`
+// 切到后台再回来：重置到初始状态（v1.1.2）。
+// APK 的 WebView 切后台不销毁页面，不处理的话回来还停在旧页面。
+let wasHidden = false
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) {
+    wasHidden = true
+    return
+  }
+  if (!wasHidden) return
+  wasHidden = false
+  navigateTo('#/teams')
+})
+
+// 首次打开永远从队伍页进：上次的页签 / 路由不恢复（v1.1.2）。
+if (window.location.hash !== '#/teams') {
+  window.location.hash = '#/teams'
 } else {
   render()
 }

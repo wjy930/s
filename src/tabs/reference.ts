@@ -43,7 +43,7 @@ function typeIconHtml(typeEn: string, zh: string, size = 26): string {
   const bg = TYPE_COLORS[typeEn] ?? TYPE_GREY
   const glyph = Math.round(size * 0.68)
   const fontSize = size <= 16 ? 8 : 10
-  return `<span class="ref-type-icon on" style="width:${size}px;height:${size}px;background:${bg}"><img src="https://s-stats-platform-cdn.op.gg/pokemon/images/type/${typeEn}.svg" width="${glyph}" height="${glyph}" alt="" loading="lazy" onerror="this.style.display='none';this.nextElementSibling.style.display='flex'"><span class="ref-type-fallback" style="font-size:${fontSize}px">${esc(zh)}</span></span>`
+  return `<span class="ref-type-icon on" style="width:${size}px;height:${size}px;background:${bg}"><img src="https://s-stats-platform-cdn.op.gg/pokemon/images/type/${typeEn}.svg" width="${glyph}" height="${glyph}" alt="" loading="lazy" decoding="async" onerror="this.style.display='none';this.nextElementSibling.style.display='flex'"><span class="ref-type-fallback" style="font-size:${fontSize}px">${esc(zh)}</span></span>`
 }
 
 /** 汇总组条目：只留官方属性图标（与选择器同尺寸 26px）+ 属性名，不套背景框。 */
@@ -57,7 +57,7 @@ function typeSummaryChipHtml(typeEn: string, zh: string): string {
  * 异常状态=火焰宝珠、天气=炽热岩石、场地=地形扩展器、道具列表=生命宝珠、规则速记=精灵球。
  */
 function itemIconHtml(slug: string, alt: string): string {
-  return `<span class="ref-section-icon-wrap"><img class="ref-section-icon" src="https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/items/${slug}.png" alt="${esc(alt)}" loading="lazy" onerror="this.style.display='none'"></span>`
+  return `<span class="ref-section-icon-wrap"><img class="ref-section-icon" src="https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/items/${slug}.png" alt="${esc(alt)}" loading="lazy" decoding="async" onerror="this.style.display='none'"></span>`
 }
 
 /** 道具图 slug：英文名小写、空格转连字符（PokeAPI sprites 仓库命名）。
@@ -192,7 +192,7 @@ export function mountReference(el: HTMLElement): void {
         <thead><tr><th>道具</th><th>效果</th></tr></thead>
         <tbody>
           ${REAL_HELD_ITEMS.map(
-            (it) => `<tr><td><span class="ref-item-cell"><img class="ref-item-icon" src="https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/items/${itemSlug(it.en)}.png" alt="${esc(it.zh)}" loading="lazy" onerror="this.style.display='none'"><span><strong>${esc(it.zh)}</strong><br><span class="ref-note">${esc(it.en)}</span></span></span></td><td>${esc(it.desc)}</td></tr>`,
+            (it) => `<tr><td><span class="ref-item-cell"><img class="ref-item-icon" src="https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/items/${itemSlug(it.en)}.png" alt="${esc(it.zh)}" loading="lazy" decoding="async" onerror="this.style.display='none'"><span><strong>${esc(it.zh)}</strong><br><span class="ref-note">${esc(it.en)}</span></span></span></td><td>${esc(it.desc)}</td></tr>`,
           ).join('')}
         </tbody>
       </table>

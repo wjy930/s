@@ -15,7 +15,7 @@
 import namesUrl from '../data/seed/names.json?url'
 import zhCacheUrl from '../data/seed/_zh-name-cache.json?url'
 import allSpeciesNamesUrl from '../data/seed/all-species-names.json?url'
-import { displayMoveName, importPinyin, importZhNames } from './pokeapi'
+import { displayMoveName, getAllSpecies, importPinyin, importZhNames } from './pokeapi'
 import { DEX_MOVE_ZH } from './reference-data'
 
 export interface RankedName {
@@ -244,4 +244,142 @@ export async function zhForMany(
   })
   await Promise.all(workers)
   return results
+}
+
+/* ------------------------------------------------------------------ */
+/* 队员名 → 图鉴目标（v1.1.2：队伍页点队员跳图鉴详情）                     */
+/* ------------------------------------------------------------------ */
+
+/** 队伍配置里的形态中文名 → PokeAPI 形态后缀。 */
+const FORM_SUFFIX: Record<string, string> = {
+  '超级进化': '-mega',
+  '超级进化X': '-mega-x',
+  '超级进化Y': '-mega-y',
+  '超级进化Z': '-mega-z',
+  '洗翠的样子': '-hisui',
+  '雄性': '-male',
+  '雌性': '-female',
+}
+
+/**
+ * 展示名里带的形态后缀（按长度降序，免得 '-mega' 先截断 '-mega-x'）。
+ * 如 "Arcanine Hisui" → arcanine-hisui，"Basculegion Female" → basculegion-female。
+ */
+const VARIETY_SUFFIXES = [
+  'paldea-aqua-breed',
+  'paldea-blaze-breed',
+  'paldea-combat-breed',
+  'rapid-strike',
+  'single-strike',
+  'white-striped',
+  'blue-striped',
+  'red-striped',
+  'low-key',
+  'amped',
+  'stretchy',
+  'curly',
+  'droopy',
+  'dawn-wings',
+  'dusk-mane',
+  'battle-bond',
+  'hisui',
+  'galar',
+  'alola',
+  'paldea',
+  'female',
+  'male',
+  'dusk',
+  'midnight',
+  'frost',
+  'heat',
+  'wash',
+  'fan',
+  'mow',
+  'therian',
+  'incarnate',
+  'mega-z',
+  'mega-x',
+  'mega-y',
+  'mega',
+  'gmax',
+  'origin',
+  'altered',
+  'sky',
+  'land',
+  'zen',
+  'school',
+  'solo',
+  'attack',
+  'defense',
+  'speed',
+  'hero',
+  'totem',
+  'unbound',
+  'confined',
+  'aria',
+  'pirouette',
+  'ash',
+  'eternal',
+  'crowned',
+]
+
+export interface DexTarget {
+  /** PokeAPI 种族 slug（如 arcanine）。 */
+  speciesSlug: string
+  /** 形态 key（宝可梦名，如 arcanine-hisui）；无形态时省略，详情页用默认形态。 */
+  formKey?: string
+}
+
+/**
+ * 队员展示名 + 形态中文名 → 图鉴目标。
+ * 种子上榜表（离线，覆盖 98% 队员）优先；种子里没有的走全量物种表
+ * （一次网络请求、内存缓存；精确匹配，或种族名是最长前缀匹配）。
+ * 解析不到返回 null（调用方不跳转，不显示坏链接）。
+ */
+export async function resolveDexTarget(
+  speciesEn: string,
+  formZh?: string,
+): Promise<DexTarget | null> {
+  const slug = slugifyEnglish(speciesEn)
+  if (!slug) return null
+  const formSuffix = formZh ? FORM_SUFFIX[formZh] : undefined
+  // 1) 展示名本身就是种族（如 Rillaboom、Charizard）。
+  if (await getRankedName(slug)) {
+    return {
+      speciesSlug: slug,
+      formKey: formSuffix ? slug + formSuffix : undefined,
+    }
+  }
+  // 2) 展示名带形态后缀：剥掉后缀再查种子，形态 key 就是展示名本身。
+  for (const suf of VARIETY_SUFFIXES) {
+    if (slug.endsWith(`-${suf}`)) {
+      const base = slug.slice(0, slug.length - suf.length - 1)
+      if (base && (await getRankedName(base))) {
+        return { speciesSlug: base, formKey: formSuffix ? base + formSuffix : slug }
+      }
+    }
+  }
+  // 3) 全量物种表兜底（Sirfetch'd、Vivillon、Maushold 等未上榜的）。
+  try {
+    const all = await getAllSpecies()
+    const exact = all.find((s) => s.nameEn === slug)
+    if (exact) {
+      return {
+        speciesSlug: slug,
+        formKey: formSuffix ? slug + formSuffix : undefined,
+      }
+    }
+    let best: string | null = null
+    for (const s of all) {
+      if (slug.startsWith(`${s.nameEn}-`) && (!best || s.nameEn.length > best.length)) {
+        best = s.nameEn
+      }
+    }
+    if (best) {
+      return { speciesSlug: best, formKey: formSuffix ? best + formSuffix : slug }
+    }
+  } catch {
+    // 网络失败：解析不到就不跳
+  }
+  return null
 }

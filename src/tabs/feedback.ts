@@ -18,7 +18,6 @@ import {
   type FeedbackKind,
   type FeedbackMessage,
 } from '../lib/feedback'
-import { getLastTab } from '../lib/store'
 import { navigateTo } from '../lib/router'
 import { cloudbaseConfigured, getDeviceId } from '../lib/cloudbase'
 import { isAuthorUnlocked, lockAuthor } from '../lib/author'
@@ -96,7 +95,7 @@ export function mountFeedback(el: HTMLElement): void {
   `
 
   el.querySelector('.feedback-back')?.addEventListener('click', () => {
-    navigateTo(`#/${getLastTab() ?? 'teams'}`)
+    navigateTo('#/teams')
   })
 
   const body = el.querySelector('.feedback-body') as HTMLElement

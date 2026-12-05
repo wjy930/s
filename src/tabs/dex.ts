@@ -7,7 +7,7 @@
 import './dex.css'
 import { fetchTeams } from '../lib/api'
 import { loadSeedNames } from '../lib/names'
-import { setDexState } from '../lib/store'
+import { consumeDexJump, requestTeamsQuery, requestTeamsReturn } from '../lib/nav-handoff'
 import { navigateTo } from '../lib/router'
 import { TYPE_CHART, TYPE_COLORS, TYPE_ZH, TYPES, formatStatChange, statLinesHtml } from '../lib/reference-data'
 import { abilityStatLines } from '../lib/ability-stat-changes'
@@ -81,7 +81,7 @@ function typeChip(typeEn: string): string {
 function typeBadge(typeEn: string, mult?: number): string {
   const zh = TYPE_ZH[typeEn] ?? typeEn
   const bg = TYPE_COLORS[typeEn] ?? '#888888'
-  return `<span class="dex-type-badge"><span class="dex-type-badge-icon" style="background:${bg}"><img src="${typeIcon(typeEn)}" width="11" height="11" alt="" loading="lazy" onerror="this.style.display='none'"></span>${esc(zh)}${mult !== undefined ? ` ×${mult}` : ''}</span>`
+  return `<span class="dex-type-badge"><span class="dex-type-badge-icon" style="background:${bg}"><img src="${typeIcon(typeEn)}" width="11" height="11" alt="" loading="lazy" decoding="async" onerror="this.style.display='none'"></span>${esc(zh)}${mult !== undefined ? ` ×${mult}` : ''}</span>`
 }
 
 /** 招式详情卡（习得表 / 招式图鉴共用）：中文说明优先，
@@ -169,9 +169,8 @@ function getTeamsForCount(): Promise<Team[]> {
 let outsideClickBound = false
 
 export function mountDex(el: HTMLElement): void {
-  // 切走再回来时回到图鉴初始状态：不恢复上次的搜索词 / 世代 / 属性筛选，
-  // 搜索框清空、联想收起、回到世代目录，不停在上次那只宝可梦。
-  setDexState({})
+  // 每次挂载都从初始状态进：搜索框清空、联想收起、回到世代目录，
+  // 不停在上次那只宝可梦（会话状态不持久化，见 main.ts 的重置规则）。
   let generations: GenerationInfo[] = []
   let genId: number | null = null
   let species: SpeciesListItem[] = []
@@ -183,9 +182,10 @@ export function mountDex(el: HTMLElement): void {
   let selectedMove: string | null = null
   /** 图鉴详情页当前展开的特性（形态切换后只恢复当前形态仍有的特性）。 */
   let selectedAbility: string | null = null
+  /** 从队伍页队员跳过来时记下回跳信息（详情页 FAB“← 返回队伍”用）。 */
+  let activeJump: { returnTo: { teamId: string; expanded: boolean } } | null = null
   /** 招式行懒加载观察器：详情重绘（形态/闪光切换）时先断开旧的，避免泄漏。 */
   let moveIo: IntersectionObserver | null = null
-
   el.innerHTML = `
     <section class="card">
       <h2>图鉴</h2>
@@ -238,10 +238,6 @@ export function mountDex(el: HTMLElement): void {
   const searchInput = el.querySelector('#dexSearch') as HTMLInputElement
   const suggestBox = el.querySelector('#dexSuggest') as HTMLElement
 
-  function saveState(): void {
-    setDexState({ generation: genId ?? undefined, query, typeFilter: typeFilter ?? undefined })
-  }
-
   function showFab(label: string, onClick: () => void): void {
     fab.hidden = false
     fab.textContent = label
@@ -292,7 +288,6 @@ export function mountDex(el: HTMLElement): void {
       const retry = body.querySelector('#dexRetry') as HTMLButtonElement
       retry.addEventListener('click', () => void renderGenerations())
     }
-    saveState()
   }
 
   /* ---------------- 世代网格 ---------------- */
@@ -366,7 +361,6 @@ export function mountDex(el: HTMLElement): void {
       const retry = body.querySelector('#dexRetry') as HTMLButtonElement
       retry.addEventListener('click', () => void renderGeneration(id))
     }
-    saveState()
   }
 
   /* ---------------- 详情页 ---------------- */
@@ -413,7 +407,7 @@ export function mountDex(el: HTMLElement): void {
     body.innerHTML = `
       <div class="card dex-detail-art">
         <div class="dex-detail-top">
-          <img src="${shiny ? form.shinySprite : form.sprite}" alt="${esc(detail.nameZh ?? detail.nameEn)}${form.isMega ? '（超级进化）' : ''}">
+          <img src="${shiny ? form.shinySprite : form.sprite}" decoding="async" alt="${esc(detail.nameZh ?? detail.nameEn)}${form.isMega ? '（超级进化）' : ''}">
           <div class="dex-detail-info">
             <h2>No.${detail.id} ${esc(detail.nameZh ?? detail.nameEn)}${megaBadge}</h2>
             <p>${esc(detail.nameEn)}${detail.genusZh ? ` · ${esc(detail.genusZh)}` : ''}</p>
@@ -521,11 +515,7 @@ export function mountDex(el: HTMLElement): void {
       })
     }
     body.querySelector('#dexTeamsBtn')?.addEventListener('click', () => {
-      try {
-        sessionStorage.setItem('dex-team-query', dNameZh ?? dNameEn)
-      } catch {
-        /* ignore */
-      }
+      requestTeamsQuery(dNameZh ?? dNameEn)
       navigateTo('#/teams')
     })
     body.querySelectorAll<HTMLButtonElement>('[data-move]').forEach((btn) => {
@@ -658,15 +648,35 @@ export function mountDex(el: HTMLElement): void {
     }
   }
 
-  async function openDetail(id: number): Promise<void> {
-    showFab('← 返回这一世代', () => {
-      if (genId !== null) void renderGeneration(genId)
-      else void renderGenerations()
-    })
+  /**
+   * 打开宝可梦详情。idOrSlug 可以是全国图鉴号或 PokeAPI 种族 slug。
+   * opts.fromTeams：从队伍页队员跳过来时，悬浮返回按钮改成“← 返回队伍”，
+   * 点它回到队伍页刚才那支队伍的位置；opts.formKey：队员的形态提示
+   * （如 charizard-mega-x），详情里有该形态才选中，没有就用默认形态。
+   */
+  async function openDetail(
+    idOrSlug: string | number,
+    opts?: { formKey?: string; fromTeams?: boolean },
+  ): Promise<void> {
+    if (opts?.fromTeams) {
+      showFab('← 返回队伍', () => {
+        if (activeJump) requestTeamsReturn(activeJump.returnTo)
+        navigateTo('#/teams')
+      })
+    } else {
+      activeJump = null
+      showFab('← 返回这一世代', () => {
+        if (genId !== null) void renderGeneration(genId)
+        else void renderGenerations()
+      })
+    }
     body.innerHTML = '<div class="dex-loading">正在加载宝可梦详情（含全部形态）…</div>'
     try {
-      detail = await getPokemonDetail(id)
+      detail = await getPokemonDetail(idOrSlug)
       formKey = detail.defaultFormKey
+      if (opts?.formKey && detail.forms.some((f) => f.key === opts.formKey)) {
+        formKey = opts.formKey
+      }
       shiny = false
       selectedMove = null
       // 预取全部形态图片（普通 + 闪光），切换形态/闪光时不再等待加载。
@@ -679,7 +689,7 @@ export function mountDex(el: HTMLElement): void {
       body.innerHTML = `<p class="dex-error">详情加载失败：${esc(e instanceof Error ? e.message : String(e))}</p>
         <button type="button" class="secondary" id="dexRetry">重试</button>`
       const retry = body.querySelector('#dexRetry') as HTMLButtonElement
-      retry.addEventListener('click', () => void openDetail(id))
+      retry.addEventListener('click', () => void openDetail(idOrSlug, opts))
     }
   }
 
@@ -706,7 +716,7 @@ export function mountDex(el: HTMLElement): void {
         .map(
           (r) => `
             <button type="button" data-id="${r.id}">
-              <img src="${r.sprite}" alt="" loading="lazy">
+              <img src="${r.sprite}" alt="" loading="lazy" decoding="async">
               <span>${esc(r.nameZh ?? r.nameEn)}</span>
               <span class="dex-suggest-id">No.${r.id} · ${esc(r.nameEn)}</span>
             </button>`,
@@ -726,7 +736,6 @@ export function mountDex(el: HTMLElement): void {
 
   searchInput.addEventListener('input', () => {
     query = searchInput.value
-    saveState()
     if (genId !== null && detail === null) renderGrid()
     window.clearTimeout(suggestTimer)
     const q = query.trim()
@@ -782,7 +791,6 @@ export function mountDex(el: HTMLElement): void {
       const name = btn.dataset.quick ?? ''
       searchInput.value = name
       query = name
-      saveState()
       void (async () => {
         try {
           // 先等种子中文名就绪再搜：快点 chips 可能在挂载预热完成前触发。
@@ -1087,10 +1095,16 @@ export function mountDex(el: HTMLElement): void {
     await openDetail(item.id)
   }
 
-  // 每次挂载都从世代目录开始（不恢复上次浏览的世代）。
+  // 每次挂载都从世代目录开始（不恢复上次浏览的世代）；队伍页队员跳过来时
+  // 直接打开该宝可梦的详情页（带形态提示），悬浮按钮为“← 返回队伍”。
   void (async () => {
     await loadSeedNames().catch(() => undefined)
-    await getAllSpecies().catch(() => undefined)
-    await renderGenerations()
+    const jump = consumeDexJump()
+    if (jump) {
+      activeJump = jump
+      await openDetail(jump.speciesSlug, { formKey: jump.formKey, fromTeams: true })
+    } else {
+      await renderGenerations()
+    }
   })()
 }

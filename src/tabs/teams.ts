@@ -17,6 +17,9 @@ import { bestNameTier } from '../lib/search'
 import { displayTitle } from '../lib/title'
 import { getFavorites, toggleFavorite } from '../lib/store'
 import { logRentalCodeCopy } from '../lib/cloudbase'
+import { consumeTeamsQuery, consumeTeamsReturn, requestDexJump } from '../lib/nav-handoff'
+import { resolveDexTarget } from '../lib/names'
+import { navigateTo } from '../lib/router'
 import { mountUpload } from './upload'
 import type { Team, TeamMember } from '../lib/types'
 
@@ -173,8 +176,10 @@ function memberDetailHtml(m: TeamMember, query: string): string {
   return `
     <div class="member-detail">
       <div class="member-detail-head">
-        ${m.sprite ? `<img class="member-detail-sprite" src="${escapeHtml(m.sprite)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : ''}
-        <strong>${highlight(memberDisplayName(m), query)}</strong>
+        <button type="button" class="member-detail-jump" data-jump-species="${escapeHtml(m.speciesEn)}" data-jump-form="${escapeHtml(m.form ?? '')}" aria-label="查看${escapeHtml(memberDisplayName(m))}的图鉴">
+          ${m.sprite ? `<img class="member-detail-sprite" src="${escapeHtml(m.sprite)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer">` : ''}
+          <strong>${highlight(memberDisplayName(m), query)}</strong>
+        </button>
         ${m.isMega ? '<span class="mega-tag">超级进化</span>' : ''}
         <span class="member-en">${escapeHtml(m.speciesEn)}</span>
       </div>
@@ -219,7 +224,7 @@ function teamCardHtml(team: Team, query: string, expanded: boolean, favorite: bo
       <div class="team-members">
         ${team.members
           .map(
-            (m) => `<span class="member-chip">${m.sprite ? `<img class="member-sprite" src="${escapeHtml(m.sprite)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : ''}<span>${highlight(memberDisplayName(m), query)}</span></span>`,
+            (m) => `<button type="button" class="member-chip" data-jump-species="${escapeHtml(m.speciesEn)}" data-jump-form="${escapeHtml(m.form ?? '')}" aria-label="查看${escapeHtml(memberDisplayName(m))}的图鉴">${m.sprite ? `<img class="member-sprite" src="${escapeHtml(m.sprite)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer">` : ''}<span>${highlight(memberDisplayName(m), query)}</span></button>`,
           )
           .join('')}
       </div>
@@ -247,15 +252,9 @@ export function mountTeams(el: HTMLElement): void {
   let pickFilter: PickFilter = 'none'
   let sortKey: SortKey = readSortKey()
   let query = ''
-  try {
-    const prefill = sessionStorage.getItem('dex-team-query')
-    if (prefill) {
-      query = prefill
-      sessionStorage.removeItem('dex-team-query')
-    }
-  } catch {
-    /* ignore */
-  }
+  // 从图鉴详情页“看带它的队伍”跳过来时带搜索词（内存一次性传递，刷新即失效）。
+  const prefill = consumeTeamsQuery()
+  if (prefill) query = prefill
   let expandedId: string | null = null
   let favorites = new Set(getFavorites())
   /** 分页：先显示 30 支，点“显示更多”每次 +30（与空间一致，避免移动端一次渲染几百张卡片）。 */
@@ -489,6 +488,26 @@ export function mountTeams(el: HTMLElement): void {
       visibleCount += PAGE_SIZE
       renderListOnly()
     })
+    // 点队员头像 / 名字跳图鉴详情页（卡片队员行与展开后的队员详情块都一样）。
+    // 招式 chips 不绑跳转，保持现状。
+    el.querySelectorAll('[data-jump-species]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const b = btn as HTMLElement
+        const target = await resolveDexTarget(
+          b.dataset.jumpSpecies ?? '',
+          b.dataset.jumpForm || undefined,
+        )
+        if (!target) return
+        const card = b.closest('[data-team-id]') as HTMLElement | null
+        const teamId = card?.dataset.teamId ?? ''
+        requestDexJump({
+          speciesSlug: target.speciesSlug,
+          formKey: target.formKey,
+          returnTo: { teamId, expanded: expandedId === teamId },
+        })
+        navigateTo('#/dex')
+      })
+    })
     el.querySelectorAll('[data-expand]').forEach((btn) => {
       btn.addEventListener('click', () => {
         const id = (btn as HTMLElement).dataset.expand as string
@@ -542,6 +561,23 @@ export function mountTeams(el: HTMLElement): void {
       allTeams = teams
       seedOk = status.source !== 'unavailable'
       render()
+      // 从图鉴详情页返回：回到刚才那支队伍的位置（分页不够就多展开几页，
+      // 展开状态也恢复），不要回到列表顶部。
+      const ret = consumeTeamsReturn()
+      if (ret) {
+        const filtered = sortTeams(allTeams.filter(applyFilters), sortKey)
+        const idx = filtered.findIndex((t) => t.id === ret.teamId)
+        if (idx >= 0) {
+          visibleCount = Math.max(visibleCount, Math.ceil((idx + 1) / PAGE_SIZE) * PAGE_SIZE)
+          if (ret.expanded) expandedId = ret.teamId
+          renderListOnly()
+          requestAnimationFrame(() => {
+            el
+              .querySelector(`[data-team-id="${CSS.escape(ret.teamId)}"]`)
+              ?.scrollIntoView({ block: 'center' })
+          })
+        }
+      }
     } catch {
       if (!isRefresh) {
         el.innerHTML = `

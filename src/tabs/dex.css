@@ -277,16 +277,13 @@
   }
 }
 
-/* 液态玻璃：悬浮按钮只玻璃化这一处（白底透红字），内容卡片不动。 */
-@supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-  .dex-fab {
-    background: rgb(255 255 255 / 0.75);
-    color: var(--brand);
-    border: 1px solid var(--glass-border);
-    -webkit-backdrop-filter: blur(20px) saturate(180%);
-    backdrop-filter: blur(20px) saturate(180%);
-    box-shadow: var(--glass-highlight), var(--glass-shadow);
-  }
+/* 悬浮按钮：白底透红字、半透明实底（v1.1.2 起不用 backdrop-filter：
+ * fixed 元素带磨砂同样拖慢滚动帧率；0.95 白底外观几乎不变）。 */
+.dex-fab {
+  background: rgb(255 255 255 / 0.95);
+  color: var(--brand);
+  border: 1px solid var(--glass-border);
+  box-shadow: var(--glass-highlight), var(--glass-shadow);
 }
 
 .dex-detail-art {
