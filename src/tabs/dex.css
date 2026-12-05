@@ -588,18 +588,32 @@
 
 .dex-move-meta {
   margin-left: auto;
-  display: inline-flex;
+  /* 固定列宽网格：属性 60px / 威力 58px / 分类 34px，不管属性名 1 字还是
+     2 字、威力是 — 还是两位数/三位数，三列在所有行里都严格对齐。 */
+  display: grid;
+  grid-template-columns: 60px 58px 34px;
+  column-gap: 8px;
   align-items: center;
-  gap: 8px;
   flex-shrink: 0;
 }
 
+/* 习得表里徽标不带原有的右下外边距，宽度锁死 60px。 */
+.dex-move-meta .dex-type-badge {
+  width: 60px;
+  margin: 0;
+  overflow: hidden;
+  white-space: nowrap;
+}
+
 .dex-move-power {
+  width: 58px;
+  text-align: right;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
 
 .dex-move-class {
+  width: 34px;
   color: var(--muted);
   font-size: 12px;
   white-space: nowrap;
@@ -612,6 +626,15 @@
   padding: 12px;
   background: var(--bg);
   font-size: 14px;
+}
+
+/* 行内展开详情面板底部的关闭按钮：整行通栏，读完不用翻上去收起。 */
+.dex-detail-close-row {
+  margin-top: 12px;
+}
+
+.dex-detail-close-row .dex-detail-close {
+  width: 100%;
 }
 
 /* 能力变化数值行（招式详情卡 / 特性详情卡 / 计算器招式详情共用）：
@@ -743,6 +766,41 @@
   align-items: center;
   gap: 8px;
   font-size: 12px;
+}
+
+/* 招式图鉴每项定宽：属性 48px / 分类 28px / 威力 52px / 命中 52px /
+   PP 36px / 优先度 56px；各行同字段起始位置一致（窄屏换行时断点也一致）。 */
+.dex-dex-meta .dex-type-badge {
+  flex: none;
+  width: 48px;
+  margin: 0;
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+.dex-dex-meta .dex-dex-tag {
+  flex: none;
+  white-space: nowrap;
+}
+
+.dex-dex-meta > span:nth-child(2) {
+  width: 28px;
+}
+
+.dex-dex-meta > span:nth-child(3) {
+  width: 52px;
+}
+
+.dex-dex-meta > span:nth-child(4) {
+  width: 52px;
+}
+
+.dex-dex-meta > span:nth-child(5) {
+  width: 36px;
+}
+
+.dex-dex-meta > span:nth-child(6) {
+  width: 56px;
 }
 
 .dex-dex-tag {

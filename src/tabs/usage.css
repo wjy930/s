@@ -176,6 +176,16 @@
   font-variant-numeric: tabular-nums;
 }
 
+.usage-inline-loading {
+  padding: 12px 4px;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.usage-inline-loading p {
+  margin: 0;
+}
+
 .usage-detail-link {
   flex: none;
   color: var(--brand);

@@ -230,7 +230,7 @@ function teamCardHtml(team: Team, query: string, expanded: boolean, favorite: bo
              <button type="button" class="secondary team-copy" data-copy="${escapeHtml(team.rentalCode)}" data-team="${escapeHtml(team.id)}">复制</button>`
           : ''}
       </div>
-      ${expanded ? `<div class="team-detail">${team.members.map((m) => memberDetailHtml(m, query)).join('')}</div>` : ''}
+      ${expanded ? `<div class="team-detail">${team.members.map((m) => memberDetailHtml(m, query)).join('')}<button type="button" class="secondary team-detail-close" data-expand="${escapeHtml(team.id)}">关闭</button></div>` : ''}
     </article>
   `
 }

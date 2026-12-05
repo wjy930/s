@@ -108,9 +108,6 @@ export function mountUsage(el: HTMLElement): void {
     usageSprites[slugOf(e)] ?? (e.id ? spriteUrl(e.id) : '')
 
   const render = () => {
-    const selected = selectedSlug
-      ? entries.find((e) => slugOf(e) === selectedSlug)
-      : undefined
     el.innerHTML = `
       <section class="card usage-toolbar">
         <h2>使用率</h2>
@@ -134,9 +131,6 @@ export function mountUsage(el: HTMLElement): void {
 
       ${error ? `<section class="card usage-error"><p>${escapeHtml(error)}</p><button type="button" class="secondary usage-retry">重试</button></section>` : ''}
 
-      ${detailLoading ? '<section class="card"><p>正在加载使用详情……</p></section>' : ''}
-      ${detail ? detailHtml(detail, selected) : ''}
-
       <section class="card usage-list-card">
         <h3>榜单 <span class="muted">（${entries.length ? `共 ${entries.length} 只` : loading ? '加载中……' : '暂无数据'}）</span></h3>
         ${
@@ -156,6 +150,13 @@ export function mountUsage(el: HTMLElement): void {
                         ${e.id ? `<span class="usage-id">#${e.id}</span>` : ''}
                         <span class="usage-detail-link">官方详情 ›</span>
                       </button>
+                      ${slugOf(e) === selectedSlug
+                        ? detailLoading
+                          ? '<div class="usage-inline-loading"><p>正在加载使用详情……</p></div>'
+                          : detail
+                            ? detailHtml(detail, e)
+                            : ''
+                        : ''}
                     </li>`,
                     )
                     .join('')}
@@ -184,14 +185,25 @@ export function mountUsage(el: HTMLElement): void {
     el.querySelector('[data-refresh]')?.addEventListener('click', () => loadRankings(true))
     el.querySelectorAll('[data-slug]').forEach((btn) => {
       btn.addEventListener('click', () => {
-        selectedSlug = (btn as HTMLElement).dataset.slug as string
-        loadDetail(selectedSlug)
+        const slug = (btn as HTMLElement).dataset.slug as string
+        // 再点一次收起；点别的行切换到那一行下面展开。
+        if (selectedSlug === slug) {
+          selectedSlug = null
+          detail = null
+          detailLoading = false
+          render()
+          return
+        }
+        selectedSlug = slug
+        loadDetail(slug)
       })
     })
-    el.querySelector('.detail-close')?.addEventListener('click', () => {
-      selectedSlug = null
-      detail = null
-      render()
+    el.querySelectorAll('.detail-close').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        selectedSlug = null
+        detail = null
+        render()
+      })
     })
   }
 
@@ -229,6 +241,7 @@ export function mountUsage(el: HTMLElement): void {
           ${points}
           ${teammates}
         </div>
+        <div class="dex-detail-close-row"><button type="button" class="secondary detail-close">关闭</button></div>
       </section>
     `
   }

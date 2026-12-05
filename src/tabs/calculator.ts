@@ -380,7 +380,12 @@ function createPicker(host: HTMLElement, opts: PickerOptions): {
                 : ''
           }
           ${statLinesHtml(statLines)}
+          <div class="dex-detail-close-row"><button type="button" class="secondary dex-detail-close">关闭</button></div>
         </div>`
+      box.querySelector('.dex-detail-close')?.addEventListener('click', () => {
+        box.hidden = true
+        box.innerHTML = ''
+      })
     } catch {
       if (state.moves[slot] !== en || !box.isConnected) return
       box.innerHTML = '<p class="calc-note">招式详情加载失败。</p>'

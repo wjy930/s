@@ -108,6 +108,7 @@ export function moveDetailCardHtml(m: MoveDetail): string {
             : ''
       }
       ${statLinesHtml(statLines)}
+      <div class="dex-detail-close-row"><button type="button" class="secondary dex-detail-close">关闭</button></div>
     </div>`
 }
 
@@ -131,6 +132,7 @@ function abilityDetailCardHtml(a: AbilityDetail, owners?: SeedAbilityOwner[]): s
           ? `<div class="dex-owners"><h4>拥有该特性的宝可梦</h4>${owners.length ? owners.map((o) => `<button type="button" class="dex-owner" data-species="${esc(o.species)}">${esc(o.zh ?? o.species)}${o.hidden ? ' <span class="dex-owner-hidden">梦特</span>' : ''}</button>`).join('') : '<p class="dex-note">暂无宝可梦拥有该特性。</p>'}</div>`
           : ''
       }
+      <div class="dex-detail-close-row"><button type="button" class="secondary dex-detail-close">关闭</button></div>
     </div>`
 }
 
@@ -387,8 +389,15 @@ export function mountDex(el: HTMLElement): void {
       ['速度', form.baseStats.spe],
     ]
     const total = statRows.reduce((s, [, v]) => s + v, 0)
-    const statColor = (v: number): string =>
-      v >= 120 ? '#16a34a' : v >= 90 ? '#2563eb' : v >= 60 ? '#f2b33d' : '#e8382a'
+    /** 种族值条按属性固定着色（与数值高低无关）：HP 绿、攻击 黄、防御 橙、特攻 青、特防 蓝、速度 粉。 */
+    const STAT_COLORS: Record<string, string> = {
+      HP: '#16a34a',
+      '攻击': '#eab308',
+      '防御': '#f97316',
+      '特攻': '#06b6d4',
+      '特防': '#2563eb',
+      '速度': '#ec4899',
+    }
     /** 该形态被各攻击属性打的倍率（按空间详情页分组：弱点 / 抗性 / 免疫）。 */
     const weakGroups = ((): Array<{ title: string; cls: string; items: Array<{ en: string; mult: number }> }> => {
       const all = TYPES.map((t) => ({
@@ -433,7 +442,7 @@ export function mountDex(el: HTMLElement): void {
             ([label, v]) => `
           <div class="dex-stat-row">
             <span>${label}</span><strong>${v}</strong>
-            <span class="dex-stat-bar"><span class="dex-stat-fill" style="width:${Math.min(100, (v / 255) * 100)}%;background:${statColor(v)}"></span></span>
+            <span class="dex-stat-bar"><span class="dex-stat-fill" style="width:${Math.min(100, (v / 255) * 100)}%;background:${STAT_COLORS[label] ?? '#e8382a'}"></span></span>
           </div>`,
           )
           .join('')}
@@ -609,6 +618,7 @@ export function mountDex(el: HTMLElement): void {
       // 异步返回时用户可能已切换形态或收起：只在仍选中该招式且卡还在时写入。
       if (selectedMove !== moveEn || !box.isConnected) return
       box.innerHTML = moveDetailCardHtml(m)
+      box.querySelector('.dex-detail-close')?.addEventListener('click', () => void showMoveDetail(moveEn))
       if (!keep) box.scrollIntoView({ behavior: 'smooth', block: 'center' })
     } catch (e) {
       if (selectedMove !== moveEn || !box.isConnected) return
@@ -640,6 +650,7 @@ export function mountDex(el: HTMLElement): void {
       const a = await getAbilityDetail(slug)
       if (selectedAbility !== slug || !box.isConnected) return
       box.innerHTML = abilityDetailCardHtml(a)
+      box.querySelector('.dex-detail-close')?.addEventListener('click', () => void showAbilityDetail(slug))
       if (!keep) box.scrollIntoView({ behavior: 'smooth', block: 'center' })
     } catch (e) {
       if (selectedAbility !== slug || !box.isConnected) return
@@ -957,6 +968,7 @@ export function mountDex(el: HTMLElement): void {
       const m = await getMoveDetail(slug)
       if (selectedDexMove !== slug || !box.isConnected) return
       box.innerHTML = moveDetailCardHtml(m)
+      box.querySelector('.dex-detail-close')?.addEventListener('click', () => void showDexMoveDetail(slug))
       box.scrollIntoView({ behavior: 'smooth', block: 'center' })
     } catch (e) {
       if (selectedDexMove !== slug || !box.isConnected) return
@@ -1048,6 +1060,7 @@ export function mountDex(el: HTMLElement): void {
       const a = await getAbilityDetail(slug)
       if (selectedDexAbility !== slug || !box.isConnected) return
       box.innerHTML = abilityDetailCardHtml(a, dedupOwners(a.owners))
+      box.querySelector('.dex-detail-close')?.addEventListener('click', () => void showDexAbilityDetail(slug))
       box.querySelectorAll<HTMLButtonElement>('.dex-owner').forEach((btn) => {
         btn.addEventListener('click', () => void jumpToSpecies(btn.dataset.species ?? ''))
       })

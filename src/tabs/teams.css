@@ -517,6 +517,8 @@
 
 .member-fields dt {
   flex: none;
+  /* 标签定宽 56px（“能力点数”4 字）：各行值从同一 x 起始，不再错位。 */
+  width: 56px;
   color: var(--muted);
 }
 
