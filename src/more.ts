@@ -159,11 +159,16 @@ export function openDonateModal(): void {
     ?.addEventListener('click', () => overlay.remove())
 }
 
-/** 作者验证弹窗：输一次口令即解锁本机作者身份，之后发的留言带“作者”标识。 */
-export function openAuthorVerifyModal(onSuccess?: () => void): void {
+/**
+ * 作者验证弹窗：输一次口令即解锁本机作者身份，之后发的留言带“作者”标识。
+ * forcePrompt（v1.1.5）：管理操作（编辑/删除）需要口令明文调云函数时用；
+ * 即使本机已解锁也重新弹口令框（内存里没口令时才需要，验证成功后
+ * verifyAuthorPassword 会把口令记进内存，本会话内不再弹）。
+ */
+export function openAuthorVerifyModal(onSuccess?: () => void, forcePrompt = false): void {
   const overlay = makeOverlay()
   overlay.classList.add('sheet-overlay--modal')
-  if (isAuthorUnlocked()) {
+  if (isAuthorUnlocked() && !forcePrompt) {
     overlay.innerHTML = `
     <div class="modal" role="dialog" aria-label="作者身份">
       <div class="modal-head">
@@ -191,7 +196,7 @@ export function openAuthorVerifyModal(onSuccess?: () => void): void {
         <h2>作者验证</h2>
         <button type="button" class="modal-close" aria-label="关闭">✕</button>
       </div>
-      <p class="modal-note">输入作者口令，验证后本机发的留言会带“作者”标识。</p>
+      <p class="modal-note">${forcePrompt ? '管理操作需要再次确认作者口令（只验证一次，本会话内不再问）。' : '输入作者口令，验证后本机发的留言会带“作者”标识。'}</p>
       <div class="feedback-field">
         <label for="authorPw">口令</label>
         <input id="authorPw" type="password" autocomplete="current-password" />

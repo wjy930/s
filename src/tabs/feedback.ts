@@ -10,13 +10,14 @@ import {
   FEEDBACK_COMMENT_MAX,
   FEEDBACK_CONTENT_MAX,
   FEEDBACK_KINDS,
-  deleteFeedback,
+  deleteBoardItemAdmin,
   getLikedIds,
   likeFeedback,
   listComments,
   listFeedback,
   postComment,
   postFeedback,
+  updateOwnPost,
   validateComment,
   validateFeedback,
   type FeedbackComment,
@@ -25,7 +26,7 @@ import {
 } from '../lib/feedback'
 import { navigateTo } from '../lib/router'
 import { cloudbaseConfigured, getDeviceId } from '../lib/cloudbase'
-import { isAuthorUnlocked, lockAuthor } from '../lib/author'
+import { getAuthorPassphrase, isAuthorUnlocked, lockAuthor } from '../lib/author'
 import { openAuthorVerifyModal } from '../more'
 
 function esc(s: string): string {
@@ -64,16 +65,28 @@ function timeText(iso: string): string {
   })
 }
 
-function messageHtml(m: FeedbackMessage): string {
+function messageHtml(
+  m: FeedbackMessage,
+  editing: { id: string; draft: string } | null,
+): string {
   const name = m.nickname ? esc(m.nickname) : '匿名'
   const authorBadge = m.isAuthor
     ? '<span class="feedback-author-badge">作者</span>'
     : ''
-  // 作者已验证的本机上，本机发的留言可删（清理测试留言 / 删自己的帖子）。
-  const canDelete = isAuthorUnlocked() && m.deviceId !== null && m.deviceId === getDeviceId()
+  const isEditing = editing !== null && editing.id === m.id
+  // 作者管理（v1.1.5）：解锁后，带作者徽标的帖子可编辑；任何帖子都可删。
+  const canEdit = isAuthorUnlocked() && m.isAuthor
+  const canDelete = isAuthorUnlocked()
+  const editBtn =
+    canEdit && !isEditing
+      ? `<button type="button" class="feedback-edit" data-edit="${esc(m.id)}" aria-label="编辑这条留言">编辑</button>`
+      : ''
   const deleteBtn = canDelete
     ? `<button type="button" class="feedback-delete" data-delete="${esc(m.id)}" aria-label="删除这条留言">删除</button>`
     : ''
+  const contentHtml = isEditing
+    ? `<div class="feedback-edit-box"><textarea class="feedback-edit-input" rows="4" maxlength="${FEEDBACK_CONTENT_MAX}">${esc(editing.draft)}</textarea><div class="feedback-edit-row"><button type="button" class="feedback-edit-save" data-edit-save="${esc(m.id)}">保存</button><button type="button" class="secondary feedback-edit-cancel" data-edit-cancel="${esc(m.id)}">取消</button></div><p class="feedback-edit-error" role="alert"></p></div>`
+    : `<p class="feedback-content">${esc(m.content)}</p>`
   return `
     <article class="card feedback-msg" data-msg-id="${esc(m.id)}">
       <div class="feedback-msg-head">
@@ -81,10 +94,11 @@ function messageHtml(m: FeedbackMessage): string {
         <span class="feedback-kind">${esc(m.kind)}</span>
         <span class="feedback-time">${esc(timeText(m.createdAt))}</span>
       </div>
-      <p class="feedback-content">${esc(m.content)}</p>
+      ${contentHtml}
       <div class="feedback-msg-actions">
         <button type="button" class="feedback-like ${m.likedByMe ? 'liked' : ''}" data-like="${esc(m.id)}" ${m.likedByMe ? 'disabled' : ''} aria-label="点赞">${m.likedByMe ? '♥' : '♡'} ${m.likes}</button>
         <button type="button" class="feedback-comments-toggle" data-comments="${esc(m.id)}" aria-expanded="false">评论（${m.comments}）</button>
+        ${editBtn}
         ${deleteBtn}
       </div>
       <div class="feedback-comments" data-comments-box="${esc(m.id)}" hidden></div>
@@ -97,11 +111,16 @@ function commentHtml(c: FeedbackComment): string {
   const authorBadge = c.isAuthor
     ? '<span class="feedback-author-badge">作者</span>'
     : ''
+  // 作者管理（v1.1.5）：解锁后任何评论都可删。
+  const deleteBtn = isAuthorUnlocked()
+    ? `<button type="button" class="feedback-comment-delete" data-comment-delete="${esc(c.id)}" aria-label="删除这条评论">删除</button>`
+    : ''
   return `
-    <div class="feedback-comment">
+    <div class="feedback-comment" data-comment-id="${esc(c.id)}">
       <div class="feedback-comment-head">
         <strong>${name}</strong>${authorBadge}
         <span class="feedback-time">${esc(timeText(c.createdAt))}</span>
+        ${deleteBtn}
       </div>
       <p class="feedback-comment-content">${esc(c.content)}</p>
     </div>
@@ -130,6 +149,25 @@ export function mountFeedback(el: HTMLElement): void {
 
   let messages: FeedbackMessage[] = []
   let loading = false
+  /** 正在编辑的帖子（v1.1.5）：id 与草稿；重绘时据此画出编辑框。 */
+  let editing: { id: string; draft: string } | null = null
+
+  /**
+   * 管理操作拿口令（v1.1.5）：内存里有刚验证过的口令直接用；
+   * 没有（上次会话解锁的）就再弹一次口令框，验证成功后内存里就有了，
+   * 本会话内不再问。fn 自己处理错误并显示。
+   */
+  const runWithPassword = (fn: (pw: string) => Promise<void>): void => {
+    const cached = getAuthorPassphrase()
+    if (cached) {
+      void fn(cached)
+      return
+    }
+    openAuthorVerifyModal(() => {
+      const pw = getAuthorPassphrase()
+      if (pw) void fn(pw)
+    }, true)
+  }
   /** 已展开评论区的留言 id（点赞/刷新重绘后按此恢复展开状态）。 */
   const expandedComments = new Set<string>()
   /** 已拉到的评论（messageId → 时间正序列表），展开恢复时直接用缓存。 */
@@ -165,6 +203,7 @@ export function mountFeedback(el: HTMLElement): void {
     if (!box) return
     box.innerHTML = commentsBoxHtml(commentsCache.get(messageId) ?? null)
     bindCommentForm(box, messageId)
+    bindCommentDeletes(box, messageId)
   }
 
   /** 展开一条留言的评论区（有缓存直接画，没缓存先拉一次）。 */
@@ -267,9 +306,10 @@ export function mountFeedback(el: HTMLElement): void {
     list.innerHTML =
       messages.length === 0
         ? '<section class="card"><p>还没有留言，来写第一条吧。</p></section>'
-        : messages.map(messageHtml).join('')
+        : messages.map((m) => messageHtml(m, editing)).join('')
     bindLikeButtons()
     bindDeleteButtons()
+    bindEditButtons()
     bindCommentToggles()
     // 恢复之前展开的评论区（点赞/刷新重绘后不收起）。
     for (const id of [...expandedComments]) {
@@ -312,22 +352,127 @@ export function mountFeedback(el: HTMLElement): void {
     }
   }
 
+  /** 作者管理删除（v1.1.5）：解锁后任何帖子都可删，二次确认，删完即时消失。 */
   const bindDeleteButtons = () => {
     body.querySelectorAll<HTMLButtonElement>('[data-delete]').forEach((btn) => {
-      btn.addEventListener('click', async () => {
+      btn.addEventListener('click', () => {
         const id = btn.dataset.delete ?? ''
         if (!id) return
         if (!window.confirm('确定删除这条留言吗？')) return
+        if (!window.confirm('删除后无法恢复，确定删除吗？')) return
+        const target = messages.find((x) => x.id === id)
+        const isOwnDevice =
+          target !== undefined &&
+          target.deviceId !== null &&
+          target.deviceId === getDeviceId()
         btn.disabled = true
-        try {
-          await deleteFeedback(id)
-          expandedComments.delete(id)
-          commentsCache.delete(id)
-          await load()
-        } catch (e) {
-          btn.disabled = false
-          showError(e instanceof Error ? e.message : '删除失败，请稍后再试')
+        runWithPassword(async (pw) => {
+          try {
+            await deleteBoardItemAdmin('post', id, pw, isOwnDevice)
+            // 即时消失，不用整页重拉。
+            messages = messages.filter((x) => x.id !== id)
+            if (editing !== null && editing.id === id) editing = null
+            expandedComments.delete(id)
+            commentsCache.delete(id)
+            renderList()
+          } catch (e) {
+            btn.disabled = false
+            showError(e instanceof Error ? e.message : '删除失败，请稍后再试')
+          }
+        })
+      })
+    })
+  }
+
+  /** 作者编辑自己的帖子（v1.1.5）：点编辑出现输入框，保存后即时更新。 */
+  const bindEditButtons = () => {
+    body.querySelectorAll<HTMLButtonElement>('[data-edit]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const id = btn.dataset.edit ?? ''
+        const target = messages.find((x) => x.id === id)
+        if (!id || !target) return
+        editing = { id, draft: target.content }
+        renderList()
+        const input = body.querySelector<HTMLTextAreaElement>('.feedback-edit-input')
+        input?.focus()
+      })
+    })
+    body.querySelectorAll<HTMLButtonElement>('[data-edit-save]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const id = btn.dataset.editSave ?? ''
+        const box = btn.closest('.feedback-edit-box')
+        const input = box?.querySelector<HTMLTextAreaElement>('.feedback-edit-input')
+        const errorEl = box?.querySelector<HTMLElement>('.feedback-edit-error')
+        if (!id || !input) return
+        const text = input.value.trim()
+        if (!text) {
+          if (errorEl) errorEl.textContent = '请写留言内容'
+          return
         }
+        if (text.length > FEEDBACK_CONTENT_MAX) {
+          if (errorEl) errorEl.textContent = `留言最多 ${FEEDBACK_CONTENT_MAX} 字`
+          return
+        }
+        btn.disabled = true
+        runWithPassword(async (pw) => {
+          try {
+            await updateOwnPost(id, text, pw)
+            const target = messages.find((x) => x.id === id)
+            if (target) target.content = text
+            editing = null
+            renderList()
+          } catch (e) {
+            btn.disabled = false
+            if (errorEl) {
+              errorEl.textContent = e instanceof Error ? e.message : '保存失败，请稍后再试'
+            } else {
+              showError(e instanceof Error ? e.message : '保存失败，请稍后再试')
+            }
+          }
+        })
+      })
+    })
+    body.querySelectorAll<HTMLButtonElement>('[data-edit-cancel]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        editing = null
+        renderList()
+      })
+    })
+  }
+
+  /** 作者管理删除评论（v1.1.5）：解锁后任何评论都可删，二次确认，删完即时消失。 */
+  const bindCommentDeletes = (box: HTMLElement, messageId: string) => {
+    box.querySelectorAll<HTMLButtonElement>('[data-comment-delete]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const commentId = btn.dataset.commentDelete ?? ''
+        if (!commentId) return
+        if (!window.confirm('确定删除这条评论吗？')) return
+        if (!window.confirm('删除后无法恢复，确定删除吗？')) return
+        btn.disabled = true
+        runWithPassword(async (pw) => {
+          try {
+            await deleteBoardItemAdmin('comment', commentId, pw, false)
+            const list = (commentsCache.get(messageId) ?? []).filter(
+              (c) => c.id !== commentId,
+            )
+            commentsCache.set(messageId, list)
+            const m = messages.find((x) => x.id === messageId)
+            if (m) m.comments = Math.max(0, m.comments - 1)
+            const toggle = body.querySelector<HTMLButtonElement>(
+              `[data-comments="${CSS.escape(messageId)}"]`,
+            )
+            if (toggle) toggle.textContent = `评论（${m ? m.comments : list.length}）`
+            renderCommentsBox(messageId)
+          } catch (e) {
+            btn.disabled = false
+            const errorEl = box.querySelector<HTMLElement>('.feedback-comment-error')
+            if (errorEl) {
+              errorEl.textContent = e instanceof Error ? e.message : '删除失败，请稍后再试'
+            } else {
+              showError(e instanceof Error ? e.message : '删除失败，请稍后再试')
+            }
+          }
+        })
       })
     })
   }

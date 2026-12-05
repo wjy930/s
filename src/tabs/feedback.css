@@ -118,6 +118,60 @@
   font-size: 13px;
 }
 
+/* 作者编辑（v1.1.5）：帖子旁的编辑入口与行内编辑框。 */
+.feedback-edit {
+  min-height: 36px;
+  padding: 0 12px;
+  background: var(--card);
+  color: var(--muted);
+  border: 1px solid var(--border);
+  font-size: 13px;
+}
+
+.feedback-edit-box {
+  margin-top: 8px;
+}
+
+.feedback-edit-input {
+  width: 100%;
+  font-size: 16px;
+  line-height: 1.6;
+  padding: 10px 12px;
+}
+
+.feedback-edit-row {
+  display: flex;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.feedback-edit-row button {
+  min-height: 36px;
+  padding: 0 16px;
+  font-size: 14px;
+}
+
+.feedback-edit-error {
+  margin: 6px 0 0;
+  color: var(--danger, #dc2626);
+  font-size: 13px;
+}
+
+.feedback-edit-error:empty {
+  display: none;
+}
+
+/* 作者管理删除评论（v1.1.5）：评论头右侧的小删除入口。 */
+.feedback-comment-delete {
+  margin-left: auto;
+  min-height: 28px;
+  padding: 0 10px;
+  background: transparent;
+  color: var(--muted);
+  border: 1px solid var(--border);
+  font-size: 12px;
+}
+
 /* 表单底部的作者行：验证入口 / 已验证提示。 */
 .feedback-author-row {
   display: flex;

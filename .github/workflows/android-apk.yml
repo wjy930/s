@@ -1,9 +1,17 @@
 name: Android APK
 
-# 用户发布 Release 时自动出 debug APK；也可手动触发。
+# 用户发布 Release 时自动出 release APK（固定签名）；也可手动触发。
 # auto-sync 流程建完 Release 后会用 workflow_dispatch 显式触发本流程
 # （GITHUB_TOKEN 的 push / 建 Release 不会触发 release 事件），并把
 # 新 tag 当作 inputs.tag 传进来；上传步骤用该 tag 找到对应 Release。
+#
+# 固定签名（v1.1.5）：之前打调试包，调试 keystore 每次在全新 runner 上现生成，
+# 签名每次都不同，安卓更新报“与已安装应用签名不同”（错误 -7），必须卸载重装。
+# 现改 release 包 + 固定 keystore。keystore 以 base64 存在仓库 Secret
+# ANDROID_KEYSTORE_BASE64 里（另三个 Secret 是口令与别名，见下），构建时还原
+# 成文件再签名。Secret 未建时构建会失败（不静默回退调试签名），属预期。
+# 输出仍叫 app-debug.apk（历史文件名，云开发下载地址与二维码都指它），
+# 内容已是 release 签名包。
 on:
   release:
     types: [published]
@@ -60,15 +68,33 @@ jobs:
       - name: Sync Capacitor Android project
         run: npx cap sync android
 
-      - name: Build debug APK
+      - name: Restore release keystore from Secret
+        run: |
+          if [ -z "${{ secrets.ANDROID_KEYSTORE_BASE64 }}" ]; then
+            echo "::error::ANDROID_KEYSTORE_BASE64 Secret 未建：固定签名 keystore 还没贴到仓库 Secrets，无法打 release 包。请按仓库 README/发版说明贴好 4 个 Secret 后重跑。"
+            exit 1
+          fi
+          echo "${{ secrets.ANDROID_KEYSTORE_BASE64 }}" | base64 -d > android/release.keystore
+          ls -la android/release.keystore
+
+      - name: Build release APK (fixed signature)
         run: |
           chmod +x android/gradlew
-          ./android/gradlew -p android :app:assembleDebug
+          ./android/gradlew -p android :app:assembleRelease
+          cp android/app/build/outputs/apk/release/app-release.apk android/app/build/outputs/apk/release/app-debug.apk
+          ls -la android/app/build/outputs/apk/release/
+        env:
+          ANDROID_KEYSTORE_FILE: ${{ github.workspace }}/android/release.keystore
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
 
       - name: Upload APK to Release
         uses: softprops/action-gh-release@v2
         with:
-          files: android/app/build/outputs/apk/debug/app-debug.apk
+          # release 构建产物是 app-release.apk；复制一份保持历史文件名 app-debug.apk
+          #（云开发下载地址、二维码、用户手动下载都指这个名），上传复制后的文件。
+          files: android/app/build/outputs/apk/release/app-debug.apk
           # dispatch 触发时没有 release 事件上下文，用传入的 tag 找 Release；
           # release 事件触发时 inputs.tag 为空，回落到事件自带的 tag。
           tag_name: ${{ inputs.tag || github.event.release.tag_name }}

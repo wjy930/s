@@ -318,7 +318,7 @@ export function mountUpload(el: HTMLElement, opts: UploadOptions = {}): void {
       <label class="upload-paste-label">粘贴 Showdown 配置文本（每只之间空一行）
         <textarea class="upload-paste" rows="12" placeholder="Rillaboom @ Life Orb\nAbility: Grassy Surge\nEVs: 24 HP / 32 Atk / 1 Def / 1 SpD / 8 Spe\nAdamant Nature\n- Grassy Glide\n- Fake Out\n- High Horsepower\n- Wood Hammer\n\n……共 6 只"></textarea>
       </label>
-      <p class="muted">支持 252 制努力值，会自动换算为 0–32 能力点数（1 点 ≈ 8 努力值）；英文名会自动匹配中文名。</p>
+      <p class="muted">支持 252 制努力值（自动换算为能力点数）；英文名自动匹配中文名。</p>
       <button type="button" class="secondary upload-parse">解析配置</button>
       <div class="upload-preview"></div>
     `

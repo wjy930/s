@@ -211,6 +211,15 @@ export function mountDex(el: HTMLElement): void {
   } catch {
     /* 隐私模式等读不到时用默认 */
   }
+  /** 快捷宝可梦 chips 默认收起（v1.1.5：16 个占 4 行太占地方、文字太多）；
+   * 展开状态记 localStorage，点“常用宝可梦 ▾”展开/收起。 */
+  const QUICK_OPEN_KEY = 'pca:dex-quick-open'
+  let quickOpen = false
+  try {
+    quickOpen = localStorage.getItem(QUICK_OPEN_KEY) === '1'
+  } catch {
+    /* 隐私模式等读不到时用默认 */
+  }
   /** 世代网格排序：正序 / 倒序（默认正序；选择记 localStorage，切世代/游戏不重置）。 */
   const GRID_ORDER_KEY = 'pca:dex-grid-order'
   let gridOrder: 'asc' | 'desc' = 'asc'
@@ -254,7 +263,8 @@ export function mountDex(el: HTMLElement): void {
         </div>
         <button type="button" id="dexGoBtn">查图鉴</button>
       </div>
-      <div class="dex-quick">
+      <button type="button" class="dex-quick-toggle" id="dexQuickToggle" aria-expanded="${quickOpen ? 'true' : 'false'}">常用宝可梦 <span class="dex-quick-chevron">${quickOpen ? '▴' : '▾'}</span></button>
+      <div class="dex-quick" id="dexQuick"${quickOpen ? '' : ' hidden'}>
         ${QUICK_NAMES.map((n) => `<button type="button" data-quick="${esc(n)}">${esc(n)}</button>`).join('')}
       </div>
       </div>
@@ -1053,6 +1063,22 @@ export function mountDex(el: HTMLElement): void {
     if (e.key === 'Escape') {
       suggestBox.hidden = true
     }
+  })
+
+  // 快捷 chips 收起/展开（默认收起，v1.1.5）。
+  const quickToggle = el.querySelector<HTMLButtonElement>('#dexQuickToggle')
+  const quickBox = el.querySelector<HTMLElement>('#dexQuick')
+  quickToggle?.addEventListener('click', () => {
+    quickOpen = !quickOpen
+    try {
+      localStorage.setItem(QUICK_OPEN_KEY, quickOpen ? '1' : '0')
+    } catch {
+      /* 隐私模式等写不进时忽略 */
+    }
+    if (quickBox) quickBox.hidden = !quickOpen
+    quickToggle.setAttribute('aria-expanded', String(quickOpen))
+    const chev = quickToggle.querySelector('.dex-quick-chevron')
+    if (chev) chev.textContent = quickOpen ? '▴' : '▾'
   })
 
   el.querySelector('#dexGoBtn')?.addEventListener('click', () => submitSearch())

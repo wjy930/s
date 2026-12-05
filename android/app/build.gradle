@@ -7,8 +7,8 @@ android {
         applicationId "com.mark.pokemonchampions"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 18
-        versionName "1.1.4"
+        versionCode 19
+        versionName "1.1.5"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
@@ -16,10 +16,34 @@ android {
             ignoreAssetsPattern '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
     }
+    // 固定签名（v1.1.5）：之前打调试包，调试 keystore 每次在全新 runner 上现生成，
+    // 签名每次都不同，安卓更新报“与已安装应用签名不同”（错误 -7），必须卸载重装。
+    // 现改 release 包 + 固定 keystore（CI 里从 Secret 还原，见 .github/workflows/android-apk.yml）。
+    // 四个值都从环境变量或 gradle 属性读，缺失时不配 signingConfig（构建会失败而不是静默打调试签名，
+    // 避免又发一个换签名的包）；keystore 文件本身绝不进仓库。
+    signingConfigs {
+        release {
+            def keystorePath = System.getenv('ANDROID_KEYSTORE_FILE') ?: (project.hasProperty('androidKeystoreFile') ? project.property('androidKeystoreFile') : null)
+            def storePass = System.getenv('ANDROID_KEYSTORE_PASSWORD') ?: (project.hasProperty('androidKeystorePassword') ? project.property('androidKeystorePassword') : null)
+            def keyAliasValue = System.getenv('ANDROID_KEY_ALIAS') ?: (project.hasProperty('androidKeyAlias') ? project.property('androidKeyAlias') : null)
+            def keyPass = System.getenv('ANDROID_KEY_PASSWORD') ?: (project.hasProperty('androidKeyPassword') ? project.property('androidKeyPassword') : null)
+            if (keystorePath != null && storePass != null && keyAliasValue != null && keyPass != null) {
+                storeFile file(keystorePath)
+                storePassword storePass
+                keyAlias keyAliasValue
+                keyPassword keyPass
+                // keystore 是 PKCS#12 格式（openssl 生成），显式声明类型。
+                storeType 'PKCS12'
+            }
+        }
+    }
     buildTypes {
         release {
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
+            // 只有配好固定 keystore 才用它签名；没配好时 signingConfig 为空，
+            // assembleRelease 会直接失败（不要静默回退到调试签名）。
+            signingConfig signingConfigs.release
         }
     }
 }

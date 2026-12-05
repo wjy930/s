@@ -10,6 +10,19 @@ import { AUTHOR_PASSWORD_HASH } from '../config'
 
 const AUTHOR_UNLOCK_KEY = 'pca:author-unlocked'
 
+/**
+ * 口令明文只放内存（v1.1.5，留言板作者管理用）：解锁成功时记下，页面一关就没，
+ * 绝不写 localStorage、不记日志。云函数删/改帖子要在服务端再验一次作者身份，
+ * 需要把口令（HTTPS 传、服务端算哈希比对）发过去；内存里有就直接用，
+ * 没有时管理操作会再弹一次口令框（不靠它也能解锁，只是这次操作要重输）。
+ */
+let authorPassphrase: string | null = null
+
+/** 内存里是否有刚验证过的口令（本会话内管理操作可直接用）。 */
+export function getAuthorPassphrase(): string | null {
+  return authorPassphrase
+}
+
 /** 本机是否已验证作者身份。 */
 export function isAuthorUnlocked(): boolean {
   try {
@@ -52,11 +65,15 @@ export async function verifyAuthorPassword(input: string): Promise<boolean> {
     return false
   }
   const ok = hex === AUTHOR_PASSWORD_HASH
-  if (ok) setUnlocked(true)
+  if (ok) {
+    setUnlocked(true)
+    authorPassphrase = pw // 只放内存，供本会话内管理操作复用
+  }
   return ok
 }
 
 /** 退出作者身份（清掉本机解锁）。 */
 export function lockAuthor(): void {
+  authorPassphrase = null
   setUnlocked(false)
 }

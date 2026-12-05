@@ -1335,17 +1335,23 @@ function hasCompletePoints(team) {
 /**
  * 道具条款 + 物种条款（宝冠军规则，M-A 到 M-D 各规则都写明 Species + Item 条款）：
  * 同一队伍里不能有两只宝可梦带相同道具，也不能有两只相同宝可梦。
- * MetaPulse 有些队是按“每只最热门道具”拼出来的合成队（如三只带生命宝珠），
- * 不是真有人这么打的，照原样展示会误导人（抄了去排位根本进不了战斗），直接剔除。
+ * 例外（v1.1.5，胜率榜 0 支队伍的根因）：MetaPulse 的队是按“每只最热门道具”
+ * 拼出来的合成队（如三只带生命宝珠），8 支里 8 支都因道具重复被这条剔除，
+ * 种子里一支 MetaPulse 都没有，胜率榜整个来源是空的。MetaPulse 队的价值是
+ * 胜率 + 六只阵容（真实统计数据），且它不带租借码、没法一键抄进对战，
+ * 原先“抄了进不了战斗会误导人”的担心不成立，所以只对 metapulse 放宽
+ * 道具重复检查；物种重复仍对所有来源剔除（同种两只连合成队都不成立）。
  * 不同超级石是不同道具名，不会误伤；没带道具的成员不计入。
  */
 function hasLegalItemsAndSpecies(team) {
   if (!Array.isArray(team.members) || team.members.length !== 6) return false
   const items = new Map()
   const species = new Map()
+  // MetaPulse 合成队跳过道具重复检查（见上）；其他来源照旧。
+  const checkItems = team.source !== 'metapulse'
   for (const m of team.members) {
     const item = (m.itemEn ?? '').trim()
-    if (item) {
+    if (checkItems && item) {
       items.set(item, (items.get(item) ?? 0) + 1)
       if (items.get(item) >= 2) return false
     }
@@ -1478,6 +1484,11 @@ const status = {
   droppedNoPoints: {
     total: deduped.teams.length - withPoints.length,
     bySource: droppedNoPoints,
+  },
+  /** 违反道具/物种条款剔除的队伍，按来源计（v1.1.5 起 MetaPulse 不计道具重复）。 */
+  droppedIllegal: {
+    total: withPoints.length - legalTeams.length,
+    bySource: droppedIllegal,
   },
   /** 排序规则：新规则在前（M-D > M-C > M-B > M-A），同规则内按更新时间从新到旧。 */
   ordering: 'regulation desc, updatedAt desc',

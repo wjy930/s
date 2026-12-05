@@ -12,13 +12,16 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 6px;
+  gap: 4px;
   min-height: 44px;
-  padding: 8px 6px;
+  padding: 8px 4px;
   border-radius: var(--radius-btn);
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 700;
   box-shadow: var(--shadow-card);
+  /* v1.1.5：三列钮在 360px 下每钮约 94px，图标+四字原先 100px 会换行
+   * （用户截图“伤害计/算”竖排）；收紧后约 86px，另加 nowrap 兜底不换行。 */
+  white-space: nowrap;
 }
 
 .calc-subnav button.secondary {
@@ -34,8 +37,8 @@
 }
 
 .calc-tool-icon {
-  width: 26px;
-  height: 26px;
+  width: 22px;
+  height: 22px;
   image-rendering: pixelated;
   flex: none;
 }

@@ -76,6 +76,38 @@ function cloudbaseErrorMessage(e: unknown, fallback: string): string {
   return fallback
 }
 
+/**
+ * 调留言板管理云函数（v1.1.5，作者编辑/删除用）。
+ * 云函数在服务端用管理员权限操作数据库，才能改/删别人的文档（READONLY
+ * 预设挡客户端直接改别人的文档）。函数须先在云开发控制台部署
+ * （见 cloudfunctions/README.md），未部署时这里抛错，调用方据此降级或提示。
+ */
+export async function callBoardFunction(
+  name: string,
+  data: Record<string, unknown>,
+): Promise<unknown> {
+  const app = await ensureCloudbaseAuth()
+  let res
+  try {
+    res = await app.callFunction({ name, data })
+  } catch (e) {
+    throw new Error(
+      `云函数调用失败：${cloudbaseErrorMessage(e, '请检查云函数是否已部署')}`,
+    )
+  }
+  return (res as { result?: unknown } | null)?.result ?? null
+}
+
+/** 云函数返回里带的 ok 字段为 false 时视为失败（口令错、目标不是作者帖子等）。 */
+export function boardFunctionError(result: unknown, fallback: string): Error | null {
+  if (result && typeof result === 'object') {
+    const r = result as Record<string, unknown>
+    if (r.ok === true) return null
+    if (typeof r.error === 'string' && r.error) return new Error(r.error)
+  }
+  return new Error(fallback)
+}
+
 function isTeamMember(value: unknown): value is TeamMember {
   if (!value || typeof value !== 'object') return false
   const m = value as Record<string, unknown>

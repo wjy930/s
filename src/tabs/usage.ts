@@ -171,7 +171,7 @@ export function mountUsage(el: HTMLElement): void {
                 `<button type="button" class="filter-chip ${season === s ? 'active' : ''}" data-season="${s}">${seasonLabel(s)}</button>`,
             ).join('')}
           </div>
-          ${!loading && entries.length > 0 ? `<p class="usage-info">官方排位排名 · 赛季 ${seasonLabel(season)} · 共 ${entries.length} 只上榜${fetchedAt ? ` · ${dataSource === 'seed' ? `种子数据（${new Date(fetchedAt).toLocaleDateString('zh-CN')}，联网后自动更新）` : `更新于 ${new Date(fetchedAt).toLocaleString('zh-CN', { hour12: false })}`}` : ''} · 数据：<a href="https://championsbattledata.com" target="_blank" rel="noreferrer">Pokémon Champions Battle Data</a></p>` : ''}
+          ${!loading && entries.length > 0 ? `<p class="usage-info">官方排位 · 赛季 ${seasonLabel(season)} · ${entries.length} 只上榜${fetchedAt && dataSource !== 'seed' ? ` · 更新于 ${new Date(fetchedAt).toLocaleString('zh-CN', { hour12: false })}` : ''} · 数据：<a href="https://championsbattledata.com" target="_blank" rel="noreferrer">Pokémon Champions Battle Data</a></p>` : ''}
         </div>
       </section>
 

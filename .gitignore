@@ -4,3 +4,8 @@ android/app/build
 tsconfig.tsbuildinfo
 .env
 .DS_Store
+
+# release keystore（固定签名，机密，绝不提交）
+verify/release.keystore
+verify/keystore-base64.txt
+verify/keystore-secrets.txt

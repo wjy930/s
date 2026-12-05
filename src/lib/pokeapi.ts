@@ -426,12 +426,17 @@ export function spriteUrl(id: number): string {
 }
 
 /**
- * 道具小图（PokeAPI sprites/items）：统一走 jsDelivr CDN。
- * 计算器工具按钮与常用资料的道具图标原来直连 raw.githubusercontent.com，
- * 国内慢/不通时 onerror 会把图标藏掉（安卓上报的“计算器图标没了”即此原因）。
+ * 道具小图：本地内置（public/icons/items/，v1.1.5 起不再走 jsDelivr）。
+ * 根因：计算器工具按钮与常用资料的道具图标走 jsDelivr 外链，安卓 WebView
+ * 里常拉不到（国内慢/不通），onerror 直接把图标藏掉——用户上报的
+ * “计算器图标没了”即此原因，iOS 能拉到所以有。本地文件随安装包走，
+ * 安卓/iOS 都不依赖网络。27 张（计算器 6 + 常用资料板块 9 + 道具列表 17，
+ * 去重后）已放进 public/icons/items/。
+ * 注意：只有这 27 个 slug 有本地文件；新 slug 先下载再引用，
+ * 否则 img onerror 会藏掉（与原来一致，不会破图）。
  */
 export function itemSpriteUrl(slug: string): string {
-  return `https://cdn.jsdelivr.net/gh/PokeAPI/sprites@master/sprites/items/${slug}.png`
+  return `/icons/items/${slug}.png`
 }
 
 /** 图鉴网格官方原画（other/official-artwork，475px，与详情页大图同种）。 */

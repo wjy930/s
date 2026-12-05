@@ -8,7 +8,13 @@
  * 不支持取消点赞。
  */
 
-import { cloudbaseConfigured, ensureCloudbaseAuth, getDeviceId } from './cloudbase'
+import {
+  boardFunctionError,
+  callBoardFunction,
+  cloudbaseConfigured,
+  ensureCloudbaseAuth,
+  getDeviceId,
+} from './cloudbase'
 import { isAuthorUnlocked } from './author'
 
 export type FeedbackKind = '反馈问题' | '提建议' | '提供收款码' | '其他'
@@ -407,6 +413,97 @@ export async function deleteFeedback(id: string): Promise<void> {
   } catch (e) {
     throw new Error(
       `删除失败：${cloudbaseErrorMessage(e, '只能删除本机发布的留言')}`,
+    )
+  }
+}
+
+/**
+ * 作者编辑自己的帖子（v1.1.5）。
+ * 归属按作者身份（isAuthor）不按 deviceId：作者换设备也能改。
+ * 优先走云函数 updateBoardItem（服务端验口令 + 只许改作者帖子，跨设备也行）；
+ * 云函数未部署时回退到客户端直接改（READONLY 下只改得了本机发的，换设备会失败，
+ * 此时提示部署云函数）。内容校验与发帖一致（必填 ≤1000 字）。
+ */
+export async function updateOwnPost(
+  id: string,
+  content: string,
+  password: string | null,
+): Promise<void> {
+  const text = content.trim()
+  if (!text) throw new Error('请写留言内容')
+  if (text.length > FEEDBACK_CONTENT_MAX)
+    throw new Error(`留言最多 ${FEEDBACK_CONTENT_MAX} 字`)
+  if (password) {
+    try {
+      const result = await callBoardFunction('updateBoardItem', {
+        id,
+        content: text,
+        password,
+      })
+      const err = boardFunctionError(result, '保存失败，请稍后再试')
+      if (err) throw err
+      return
+    } catch (e) {
+      // 云函数明确拒绝（口令错 / 目标不是作者帖子）时不回退，直接报错；
+      // 只有调不通（函数未部署）才回退到客户端直接改。
+      if (e instanceof Error && /口令|不是作者|不存在|找不到/.test(e.message)) throw e
+    }
+  }
+  const app = await ensureCloudbaseAuth()
+  const db = app.database()
+  try {
+    await db.collection('feedback').doc(id).update({
+      content: text,
+      updatedAt: new Date().toISOString(),
+    })
+  } catch (e) {
+    throw new Error(
+      `保存失败：${cloudbaseErrorMessage(e, '只能编辑本机发布的作者帖子；换设备编辑请先部署 updateBoardItem 云函数')}`,
+    )
+  }
+}
+
+/**
+ * 作者管理删除（v1.1.5）：删任何帖子或评论。
+ * 优先走云函数 deleteBoardItem（服务端验口令 + 管理员权限，READONLY 挡不住）；
+ * 云函数未部署时，本机发的帖子可回退到客户端直接删，别人的帖子/评论删不了，
+ * 此时提示先部署云函数。kind 为 'post' 时云函数会连同该帖的评论与点赞一起清掉。
+ */
+export async function deleteBoardItemAdmin(
+  kind: 'post' | 'comment',
+  id: string,
+  password: string | null,
+  isOwnDevice: boolean,
+): Promise<void> {
+  if (password) {
+    try {
+      const result = await callBoardFunction('deleteBoardItem', {
+        kind,
+        id,
+        password,
+      })
+      const err = boardFunctionError(result, '删除失败，请稍后再试')
+      if (err) throw err
+      return
+    } catch (e) {
+      // 云函数明确拒绝（口令错 / 目标不存在）时不回退，直接报错；
+      // 只有调不通（函数未部署）才回退到客户端直接删（仅本机发的能成）。
+      if (e instanceof Error && /口令|不存在|找不到/.test(e.message)) throw e
+      if (!isOwnDevice) {
+        throw new Error('删除失败：管理云函数尚未部署，请先在云开发控制台部署 deleteBoardItem 后再试')
+      }
+    }
+  }
+  if (!isOwnDevice) {
+    throw new Error('删除失败：管理云函数尚未部署，请先在云开发控制台部署 deleteBoardItem 后再试')
+  }
+  const app = await ensureCloudbaseAuth()
+  const db = app.database()
+  try {
+    await db.collection(kind === 'post' ? 'feedback' : 'feedback_comments').doc(id).remove()
+  } catch (e) {
+    throw new Error(
+      `删除失败：${cloudbaseErrorMessage(e, '只能删除本机发布的内容')}`,
     )
   }
 }
