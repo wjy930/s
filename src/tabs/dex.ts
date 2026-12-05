@@ -9,7 +9,8 @@ import { fetchTeams } from '../lib/api'
 import { loadSeedNames } from '../lib/names'
 import { setDexState } from '../lib/store'
 import { navigateTo } from '../lib/router'
-import { TYPE_CHART, TYPE_COLORS, TYPE_ZH, TYPES } from '../lib/reference-data'
+import { TYPE_CHART, TYPE_COLORS, TYPE_ZH, TYPES, formatStatChange, statLinesHtml } from '../lib/reference-data'
+import { abilityStatLines } from '../lib/ability-stat-changes'
 import { bestNameTier } from '../lib/search'
 import type { Team } from '../lib/types'
 import {
@@ -83,10 +84,14 @@ function typeBadge(typeEn: string, mult?: number): string {
   return `<span class="dex-type-badge"><span class="dex-type-badge-icon" style="background:${bg}"><img src="${typeIcon(typeEn)}" width="11" height="11" alt="" loading="lazy" onerror="this.style.display='none'"></span>${esc(zh)}${mult !== undefined ? ` ×${mult}` : ''}</span>`
 }
 
-/** 招式详情卡（习得表 / 招式图鉴 / 计算器共用）：中文说明优先，
- * 没有中文才显示英文原文并标注，绝不机翻、不编造。 */
+/** 招式详情卡（习得表 / 招式图鉴共用）：中文说明优先，
+ * 没有中文才显示英文原文并标注，绝不机翻、不编造。
+ * 能力变化数值行（PokeAPI stat_changes 结构化数据，如剑舞“攻击 +2 级（×2）”）
+ * 放在说明文字下方；计算器另有同款渲染（calculator.ts fillMoveDetail），
+ * 两处共用 reference-data.ts 的 formatStatChange / statLinesHtml。 */
 export function moveDetailCardHtml(m: MoveDetail): string {
   const cls = m.category === 'physical' ? '物理' : m.category === 'special' ? '特殊' : '变化'
+  const statLines = (m.statChanges ?? []).map((c) => formatStatChange(c.stat, c.change))
   return `
     <div class="dex-move-detail">
       <strong>${esc(m.nameZh ?? m.nameEn)}</strong> ${m.nameZh ? `(${esc(m.nameEn)})` : ''}
@@ -102,10 +107,13 @@ export function moveDetailCardHtml(m: MoveDetail): string {
             ? `<p style="margin:8px 0 0">${esc(m.effectEn)}</p><p class="dex-note" style="margin:4px 0 0">暂无中文说明，显示英文原文。</p>`
             : ''
       }
+      ${statLinesHtml(statLines)}
     </div>`
 }
 
-/** 特性详情卡（图鉴详情页 / 特性图鉴共用），owners 只在特性图鉴里传。 */
+/** 特性详情卡（图鉴详情页 / 特性图鉴共用），owners 只在特性图鉴里传。
+ * 能力数值行（手核表 ability-stat-changes.ts，如威吓“对手攻击 -1 级（×2/3）”）
+ * 放在说明文字下方；没核实的特性不显示数值行。 */
 function abilityDetailCardHtml(a: AbilityDetail, owners?: SeedAbilityOwner[]): string {
   return `
     <div class="dex-move-detail">
@@ -117,6 +125,7 @@ function abilityDetailCardHtml(a: AbilityDetail, owners?: SeedAbilityOwner[]): s
             ? `<p style="margin:8px 0 0">${esc(a.effectEn)}</p><p class="dex-note" style="margin:4px 0 0">暂无中文说明，显示英文原文。</p>`
             : '<p style="margin:8px 0 0">暂无效果说明。</p>'
       }
+      ${statLinesHtml(abilityStatLines(a.slug))}
       ${
         owners
           ? `<div class="dex-owners"><h4>拥有该特性的宝可梦</h4>${owners.length ? owners.map((o) => `<button type="button" class="dex-owner" data-species="${esc(o.species)}">${esc(o.zh ?? o.species)}${o.hidden ? ' <span class="dex-owner-hidden">梦特</span>' : ''}</button>`).join('') : '<p class="dex-note">暂无宝可梦拥有该特性。</p>'}</div>`

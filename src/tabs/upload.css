@@ -70,7 +70,8 @@
   min-height: 220px;
   padding: 12px;
   font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
-  font-size: 13px;
+  /* 16px：iOS 上低于 16px 的输入框聚焦时会触发页面自动放大。 */
+  font-size: 16px;
   line-height: 1.6;
   resize: vertical;
 }

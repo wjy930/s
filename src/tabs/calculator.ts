@@ -28,6 +28,8 @@ import {
   STAT_STAGE_MULT,
   TYPE_COLORS,
   TYPE_ZH,
+  formatStatChange,
+  statLinesHtml,
   typeEffectiveness,
 } from '../lib/reference-data'
 import {
@@ -364,6 +366,7 @@ function createPicker(host: HTMLElement, opts: PickerOptions): {
       const m = await getMoveDetail(en)
       if (state.moves[slot] !== en || !box.isConnected) return
       const cls = m.category === 'physical' ? '物理' : m.category === 'special' ? '特殊' : '变化'
+      const statLines = (m.statChanges ?? []).map((c) => formatStatChange(c.stat, c.change))
       box.innerHTML = `
         <div class="calc-move-detail-card">
           <strong>${esc(m.nameZh ?? m.nameEn)}</strong> ${m.nameZh ? `(${esc(m.nameEn)})` : ''}
@@ -376,6 +379,7 @@ function createPicker(host: HTMLElement, opts: PickerOptions): {
                 ? `<p>${esc(m.effectEn)}</p><p class="calc-note">暂无中文说明，显示英文原文。</p>`
                 : ''
           }
+          ${statLinesHtml(statLines)}
         </div>`
     } catch {
       if (state.moves[slot] !== en || !box.isConnected) return

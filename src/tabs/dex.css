@@ -614,6 +614,15 @@
   font-size: 14px;
 }
 
+/* 能力变化数值行（招式详情卡 / 特性详情卡 / 计算器招式详情共用）：
+   说明文字下方，一行一条，如“攻击 +2 级（×2）”。 */
+.dex-stat-lines {
+  margin-top: 8px;
+  display: grid;
+  gap: 2px;
+  font-weight: 600;
+}
+
 .dex-note {
   color: var(--muted);
   font-size: 13px;

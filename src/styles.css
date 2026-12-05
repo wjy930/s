@@ -59,6 +59,8 @@ body {
   touch-action: manipulation;
   overflow-x: hidden;
   overflow-x: clip;
+  /* App 味：去掉点按时的灰色闪光（移动端 WebKit 的点按高亮很像网页）。 */
+  -webkit-tap-highlight-color: transparent;
   margin: 0;
   background: var(--bg);
   color: var(--text);
@@ -233,6 +235,16 @@ button.secondary,
   border: 1px solid var(--border);
 }
 
+/* App 味：按钮/链接长按不弹系统菜单（正文文本不禁，方便长按复制队伍配置）。 */
+button,
+a {
+  -webkit-touch-callout: none;
+}
+
+/* 所有可编辑字段一律 16px：iOS Safari 点小于 16px 的输入框/文本域/下拉框
+   会自动放大页面（v1.0.13 只改了搜索框，留言板昵称/内容、上传表单的
+   队伍标题/租借码/成员字段仍是 15px，点按时还会缩放——v1.0.14 的根因）。
+   双击缩放另由 html/body 的 touch-action: manipulation 禁掉。 */
 input,
 select,
 textarea {
@@ -242,16 +254,6 @@ textarea {
   border-radius: var(--radius-input);
   background: var(--card);
   color: var(--text);
-  font-size: 15px;
-}
-
-/* 搜索框 16px：iOS Safari 点小于 16px 的输入框会自动放大页面，
-   放大后页面变宽、能左右滑动（图鉴搜索框聚焦后横向滑动的根因）。
-   各页签的搜索/筛选输入框统一 16px，不再触发自动缩放。 */
-input[type='search'],
-.dex-search-wrap input,
-.calc-search-wrap input,
-.calc-move-filter {
   font-size: 16px;
 }
 

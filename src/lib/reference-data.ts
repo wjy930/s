@@ -255,6 +255,60 @@ export const ACC_STAGE_MULT: Record<number, number> = {
   '6': 9 / 3,
 }
 
+/** PokeAPI 能力名 → 中文（招式 stat_changes / 特性数值共用）。
+ * 注意：与 calc.ts 的 STAT_ZH（atk/def/spa/spd/spe 短键）不同，这里是
+ * PokeAPI 的长 slug。 */
+export const POKE_STAT_ZH: Record<string, string> = {
+  attack: '攻击',
+  defense: '防御',
+  'special-attack': '特攻',
+  'special-defense': '特防',
+  speed: '速度',
+  accuracy: '命中率',
+  evasion: '闪避率',
+}
+
+function gcd(a: number, b: number): number {
+  return b === 0 ? a : gcd(b, a % b)
+}
+
+/** 能力等级倍率（分数形式）：攻击/防御/特攻/特防/速度用 (2+n)/2 体系，
+ * 命中率/闪避率用 (3+n)/3 体系（与 STAT_STAGE_MULT / ACC_STAGE_MULT 一致）。 */
+function stageFraction(stat: string, change: number): [number, number] {
+  if (change === 0) return [1, 1]
+  if (stat === 'accuracy' || stat === 'evasion') {
+    return change > 0 ? [3 + change, 3] : [3, 3 - change]
+  }
+  return change > 0 ? [2 + change, 2] : [2, 2 - change]
+}
+
+/** 能力等级倍率文字：+1 级 ×1.5、+2 级 ×2、+3 级 ×2.5、-1 级 ×2/3、
+ * -2 级 ×1/2；命中率/闪避率 +1 级 ×4/3、-1 级 ×3/4。 */
+export function stageMultiplierText(stat: string, change: number): string {
+  let [num, den] = stageFraction(stat, change)
+  const g = gcd(num, den)
+  num /= g
+  den /= g
+  if (den === 1) return `×${num}`
+  // 3/2、5/2、7/2 写成 ×1.5、×2.5、×3.5；其余写分数（×2/3、×1/2、×4/3）。
+  if (den === 2 && num > 2 && num % 2 === 1) return `×${num / den}`
+  return `×${num}/${den}`
+}
+
+/** 能力变化数值行：如“攻击 +2 级（×2）”“速度 -1 级（×2/3）”。 */
+export function formatStatChange(stat: string, change: number): string {
+  const zh = POKE_STAT_ZH[stat] ?? stat
+  const sign = change > 0 ? '+' : ''
+  return `${zh} ${sign}${change} 级（${stageMultiplierText(stat, change)}）`
+}
+
+/** 数值行 HTML（详情卡说明文字下方；没有返回空串）。
+ * 招式用 formatStatChange 生成行，特性用 ability-stat-changes.ts 的手核表。 */
+export function statLinesHtml(lines: string[]): string {
+  if (!lines || lines.length === 0) return ''
+  return `<div class="dex-stat-lines">${lines.map((l) => `<div>${l}</div>`).join('')}</div>`
+}
+
 export interface PriorityRow {
   priority: number
   movesZh: string

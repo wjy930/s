@@ -283,6 +283,7 @@ interface ApiMove {
   priority: number
   type: ApiNamed
   damage_class: ApiNamed
+  stat_changes: Array<{ change: number; stat: ApiNamed }>
   effect_entries: Array<{ effect: string; language: ApiNamed }>
   flavor_text_entries: Array<{
     flavor_text: string
@@ -952,6 +953,8 @@ export interface MoveDetail {
   priority: number
   effectZh?: string
   effectEn?: string
+  /** 结构化能力变化（PokeAPI move.stat_changes），如剑舞 [{ stat: 'attack', change: 2 }]；无变化为空数组。 */
+  statChanges?: Array<{ stat: string; change: number }>
 }
 
 /* ------------------------------------------------------------------ */
@@ -971,6 +974,7 @@ export interface SeedMoveDetail {
   effectLang?: string | null
   effectSource?: string | null
   pinyin?: string | null
+  statChanges?: Array<{ stat: string; change: number }>
 }
 
 export interface SeedAbilityOwner {
@@ -1114,6 +1118,7 @@ export async function getMoveDetail(moveEn: string): Promise<MoveDetail> {
         priority: entry.priority,
         effectZh: entry.effectLang === 'zh' ? entry.effect ?? undefined : undefined,
         effectEn: entry.effectLang === 'en' ? entry.effect ?? undefined : undefined,
+        statChanges: entry.statChanges ?? [],
       }
     }
     const move = await fetchJson<ApiMove>(`${BASE}/move/${slug}/`)
@@ -1137,6 +1142,7 @@ export async function getMoveDetail(moveEn: string): Promise<MoveDetail> {
       priority: move.priority,
       effectZh,
       effectEn,
+      statChanges: (move.stat_changes ?? []).map((s) => ({ stat: s.stat.name, change: s.change })),
     }
   })()
   moveDetailInflight.set(slug, p)

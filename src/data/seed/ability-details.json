@@ -533,14 +533,6 @@
       }
     ]
   },
-  "aqua-boost": {
-    "zh": null,
-    "effect": null,
-    "effectLang": null,
-    "effectSource": null,
-    "pinyin": null,
-    "owners": []
-  },
   "arena-trap": {
     "zh": "沙穴",
     "effect": "在战斗中让对手无法逃走。",
@@ -1063,14 +1055,6 @@
       }
     ]
   },
-  "black-hole": {
-    "zh": null,
-    "effect": null,
-    "effectLang": null,
-    "effectSource": null,
-    "pinyin": null,
-    "owners": []
-  },
   "blaze": {
     "zh": "猛火",
     "effect": "ＨＰ减少的时候，火属性的招式威力会提高。",
@@ -1272,22 +1256,6 @@
       }
     ]
   },
-  "bodyguard": {
-    "zh": null,
-    "effect": null,
-    "effectLang": null,
-    "effectSource": null,
-    "pinyin": null,
-    "owners": []
-  },
-  "bonanza": {
-    "zh": null,
-    "effect": null,
-    "effectLang": null,
-    "effectSource": null,
-    "pinyin": null,
-    "owners": []
-  },
   "bulletproof": {
     "zh": "防弹",
     "effect": "可以防住对手的球和弹类招式。",
@@ -1368,22 +1336,6 @@
         "hidden": false
       }
     ]
-  },
-  "calming": {
-    "zh": null,
-    "effect": null,
-    "effectLang": null,
-    "effectSource": null,
-    "pinyin": null,
-    "owners": []
-  },
-  "celebrate": {
-    "zh": null,
-    "effect": null,
-    "effectLang": null,
-    "effectSource": null,
-    "pinyin": null,
-    "owners": []
   },
   "cheek-pouch": {
     "zh": "颊囊",
@@ -1817,14 +1769,6 @@
       }
     ]
   },
-  "climber": {
-    "zh": null,
-    "effect": null,
-    "effectLang": null,
-    "effectSource": null,
-    "pinyin": null,
-    "owners": []
-  },
   "cloud-nine": {
     "zh": "无关天气",
     "effect": "任何天气的影响都会消失。",
@@ -2118,22 +2062,6 @@
         "hidden": false
       }
     ]
-  },
-  "confidence": {
-    "zh": null,
-    "effect": null,
-    "effectLang": null,
-    "effectSource": null,
-    "pinyin": null,
-    "owners": []
-  },
-  "conqueror": {
-    "zh": null,
-    "effect": null,
-    "effectLang": null,
-    "effectSource": null,
-    "pinyin": null,
-    "owners": []
   },
   "contrary": {
     "zh": "唱反调",
@@ -2741,14 +2669,6 @@
       }
     ]
   },
-  "daze": {
-    "zh": null,
-    "effect": null,
-    "effectLang": null,
-    "effectSource": null,
-    "pinyin": null,
-    "owners": []
-  },
   "dazzling": {
     "zh": "鲜艳之躯",
     "effect": "让对手吓一跳，使其无法对我方使出先制招式。",
@@ -2763,22 +2683,6 @@
         "hidden": false
       }
     ]
-  },
-  "decoy": {
-    "zh": null,
-    "effect": null,
-    "effectLang": null,
-    "effectSource": null,
-    "pinyin": null,
-    "owners": []
-  },
-  "deep-sleep": {
-    "zh": null,
-    "effect": null,
-    "effectLang": null,
-    "effectSource": null,
-    "pinyin": null,
-    "owners": []
   },
   "defeatist": {
     "zh": "软弱",
@@ -2974,22 +2878,6 @@
         "hidden": false
       }
     ]
-  },
-  "disgust": {
-    "zh": null,
-    "effect": null,
-    "effectLang": null,
-    "effectSource": null,
-    "pinyin": null,
-    "owners": []
-  },
-  "dodge": {
-    "zh": null,
-    "effect": null,
-    "effectLang": null,
-    "effectSource": null,
-    "pinyin": null,
-    "owners": []
   },
   "download": {
     "zh": "下载",
@@ -3429,7 +3317,32 @@
     "effectLang": "zh",
     "effectSource": "flavor",
     "pinyin": "mianyinghuiying",
-    "owners": []
+    "owners": [
+      {
+        "pokemon": "ogerpon",
+        "species": "ogerpon",
+        "zh": "厄诡椪",
+        "hidden": false
+      },
+      {
+        "pokemon": "ogerpon-wellspring-mask",
+        "species": "ogerpon",
+        "zh": "厄诡椪",
+        "hidden": false
+      },
+      {
+        "pokemon": "ogerpon-hearthflame-mask",
+        "species": "ogerpon",
+        "zh": "厄诡椪",
+        "hidden": false
+      },
+      {
+        "pokemon": "ogerpon-cornerstone-mask",
+        "species": "ogerpon",
+        "zh": "厄诡椪",
+        "hidden": false
+      }
+    ]
   },
   "emergency-exit": {
     "zh": "危险回避",
@@ -3445,14 +3358,6 @@
         "hidden": false
       }
     ]
-  },
-  "explode": {
-    "zh": null,
-    "effect": null,
-    "effectLang": null,
-    "effectSource": null,
-    "pinyin": null,
-    "owners": []
   },
   "fairy-aura": {
     "zh": "妖精气场",
@@ -3669,14 +3574,6 @@
         "hidden": true
       }
     ]
-  },
-  "flame-boost": {
-    "zh": null,
-    "effect": null,
-    "effectLang": null,
-    "effectSource": null,
-    "pinyin": null,
-    "owners": []
   },
   "flare-boost": {
     "zh": "受热激升",
@@ -4059,14 +3956,6 @@
       }
     ]
   },
-  "fortune": {
-    "zh": null,
-    "effect": null,
-    "effectLang": null,
-    "effectSource": null,
-    "pinyin": null,
-    "owners": []
-  },
   "friend-guard": {
     "zh": "友情防守",
     "effect": "可以减少我方的伤害。",
@@ -4135,14 +4024,6 @@
         "hidden": false
       }
     ]
-  },
-  "frighten": {
-    "zh": null,
-    "effect": null,
-    "effectLang": null,
-    "effectSource": null,
-    "pinyin": null,
-    "owners": []
   },
   "frisk": {
     "zh": "察觉",
@@ -4380,14 +4261,6 @@
         "hidden": true
       }
     ]
-  },
-  "frostbite": {
-    "zh": null,
-    "effect": null,
-    "effectLang": null,
-    "effectSource": null,
-    "pinyin": null,
-    "owners": []
   },
   "full-metal-body": {
     "zh": "金属防护",
@@ -4809,14 +4682,6 @@
       }
     ]
   },
-  "grass-cloak": {
-    "zh": null,
-    "effect": null,
-    "effectLang": null,
-    "effectSource": null,
-    "pinyin": null,
-    "owners": []
-  },
   "grass-pelt": {
     "zh": "草之毛皮",
     "effect": "在青草场地时，防御会提高。",
@@ -4912,14 +4777,6 @@
         "hidden": true
       }
     ]
-  },
-  "gulp": {
-    "zh": null,
-    "effect": null,
-    "effectLang": null,
-    "effectSource": null,
-    "pinyin": null,
-    "owners": []
   },
   "gulp-missile": {
     "zh": "一口导弹",
@@ -5404,30 +5261,6 @@
       }
     ]
   },
-  "herbivore": {
-    "zh": null,
-    "effect": null,
-    "effectLang": null,
-    "effectSource": null,
-    "pinyin": null,
-    "owners": []
-  },
-  "hero": {
-    "zh": null,
-    "effect": null,
-    "effectLang": null,
-    "effectSource": null,
-    "pinyin": null,
-    "owners": []
-  },
-  "high-rise": {
-    "zh": null,
-    "effect": null,
-    "effectLang": null,
-    "effectSource": null,
-    "pinyin": null,
-    "owners": []
-  },
   "honey-gather": {
     "zh": "采蜜",
     "effect": "战斗结束时，有时候会捡来甜甜蜜。",
@@ -5487,14 +5320,6 @@
         "hidden": false
       }
     ]
-  },
-  "hot-blooded": {
-    "zh": null,
-    "effect": null,
-    "effectLang": null,
-    "effectSource": null,
-    "pinyin": null,
-    "owners": []
   },
   "huge-power": {
     "zh": "大力士",
@@ -6882,22 +6707,6 @@
       }
     ]
   },
-  "instinct": {
-    "zh": null,
-    "effect": null,
-    "effectLang": null,
-    "effectSource": null,
-    "pinyin": null,
-    "owners": []
-  },
-  "interference": {
-    "zh": null,
-    "effect": null,
-    "effectLang": null,
-    "effectSource": null,
-    "pinyin": null,
-    "owners": []
-  },
   "intimidate": {
     "zh": "威吓",
     "effect": "出场时威吓对手，让其退缩，降低对手的攻击。",
@@ -7372,14 +7181,6 @@
       }
     ]
   },
-  "jagged-edge": {
-    "zh": null,
-    "effect": null,
-    "effectLang": null,
-    "effectSource": null,
-    "pinyin": null,
-    "owners": []
-  },
   "justified": {
     "zh": "正义之心",
     "effect": "受到恶属性的招式攻击时，因为正义感，攻击会提高。",
@@ -7796,14 +7597,6 @@
         "hidden": true
       }
     ]
-  },
-  "last-bastion": {
-    "zh": null,
-    "effect": null,
-    "effectLang": null,
-    "effectSource": null,
-    "pinyin": null,
-    "owners": []
   },
   "leaf-guard": {
     "zh": "叶子防守",
@@ -8263,14 +8056,6 @@
         "hidden": true
       }
     ]
-  },
-  "life-force": {
-    "zh": null,
-    "effect": null,
-    "effectLang": null,
-    "effectSource": null,
-    "pinyin": null,
-    "owners": []
   },
   "light-metal": {
     "zh": "轻金属",
@@ -8749,22 +8534,6 @@
       }
     ]
   },
-  "lullaby": {
-    "zh": null,
-    "effect": null,
-    "effectLang": null,
-    "effectSource": null,
-    "pinyin": null,
-    "owners": []
-  },
-  "lunchbox": {
-    "zh": null,
-    "effect": null,
-    "effectLang": null,
-    "effectSource": null,
-    "pinyin": null,
-    "owners": []
-  },
   "magic-bounce": {
     "zh": "魔法镜",
     "effect": "可以不受到由对手使出的变化招式影响，并将其反弹。",
@@ -9071,14 +8840,6 @@
       }
     ]
   },
-  "medic": {
-    "zh": null,
-    "effect": null,
-    "effectLang": null,
-    "effectSource": null,
-    "pinyin": null,
-    "owners": []
-  },
   "mega-launcher": {
     "zh": "超级发射器",
     "effect": "波动和波导类招式的威力会提高。",
@@ -9120,14 +8881,6 @@
         "hidden": false
       }
     ]
-  },
-  "melee": {
-    "zh": null,
-    "effect": null,
-    "effectLang": null,
-    "effectSource": null,
-    "pinyin": null,
-    "owners": []
   },
   "merciless": {
     "zh": "不仁不义",
@@ -9450,14 +9203,6 @@
       }
     ]
   },
-  "mood-maker": {
-    "zh": null,
-    "effect": null,
-    "effectLang": null,
-    "effectSource": null,
-    "pinyin": null,
-    "owners": []
-  },
   "moody": {
     "zh": "心情不定",
     "effect": "每一回合，能力中的某项会大幅提高，而某项会降低。",
@@ -9547,14 +9292,6 @@
         "hidden": true
       }
     ]
-  },
-  "mountaineer": {
-    "zh": null,
-    "effect": null,
-    "effectLang": null,
-    "effectSource": null,
-    "pinyin": null,
-    "owners": []
   },
   "moxie": {
     "zh": "自信过度",
@@ -9997,14 +9734,6 @@
       }
     ]
   },
-  "nomad": {
-    "zh": null,
-    "effect": null,
-    "effectLang": null,
-    "effectSource": null,
-    "pinyin": null,
-    "owners": []
-  },
   "normalize": {
     "zh": "一般皮肤",
     "effect": "无论是什么属性的招式，全部会变为一般属性。威力会少量提高。",
@@ -10025,14 +9754,6 @@
         "hidden": false
       }
     ]
-  },
-  "nurse": {
-    "zh": null,
-    "effect": null,
-    "effectLang": null,
-    "effectSource": null,
-    "pinyin": null,
-    "owners": []
   },
   "oblivious": {
     "zh": "迟钝",
@@ -10198,14 +9919,6 @@
         "hidden": true
       }
     ]
-  },
-  "omnipotent": {
-    "zh": null,
-    "effect": null,
-    "effectLang": null,
-    "effectSource": null,
-    "pinyin": null,
-    "owners": []
   },
   "opportunist": {
     "zh": "跟风",
@@ -10849,14 +10562,6 @@
       }
     ]
   },
-  "parry": {
-    "zh": null,
-    "effect": null,
-    "effectLang": null,
-    "effectSource": null,
-    "pinyin": null,
-    "owners": []
-  },
   "pastel-veil": {
     "zh": "粉彩护幕",
     "effect": "自己和同伴都不会陷入中毒的异常状态。",
@@ -10877,14 +10582,6 @@
         "hidden": false
       }
     ]
-  },
-  "perception": {
-    "zh": null,
-    "effect": null,
-    "effectLang": null,
-    "effectSource": null,
-    "pinyin": null,
-    "owners": []
   },
   "perish-body": {
     "zh": "灭亡之躯",
@@ -11579,14 +11276,6 @@
       }
     ]
   },
-  "power-nap": {
-    "zh": null,
-    "effect": null,
-    "effectLang": null,
-    "effectSource": null,
-    "pinyin": null,
-    "owners": []
-  },
   "power-of-alchemy": {
     "zh": "化学之力",
     "effect": "继承被打倒的同伴的特性，变为相同的特性。",
@@ -11976,14 +11665,6 @@
         "hidden": false
       }
     ]
-  },
-  "pride": {
-    "zh": null,
-    "effect": null,
-    "effectLang": null,
-    "effectSource": null,
-    "pinyin": null,
-    "owners": []
   },
   "primordial-sea": {
     "zh": "始源之海",
@@ -13605,14 +13286,6 @@
       }
     ]
   },
-  "run-up": {
-    "zh": null,
-    "effect": null,
-    "effectLang": null,
-    "effectSource": null,
-    "pinyin": null,
-    "owners": []
-  },
   "sand-force": {
     "zh": "沙之力",
     "effect": "沙暴天气时，岩石属性、地面属性和钢属性的招式威力会提高。",
@@ -14054,14 +13727,6 @@
       }
     ]
   },
-  "sandpit": {
-    "zh": null,
-    "effect": null,
-    "effectLang": null,
-    "effectSource": null,
-    "pinyin": null,
-    "owners": []
-  },
   "sap-sipper": {
     "zh": "食草",
     "effect": "受到草属性的招式攻击时，不会受到伤害，而是攻击会提高。",
@@ -14353,14 +14018,6 @@
       }
     ]
   },
-  "sequence": {
-    "zh": null,
-    "effect": null,
-    "effectLang": null,
-    "effectSource": null,
-    "pinyin": null,
-    "owners": []
-  },
   "serene-grace": {
     "zh": "天恩",
     "effect": "托天恩的福，招式的追加效果容易出现。",
@@ -14460,22 +14117,6 @@
       }
     ]
   },
-  "shackle": {
-    "zh": null,
-    "effect": null,
-    "effectLang": null,
-    "effectSource": null,
-    "pinyin": null,
-    "owners": []
-  },
-  "shadow-dash": {
-    "zh": null,
-    "effect": null,
-    "effectLang": null,
-    "effectSource": null,
-    "pinyin": null,
-    "owners": []
-  },
   "shadow-shield": {
     "zh": "幻影防守",
     "effect": "ＨＰ全满时，受到的伤害会变少。",
@@ -14535,14 +14176,6 @@
         "hidden": false
       }
     ]
-  },
-  "share": {
-    "zh": null,
-    "effect": null,
-    "effectLang": null,
-    "effectSource": null,
-    "pinyin": null,
-    "owners": []
   },
   "sharpness": {
     "zh": "锋锐",
@@ -15150,14 +14783,6 @@
       }
     ]
   },
-  "shield": {
-    "zh": null,
-    "effect": null,
-    "effectLang": null,
-    "effectSource": null,
-    "pinyin": null,
-    "owners": []
-  },
   "shield-dust": {
     "zh": "鳞粉",
     "effect": "被鳞粉守护着，不会受到招式的追加效果影响。",
@@ -15370,14 +14995,6 @@
         "hidden": true
       }
     ]
-  },
-  "skater": {
-    "zh": null,
-    "effect": null,
-    "effectLang": null,
-    "effectSource": null,
-    "pinyin": null,
-    "owners": []
   },
   "skill-link": {
     "zh": "连续攻击",
@@ -16174,30 +15791,6 @@
       }
     ]
   },
-  "spirit": {
-    "zh": null,
-    "effect": null,
-    "effectLang": null,
-    "effectSource": null,
-    "pinyin": null,
-    "owners": []
-  },
-  "sponge": {
-    "zh": null,
-    "effect": null,
-    "effectLang": null,
-    "effectSource": null,
-    "pinyin": null,
-    "owners": []
-  },
-  "sprint": {
-    "zh": null,
-    "effect": null,
-    "effectLang": null,
-    "effectSource": null,
-    "pinyin": null,
-    "owners": []
-  },
   "stakeout": {
     "zh": "蹲守",
     "effect": "可以对替换出场的对手以２倍的伤害进行攻击。",
@@ -16698,14 +16291,6 @@
         "hidden": true
       }
     ]
-  },
-  "stealth": {
-    "zh": null,
-    "effect": null,
-    "effectLang": null,
-    "effectSource": null,
-    "pinyin": null,
-    "owners": []
   },
   "steam-engine": {
     "zh": "蒸汽机",
@@ -18711,14 +18296,6 @@
       }
     ]
   },
-  "tenacity": {
-    "zh": null,
-    "effect": null,
-    "effectLang": null,
-    "effectSource": null,
-    "pinyin": null,
-    "owners": []
-  },
   "tera-shell": {
     "zh": "太晶甲壳",
     "effect": "甲壳蕴藏着全部属性的力量，会将自己ＨＰ全满时受到的伤害全都变为效果不好。",
@@ -19024,14 +18601,6 @@
         "hidden": true
       }
     ]
-  },
-  "thrust": {
-    "zh": null,
-    "effect": null,
-    "effectLang": null,
-    "effectSource": null,
-    "pinyin": null,
-    "owners": []
   },
   "tinted-lens": {
     "zh": "有色眼镜",
@@ -20014,14 +19583,6 @@
       }
     ]
   },
-  "vanguard": {
-    "zh": null,
-    "effect": null,
-    "effectLang": null,
-    "effectSource": null,
-    "pinyin": null,
-    "owners": []
-  },
   "vessel-of-ruin": {
     "zh": "灾祸之鼎",
     "effect": "以能呼唤灾厄的鼎的力量降低除自己以外的宝可梦的特攻。",
@@ -20264,14 +19825,6 @@
         "hidden": false
       }
     ]
-  },
-  "warm-blanket": {
-    "zh": null,
-    "effect": null,
-    "effectLang": null,
-    "effectSource": null,
-    "pinyin": null,
-    "owners": []
   },
   "water-absorb": {
     "zh": "储水",
@@ -20602,14 +20155,6 @@
         "hidden": true
       }
     ]
-  },
-  "wave-rider": {
-    "zh": null,
-    "effect": null,
-    "effectLang": null,
-    "effectSource": null,
-    "pinyin": null,
-    "owners": []
   },
   "weak-armor": {
     "zh": "碎裂铠甲",

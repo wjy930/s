@@ -23,5 +23,5 @@
     "sync-sprites": "node scripts/resolve-sprites.mjs"
   },
   "type": "module",
-  "version": "1.0.13"
+  "version": "1.0.14"
 }

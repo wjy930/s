@@ -37,6 +37,20 @@ const SPECIES_NAMES_FILE = join(ROOT, 'src', 'data', 'seed', 'all-species-names.
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 
+/**
+ * 手动补丁（PokeAPI 数据缺口，重新生成时不要丢）：
+ *  - embody-aspect（面影辉映）：PokeAPI 的 pokemon[] 是空数组，实际拥有者是
+ *    厄诡椪（4 个形态，都是普通特性）。渲染时按物种去重，只显示一次“厄诡椪”。
+ */
+const MANUAL_OWNERS = {
+  'embody-aspect': [
+    { pokemon: 'ogerpon', species: 'ogerpon', zh: '厄诡椪', hidden: false },
+    { pokemon: 'ogerpon-wellspring-mask', species: 'ogerpon', zh: '厄诡椪', hidden: false },
+    { pokemon: 'ogerpon-hearthflame-mask', species: 'ogerpon', zh: '厄诡椪', hidden: false },
+    { pokemon: 'ogerpon-cornerstone-mask', species: 'ogerpon', zh: '厄诡椪', hidden: false },
+  ],
+}
+
 async function fetchJson(url, attempt = 0) {
   const res = await fetch(url, { headers: { 'User-Agent': 'pokemon-champions-app/1.0 (seed generation)' } })
   if (res.status === 429 || res.status >= 500) {
@@ -167,6 +181,7 @@ async function main() {
   // 第三阶段：组装（保持 PokeAPI 的 pokemon[] 顺序；只保留名册内的 pokemon slug）
   const out = {}
   let droppedOwners = 0
+  const filteredPlaceholders = []
   for (const [slug, d] of Object.entries(abilityDetails)) {
     const zh = pickZhName(d.names)
     const owners = []
@@ -189,7 +204,21 @@ async function main() {
         hidden: Boolean(p.is_hidden),
       })
     }
-    out[slug] = { zh, ...pickEffect(d), pinyin: toPinyin(zh), owners }
+    const entry = { zh, ...pickEffect(d), pinyin: toPinyin(zh), owners }
+    // 手动补丁（见文件顶部 MANUAL_OWNERS）：PokeAPI 缺了拥有者时补上，
+    // 已有的不重复加（PokeAPI 以后补上缺口时也不会出现两条）。
+    for (const o of MANUAL_OWNERS[slug] ?? []) {
+      if (!entry.owners.some((x) => x.pokemon === o.pokemon)) entry.owners.push(o)
+    }
+    // 占位特性过滤：无中文名 + 无说明 + 无拥有者（游戏数据里预留/废弃的空编号，
+    // 从不在任何宝可梦身上出现）——不写入种子表，特性图鉴只显示官方给过的特性。
+    // 注意：面影辉映有中文名有说明，只是 PokeAPI 拥有者为空，已由 MANUAL_OWNERS
+    // 补上，不受此过滤影响；只有英文说明的真实特性（有效果、有拥有者）也留着。
+    if (!entry.zh && !entry.effect && entry.owners.length === 0) {
+      filteredPlaceholders.push(slug)
+      continue
+    }
+    out[slug] = entry
   }
 
   const sorted = {}
@@ -213,6 +242,7 @@ async function main() {
   console.log('[gen-ability-details] NO_ZH_NAME:', JSON.stringify(noZhName))
   console.log('[gen-ability-details] NO_EFFECT:', JSON.stringify(noEffect))
   console.log('[gen-ability-details] ZERO_OWNERS:', JSON.stringify(zeroOwners))
+  console.log('[gen-ability-details] FILTERED_PLACEHOLDERS:', JSON.stringify(filteredPlaceholders))
   console.log('[gen-ability-details] FAILED:', JSON.stringify(failed))
   console.log('[gen-ability-details] POKEMON_FAILED:', JSON.stringify(pokemonFailed))
   if (failed.length || pokemonFailed.length) process.exitCode = 1

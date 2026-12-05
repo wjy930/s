@@ -7,6 +7,10 @@
  *  - en：names[] 里 en 的显示名（Title Case，如 "Water Pledge"）；
  *  - type：招式属性 slug；category：damage_class（physical|special|status）；
  *  - power / accuracy / pp：数字或 null；priority：数字；
+ *  - statChanges：结构化能力变化（PokeAPI move.stat_changes），
+ *    [{ stat, change }]，如剑舞 [{ stat: 'attack', change: 2 }]；
+ *    无变化为空数组。详情卡据此算倍率（+1 级 ×1.5、+2 级 ×2、
+ *    -1 级 ×2/3……），不靠猜、不解析说明文字。
  *  - effect：优先 effect_entries 里 zh-hans 的 short_effect，无则同条 effect；
  *    再无则取 flavor_text_entries 里最新的 zh-hans（优先 scarlet-violet，
  *    否则取数组里最后一条）；中文全无则取英文 short_effect（effectLang 'en'）。
@@ -20,7 +24,7 @@
  *
  * 输出：src/data/seed/move-details.json（扁平对象，键按字母序）
  *   { "<slug>": { zh, en, type, category, power, accuracy, pp, priority,
- *                  effect, effectLang, effectSource, pinyin } }
+ *                  effect, effectLang, effectSource, pinyin, statChanges } }
  *
  * 用法：node scripts/gen-move-details.mjs
  */
@@ -139,6 +143,7 @@ async function main() {
           priority: d.priority ?? 0,
           ...pickEffect(d),
           pinyin: toPinyin(zh),
+          statChanges: (d.stat_changes ?? []).map((s) => ({ stat: s.stat?.name, change: s.change })),
         }
       } catch (e) {
         failed.push(`${m.name}: ${e.message}`)
@@ -173,9 +178,10 @@ async function main() {
   const noEffect = slugs.filter((s) => !sorted[s].effect)
   const flavorSrc = slugs.filter((s) => sorted[s].effectSource === 'flavor')
   const effectSrc = slugs.filter((s) => sorted[s].effectSource === 'effect')
+  const withStatChanges = slugs.filter((s) => (sorted[s].statChanges ?? []).length > 0)
 
   console.log(`[gen-move-details] wrote ${OUT}`)
-  console.log(`[gen-move-details] total=${slugs.length} withZhName=${withZh.length} withZhEffect=${withZhEffect.length} withEnFallback=${withEnEffect.length} effectSource=${effectSrc.length} flavorSource=${flavorSrc.length} noEffect=${noEffect.length} noZhName=${noZh.length} failed=${failed.length}`)
+  console.log(`[gen-move-details] total=${slugs.length} withZhName=${withZh.length} withZhEffect=${withZhEffect.length} withEnFallback=${withEnEffect.length} effectSource=${effectSrc.length} flavorSource=${flavorSrc.length} noEffect=${noEffect.length} noZhName=${noZh.length} withStatChanges=${withStatChanges.length} failed=${failed.length}`)
   console.log(`[gen-move-details] zhMismatchVsCache=${mismatches.length} missingInCache=${missingInCache.length} staleInCache=${staleInCache.length}`)
   console.log('[gen-move-details] EN_FALLBACK:', JSON.stringify(withEnEffect))
   console.log('[gen-move-details] NO_EFFECT:', JSON.stringify(noEffect))
