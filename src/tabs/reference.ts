@@ -1,7 +1,7 @@
 /**
  * 常用资料页签 — 静态资料，无需联网。
- * 属性相克表：18×18 紧凑全宽，行列头用 OP.GG CDN 官方宝冠军属性图标
- * （https://s-stats-platform-cdn.op.gg/pokemon/images/type/{type}.svg；
+ * 属性相克表：18×18 紧凑全宽，行列头用 OP.GG 官方宝冠军属性图标
+ * （字形 SVG 已下载到本地 public/icons/types/，v1.1.4 起不再走 CDN；
  *  没有 stellar.svg，故不含 Stellar 属性，图标加载失败时显示中文兜底字）。
  * 天气名称按游戏内正式叫法：晴天 / 雨天 / 沙暴 / 雪天；
  * 「大晴天」是招式名，不是天气名；原始天气另列大日照 / 大雨 / 乱流。
@@ -22,6 +22,7 @@ import {
   TYPE_COLORS,
   TYPE_GREY,
   WEATHER_TABLE,
+  typeIconUrl,
   typePillHtml,
 } from '../lib/reference-data'
 import { FALLBACK_CURRENT_SEASON, getCurrentSeason } from '../lib/season'
@@ -45,7 +46,13 @@ function typeIconHtml(typeEn: string, zh: string, size = 26): string {
   const bg = TYPE_COLORS[typeEn] ?? TYPE_GREY
   const glyph = Math.round(size * 0.68)
   const fontSize = size <= 16 ? 8 : 10
-  return `<span class="ref-type-icon on" style="width:${size}px;height:${size}px;background:${bg}"><img src="https://s-stats-platform-cdn.op.gg/pokemon/images/type/${typeEn}.svg" width="${glyph}" height="${glyph}" alt="" loading="lazy" decoding="async" onerror="this.style.display='none';this.nextElementSibling.style.display='flex'"><span class="ref-type-fallback" style="font-size:${fontSize}px">${esc(zh)}</span></span>`
+  // 本地图标（18 个标准属性都有）；万一没有，直接显示中文兜底字、不发请求。
+  const iconUrl = typeIconUrl(typeEn)
+  const img = iconUrl
+    ? `<img src="${iconUrl}" width="${glyph}" height="${glyph}" alt="" loading="lazy" decoding="async" onerror="this.style.display='none';this.nextElementSibling.style.display='flex'">`
+    : ''
+  const fallbackStyle = iconUrl ? '' : 'display:flex'
+  return `<span class="ref-type-icon on" style="width:${size}px;height:${size}px;background:${bg}">${img}<span class="ref-type-fallback" style="font-size:${fontSize}px;${fallbackStyle}">${esc(zh)}</span></span>`
 }
 
 /** 汇总组条目：圆角药丸徽标（左图标 + 右中文名），外层只留间距，不套框。 */

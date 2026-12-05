@@ -233,7 +233,7 @@ export function mountDex(el: HTMLElement): void {
   /** 招式行懒加载观察器：详情重绘（形态/闪光切换）时先断开旧的，避免泄漏。 */
   let moveIo: IntersectionObserver | null = null
   el.innerHTML = `
-    <section class="card">
+    <section class="card dex-head-card">
       <h2>图鉴</h2>
       <div class="dex-subtabs" role="tablist" aria-label="图鉴分类">
         <button type="button" data-dex-mode="species" class="active">宝可梦</button>
@@ -243,11 +243,11 @@ export function mountDex(el: HTMLElement): void {
         <button type="button" data-dex-mode="egg">蛋群</button>
       </div>
       <div id="dexSpeciesHead">
-      <div class="dex-browse-row" style="margin-top:12px">
+      <div class="dex-browse-row">
         <button type="button" data-browse="gen" class="active">按世代</button>
         <button type="button" data-browse="game">按游戏</button>
       </div>
-      <div class="dex-search-row" style="margin-top:12px">
+      <div class="dex-search-row">
         <div class="dex-search-wrap">
           <input id="dexSearch" type="search" autocomplete="off" value="${esc(query)}" aria-label="搜索宝可梦">
           <div id="dexSuggest" class="dex-suggest" hidden></div>

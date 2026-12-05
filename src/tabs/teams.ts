@@ -356,6 +356,16 @@ export function mountTeams(el: HTMLElement): void {
     { key: 'user', label: '玩家上传' },
   ]
 
+  /** 来源明细更新时间（与状态行同一时间；收起态的开关上也显示它）。 */
+  const updatedText = (): string => {
+    const times = allTeams
+      .map((t) => new Date(t.updatedAt).getTime())
+      .filter((n) => Number.isFinite(n) && n > 0)
+    return times.length > 0
+      ? new Date(Math.max(...times)).toLocaleString('zh-CN', { hour12: false })
+      : ''
+  }
+
   const statusHtml = (): string => {
     const counts = computeCounts()
     const src = (k: SourceFilter): number => counts.get(k) ?? 0
@@ -365,18 +375,23 @@ export function mountTeams(el: HTMLElement): void {
       const text = failed ? '拉取失败' : `${src(key)} 队`
       return `<span class="teams-status-item">${dot} ${escapeHtml(label)}：${text}</span>`
     })
-    const times = allTeams
-      .map((t) => new Date(t.updatedAt).getTime())
-      .filter((n) => Number.isFinite(n) && n > 0)
-    const updated =
-      times.length > 0
-        ? `<span class="teams-status-item">更新于 ${new Date(Math.max(...times)).toLocaleString('zh-CN', { hour12: false })}</span>`
-        : ''
-    return `${items.join('')}${updated}`
+    const updated = updatedText()
+    return `${items.join('')}${updated ? `<span class="teams-status-item">更新于 ${updated}</span>` : ''}`
+  }
+
+  /** 来源明细默认收起（v1.1.4：状态行 5 行占高，收起后工具栏省约 90px，
+   * 首屏多露队伍卡片；开关上仍显示更新时间，展开状态会记住）。 */
+  const STATUS_OPEN_KEY = 'pca:teamsStatusOpen'
+  let statusOpen = false
+  try {
+    statusOpen = localStorage.getItem(STATUS_OPEN_KEY) === '1'
+  } catch {
+    /* ignore */
   }
 
   const render = () => {
     const counts = computeCounts()
+    const updated = updatedText()
     const base = allTeams.filter(matchesBase)
     const premiumCount = base.filter(isPremium).length
     const baseFiltered = base.filter(matchesPick)
@@ -423,7 +438,10 @@ export function mountTeams(el: HTMLElement): void {
         </div>
         <button type="button" class="teams-upload"><span class="teams-upload-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4"/><path d="M12 4L7 9"/><path d="M12 4l5 5"/><path d="M4 20h16"/></svg></span><span class="teams-upload-text"><span class="teams-upload-title">上传我的队伍</span><span class="teams-upload-sub">逐只填写或粘贴配置，公开发布</span></span><svg class="teams-upload-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
         ${!seedOk ? '<p class="teams-warn">种子数据加载失败，仅显示玩家上传的队伍。请检查网络后刷新重试。</p>' : ''}
-        <p class="teams-status">${statusHtml()}</p>
+        <div class="teams-status-wrap">
+          <button type="button" class="teams-status-toggle" data-status-toggle aria-expanded="${statusOpen ? 'true' : 'false'}">来源明细${updated ? ` · 更新于 ${updated}` : ''} ${statusOpen ? '▴' : '▾'}</button>
+          <p class="teams-status" ${statusOpen ? '' : 'hidden'}>${statusHtml()}</p>
+        </div>
       </section>
       <div class="teams-list">
         ${filtered.length === 0
@@ -441,6 +459,23 @@ export function mountTeams(el: HTMLElement): void {
       query = searchInput.value
       visibleCount = PAGE_SIZE
       renderListOnly()
+    })
+
+    // 来源明细收起/展开（不整页重绘，只翻开关与状态行；选择会记住）。
+    el.querySelector('[data-status-toggle]')?.addEventListener('click', () => {
+      statusOpen = !statusOpen
+      try {
+        localStorage.setItem(STATUS_OPEN_KEY, statusOpen ? '1' : '0')
+      } catch {
+        /* ignore */
+      }
+      const btn = el.querySelector('[data-status-toggle]') as HTMLButtonElement | null
+      const p = el.querySelector('.teams-status') as HTMLElement | null
+      if (btn) {
+        btn.setAttribute('aria-expanded', statusOpen ? 'true' : 'false')
+        btn.textContent = `来源明细${updated ? ` · 更新于 ${updated}` : ''} ${statusOpen ? '▴' : '▾'}`
+      }
+      if (p) p.hidden = !statusOpen
     })
 
     el.querySelector('.teams-upload')?.addEventListener('click', () => {

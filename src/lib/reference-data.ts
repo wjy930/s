@@ -14,32 +14,40 @@
 export interface TypeInfo {
   en: string
   zh: string
-  /** OP.GG CDN 官方宝冠军属性图标（裸 .svg，CORS *）。stellar 无图标，不在此列。 */
+  /** 属性图标：OP.GG 宝冠军字形 SVG，已下载到本地 public/icons/types/（v1.1.4）：
+   * 同源文件，SW 壳缓存安装时预取，不走网络、不依赖 CDN，安卓上秒出。
+   * 只有 18 个标准属性有图标；暗影 shadow、星晶 stellar 没有图标文件。 */
   icon: string
 }
 
-const OPGG_TYPE_ICON = (t: string): string =>
-  `https://s-stats-platform-cdn.op.gg/pokemon/images/type/${t}.svg`
+/** 本地属性图标（public/icons/types/，与 TYPES 的 18 个标准属性一一对应）。 */
+const LOCAL_TYPE_ICON = (t: string): string => `icons/types/${t}.svg`
+
+/** 取某属性的本地图标地址；没有本地图标的属性（暗影、星晶）返回 null，
+ * 调用方不要发请求（OP.GG 上也没有 shadow.svg，发了只会报错）。 */
+export function typeIconUrl(typeEn: string): string | null {
+  return TYPES.some((t) => t.en === typeEn) ? LOCAL_TYPE_ICON(typeEn) : null
+}
 
 export const TYPES: TypeInfo[] = [
-  { en: 'normal', zh: '一般', icon: OPGG_TYPE_ICON('normal') },
-  { en: 'fire', zh: '火', icon: OPGG_TYPE_ICON('fire') },
-  { en: 'water', zh: '水', icon: OPGG_TYPE_ICON('water') },
-  { en: 'electric', zh: '电', icon: OPGG_TYPE_ICON('electric') },
-  { en: 'grass', zh: '草', icon: OPGG_TYPE_ICON('grass') },
-  { en: 'ice', zh: '冰', icon: OPGG_TYPE_ICON('ice') },
-  { en: 'fighting', zh: '格斗', icon: OPGG_TYPE_ICON('fighting') },
-  { en: 'poison', zh: '毒', icon: OPGG_TYPE_ICON('poison') },
-  { en: 'ground', zh: '地面', icon: OPGG_TYPE_ICON('ground') },
-  { en: 'flying', zh: '飞行', icon: OPGG_TYPE_ICON('flying') },
-  { en: 'psychic', zh: '超能力', icon: OPGG_TYPE_ICON('psychic') },
-  { en: 'bug', zh: '虫', icon: OPGG_TYPE_ICON('bug') },
-  { en: 'rock', zh: '岩石', icon: OPGG_TYPE_ICON('rock') },
-  { en: 'ghost', zh: '幽灵', icon: OPGG_TYPE_ICON('ghost') },
-  { en: 'dragon', zh: '龙', icon: OPGG_TYPE_ICON('dragon') },
-  { en: 'dark', zh: '恶', icon: OPGG_TYPE_ICON('dark') },
-  { en: 'steel', zh: '钢', icon: OPGG_TYPE_ICON('steel') },
-  { en: 'fairy', zh: '妖精', icon: OPGG_TYPE_ICON('fairy') },
+  { en: 'normal', zh: '一般', icon: LOCAL_TYPE_ICON('normal') },
+  { en: 'fire', zh: '火', icon: LOCAL_TYPE_ICON('fire') },
+  { en: 'water', zh: '水', icon: LOCAL_TYPE_ICON('water') },
+  { en: 'electric', zh: '电', icon: LOCAL_TYPE_ICON('electric') },
+  { en: 'grass', zh: '草', icon: LOCAL_TYPE_ICON('grass') },
+  { en: 'ice', zh: '冰', icon: LOCAL_TYPE_ICON('ice') },
+  { en: 'fighting', zh: '格斗', icon: LOCAL_TYPE_ICON('fighting') },
+  { en: 'poison', zh: '毒', icon: LOCAL_TYPE_ICON('poison') },
+  { en: 'ground', zh: '地面', icon: LOCAL_TYPE_ICON('ground') },
+  { en: 'flying', zh: '飞行', icon: LOCAL_TYPE_ICON('flying') },
+  { en: 'psychic', zh: '超能力', icon: LOCAL_TYPE_ICON('psychic') },
+  { en: 'bug', zh: '虫', icon: LOCAL_TYPE_ICON('bug') },
+  { en: 'rock', zh: '岩石', icon: LOCAL_TYPE_ICON('rock') },
+  { en: 'ghost', zh: '幽灵', icon: LOCAL_TYPE_ICON('ghost') },
+  { en: 'dragon', zh: '龙', icon: LOCAL_TYPE_ICON('dragon') },
+  { en: 'dark', zh: '恶', icon: LOCAL_TYPE_ICON('dark') },
+  { en: 'steel', zh: '钢', icon: LOCAL_TYPE_ICON('steel') },
+  { en: 'fairy', zh: '妖精', icon: LOCAL_TYPE_ICON('fairy') },
 ]
 
 export const TYPE_ZH: Record<string, string> = Object.fromEntries(
@@ -122,7 +130,13 @@ export function typePillHtml(typeEn: string, mult?: number): string {
   const zh = TYPE_ZH[typeEn] ?? typeEn
   const bg = TYPE_COLORS[typeEn] ?? '#888888'
   const dark = TYPE_COLORS_DARK[typeEn] ?? '#666666'
-  return `<span class="type-pill" style="--tc:${bg};--tcd:${dark}"><span class="type-pill-ico"><img src="${OPGG_TYPE_ICON(typeEn)}" width="12" height="12" alt="" loading="lazy" decoding="async" onerror="this.parentElement.style.display='none'"></span><span class="type-pill-name">${escAttr(zh)}</span></span>${mult !== undefined ? `<span class="type-pill-mult">×${mult}</span>` : ''}`
+  // 有本地图标才放 <img>（18 个标准属性）；没有的（暗影、星晶）只显示名字、
+  // 不发请求（以前会去 OP.GG 拉不存在的 shadow.svg，触发 ORB 报错）。
+  const iconUrl = typeIconUrl(typeEn)
+  const ico = iconUrl
+    ? `<span class="type-pill-ico"><img src="${iconUrl}" width="12" height="12" alt="" loading="lazy" decoding="async" onerror="this.parentElement.style.display='none'"></span>`
+    : ''
+  return `<span class="type-pill" style="--tc:${bg};--tcd:${dark}">${ico}<span class="type-pill-name">${escAttr(zh)}</span></span>${mult !== undefined ? `<span class="type-pill-mult">×${mult}</span>` : ''}`
 }
 
 export const TYPE_EN_LIST: string[] = TYPES.map((t) => t.en)

@@ -1,6 +1,8 @@
 /* 宝冠军绘卷 — Service Worker
  * 策略：
  *  - App Shell（/, /index.html, /assets/*, manifest, 图标）: cache-first
+ *  - 属性图标（本地 public/icons/types/*.svg，18 个标准属性）:
+ *    安装时预取进壳缓存（v1.1.4 起不再走 OP.GG CDN），同源秒出。
  *  - 图鉴图片（PokeAPI 精灵图，走 jsDelivr / raw.githubusercontent.com）:
  *    cache-first（运行时缓存，独立 pca-img-v1）。jsDelivr 对原画只给
  *    max-age=60 的 HTTP 缓存头，且偶发 403 "Package size exceeded 50 MB"，
@@ -10,6 +12,9 @@
  *    交给页面 img onerror 回落（像素图）；403 时换另一 jsDelivr 域名
  *    （fastly.jsdelivr.net）重试一次。fetch 抛错时返回 504 空响应、
  *    不 reject，避免 Safari 把 FetchEvent 错误抛到页面上。
+ *  - 道具图（PokeAPI sprites 仓库 items/，走 jsDelivr）：与精灵图同路
+ *    cache-first（v1.1.4 起；以前只拦 /sprites/pokemon/，道具图每次
+ *    都走网络，常用资料标题图标和计算器工具图标在安卓上出得慢）。
  *  - API 调用（/api/* 及任何其他跨域请求）: 不拦截，浏览器原生请求，
  *    永不缓存实时数据（若用 event.respondWith(fetch(request)) 透传，
  *    fetch 失败时 Safari 会把 FetchEvent 的错误直接抛出来，页面上出现
@@ -21,7 +26,7 @@
  * 就会在新 SW 激活时被清掉、重新拉新壳；写死 'v1' 会导致已安装的
  * PWA 永远停在旧版（v1.0.6→v1.0.10 的教训）。图片缓存 pca-img-v1
  * 不跟版本走，图鉴图片跨版本保留。 */
-const CACHE_VERSION = 'v1.1.3'
+const CACHE_VERSION = 'v1.1.4'
 const CACHE_NAME = `pca-shell-${CACHE_VERSION}`
 const IMG_CACHE_NAME = 'pca-img-v1'
 const IMG_CACHE_MAX_ENTRIES = 1200
@@ -32,6 +37,25 @@ const SHELL_URLS = [
   './manifest.webmanifest',
   './icons/icon-192.png',
   './icons/icon-512.png',
+  // 属性图标（v1.1.4 起本地化）：安装时预取，首屏药丸图标不再等网络。
+  './icons/types/normal.svg',
+  './icons/types/fire.svg',
+  './icons/types/water.svg',
+  './icons/types/electric.svg',
+  './icons/types/grass.svg',
+  './icons/types/ice.svg',
+  './icons/types/fighting.svg',
+  './icons/types/poison.svg',
+  './icons/types/ground.svg',
+  './icons/types/flying.svg',
+  './icons/types/psychic.svg',
+  './icons/types/bug.svg',
+  './icons/types/rock.svg',
+  './icons/types/ghost.svg',
+  './icons/types/dragon.svg',
+  './icons/types/dark.svg',
+  './icons/types/steel.svg',
+  './icons/types/fairy.svg',
 ]
 
 self.addEventListener('install', (event) => {
@@ -65,9 +89,15 @@ function isApiRequest(url) {
   )
 }
 
-/** 是否为图鉴精灵图：PokeAPI 精灵图路径，走图片 CDN（jsDelivr 双域名 / GitHub raw）。 */
+/** 是否为图鉴精灵图或道具图：PokeAPI 精灵图/道具图路径，走图片 CDN
+ *（jsDelivr 双域名 / GitHub raw）。道具图 URL 是
+ * cdn.jsdelivr.net/gh/PokeAPI/sprites@master/sprites/items/*.png，
+ * 路径里同样有 /sprites/items/。 */
 function isSpriteImageRequest(url) {
-  if (!url.pathname.includes('/sprites/pokemon/')) return false
+  const isSpritePath =
+    url.pathname.includes('/sprites/pokemon/') ||
+    url.pathname.includes('/sprites/items/')
+  if (!isSpritePath) return false
   return (
     url.hostname === 'cdn.jsdelivr.net' ||
     url.hostname === 'fastly.jsdelivr.net' ||

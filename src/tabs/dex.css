@@ -102,11 +102,11 @@
   display: flex;
   gap: 6px;
   flex-wrap: wrap;
-  margin-top: 12px;
+  margin-top: 8px;
 }
 
 .dex-quick button {
-  min-height: 32px;
+  min-height: 28px;
   padding: 0 10px;
   /* 与筛选 chip 一致的 10px 圆角，不用全药丸形。 */
   border-radius: 10px;
@@ -644,20 +644,27 @@
 
 /* ---------- v1.0.13：图鉴内 宝可梦 / 招式 / 特性 三段切换 ---------- */
 
+/* v1.1.4：五页签横排防竖排——按钮继承的全局 padding 是 0 18px，
+ * 360px 下每钮只剩约 18px 内容宽，3 字中文只能一字一行竖着叠
+ * （用户安卓截图的根因）。padding 收到 0 2px + 不换行 + min-width: 0，
+ * 5 钮最小内容宽约 234px，360px（内容 296px）与 390px 都放得下。 */
 .dex-subtabs {
   display: flex;
   gap: 6px;
-  margin-top: 12px;
+  margin-top: 8px;
 }
 
 .dex-subtabs button {
   flex: 1;
-  min-height: 34px;
+  min-width: 0;
+  min-height: 30px;
+  padding: 0 2px;
+  white-space: nowrap;
   border: 1px solid var(--border);
   border-radius: 10px;
   background: var(--bg);
   color: var(--muted);
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 700;
   cursor: pointer;
 }
@@ -666,6 +673,31 @@
   background: var(--brand);
   border-color: var(--brand);
   color: #fff;
+}
+
+/* v1.1.4：顶部大框压缩（只收紧，不删东西）。 */
+.dex-head-card {
+  padding: 12px;
+}
+
+.dex-head-card h2 {
+  font-size: 17px;
+  margin-bottom: 2px;
+}
+
+.dex-head-card .dex-search-row {
+  margin-top: 8px;
+}
+
+/* 搜索框与查图鉴按钮 44px → 40px（仍好点按；输入框字号保持 16px，iOS 不放大）。 */
+.dex-head-card .dex-search-wrap input {
+  min-height: 40px;
+}
+
+.dex-head-card #dexGoBtn {
+  min-height: 40px;
+  padding: 0 14px;
+  font-size: 14px;
 }
 
 /* ---------- v1.0.13：招式 / 特性图鉴筛选与列表 ---------- */
@@ -847,12 +879,12 @@
 .dex-browse-row {
   display: flex;
   gap: 6px;
-  margin: 12px 0;
+  margin: 8px 0;
 }
 
 .dex-browse-row button {
   flex: 1;
-  min-height: 36px;
+  min-height: 32px;
   border: 1px solid var(--border);
   border-radius: 10px;
   background: var(--card);
