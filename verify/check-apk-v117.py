@@ -11,6 +11,7 @@
 用法：python3 verify/check-apk-v117.py"""
 import base64
 import hashlib
+import json
 import io
 import struct
 import subprocess
@@ -169,9 +170,15 @@ def main() -> int:
     print("bundle identical to local dist:", apk_sha == local_sha)
     assert apk_sha == local_sha, "bundle differs from local dist"
     js_text = js.decode("utf-8", errors="replace")
+    # 招式介绍在独立的 move-details JSON 资产里，不在 JS bundle 里
+    mdname = [n for n in names if "move-details-" in n and n.endswith(".json")][0]
+    md = json.loads(z.read(mdname))
+    md_en = sum(1 for e in md.values() for f in (e.get("flavors") or []) if f.get("lang") == "en")
+    print("  move-details asset:", mdname, "moves:", len(md), "en flavor rows:", md_en)
+    assert md_en == 0, "English flavors remain in APK move-details"
     print("  contains flavor translation (substitute ORAS):",
-          "使用自己的一部分ＨＰ制造分身" in js_text)
-    assert "使用自己的一部分ＨＰ制造分身" in js_text
+          "使用自己的一部分ＨＰ制造分身" in json.dumps(md, ensure_ascii=False))
+    assert "使用自己的一部分ＨＰ制造分身" in json.dumps(md, ensure_ascii=False)
     print("  contains 超级巨形态 count:", js_text.count("超级巨形态"),
           "(expect 1 = v1.1.3 changelog history only)")
     assert js_text.count("超级巨形态") == 1, "unexpected 超级巨形态 occurrences"
