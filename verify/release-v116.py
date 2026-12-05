@@ -21,9 +21,9 @@ def main() -> int:
     src = open(
         "/home/hatch/workspace/pokemon-champions-app/src/lib/changelog.ts", encoding="utf-8"
     ).read()
-    m = re.search(r"version: '1\\.1\\.6',\\s*notes: \\[(.*?)\\],", src, re.S)
+    m = re.search(r"version: '1\.1\.6',\s*notes: \[(.*?)\],", src, re.S)
     assert m, "v1.1.6 notes not found"
-    notes = re.findall(r"'((?:[^'\\\\]|\\\\.)*)'", m.group(1))
+    notes = re.findall(r"'((?:[^'\\]|\\.)*)'", m.group(1))
     print("notes:", len(notes))
     body = "宝冠军绘卷 v1.1.6\n\n" + "\n".join(f"- {n}" for n in notes)
 
