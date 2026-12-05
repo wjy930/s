@@ -263,7 +263,8 @@ function createPicker(host: HTMLElement, opts: PickerOptions): {
                       `<option value="${esc(m.en)}" ${m.en === state.moves[i] ? 'selected' : ''}>${esc(m.zh ?? m.en)}${m.zh ? ` ${esc(m.en)}` : ''}</option>`,
                   )
                   .join('')}
-              </select>`,
+              </select>
+              <div class="calc-move-detail" data-move-detail="${i}" hidden></div>`,
               )
               .join('')}
             </div>`
@@ -333,9 +334,53 @@ function createPicker(host: HTMLElement, opts: PickerOptions): {
     bodyEl.querySelectorAll<HTMLSelectElement>('.calc-move').forEach((sel) => {
       sel.addEventListener('change', () => {
         state.moves[Number(sel.dataset.slot)] = sel.value
+        void fillMoveDetail(Number(sel.dataset.slot))
         emit()
       })
     })
+    // 已选招式重绘后恢复行内详情（v1.0.13：点哪行、详情贴哪行下面）。
+    state.moves.forEach((m, i) => {
+      if (m) void fillMoveDetail(i)
+    })
+  }
+
+  /**
+   * 计算器招式行内详情：选中的招式在下拉框正下方展开详情卡
+   * （类型彩色方形图标 + 分类 / 威力 / 命中 / PP / 优先度 + 中文说明），
+   * 与图鉴习得表同一套交互；没有中文说明的显示英文原文并标注。
+   */
+  async function fillMoveDetail(slot: number): Promise<void> {
+    const box = bodyEl.querySelector(`[data-move-detail="${slot}"]`) as HTMLElement | null
+    if (!box) return
+    const en = state.moves[slot]
+    if (!en) {
+      box.hidden = true
+      box.innerHTML = ''
+      return
+    }
+    box.hidden = false
+    box.innerHTML = '<p class="calc-note">正在加载招式详情…</p>'
+    try {
+      const m = await getMoveDetail(en)
+      if (state.moves[slot] !== en || !box.isConnected) return
+      const cls = m.category === 'physical' ? '物理' : m.category === 'special' ? '特殊' : '变化'
+      box.innerHTML = `
+        <div class="calc-move-detail-card">
+          <strong>${esc(m.nameZh ?? m.nameEn)}</strong> ${m.nameZh ? `(${esc(m.nameEn)})` : ''}
+          ${typeIconDisc(m.type, 18)} ${esc(TYPE_ZH[m.type] ?? m.type)}
+          <span class="calc-move-detail-stats">类别 ${cls} · 威力 ${m.power ?? '—'} · 命中 ${m.accuracy ?? '—'} · PP ${m.pp ?? '—'} · 优先度 ${m.priority >= 0 ? `+${m.priority}` : m.priority}</span>
+          ${
+            m.effectZh
+              ? `<p>${esc(m.effectZh)}</p>`
+              : m.effectEn
+                ? `<p>${esc(m.effectEn)}</p><p class="calc-note">暂无中文说明，显示英文原文。</p>`
+                : ''
+          }
+        </div>`
+    } catch {
+      if (state.moves[slot] !== en || !box.isConnected) return
+      box.innerHTML = '<p class="calc-note">招式详情加载失败。</p>'
+    }
   }
 
   async function selectSpecies(idOrName: string | number): Promise<void> {

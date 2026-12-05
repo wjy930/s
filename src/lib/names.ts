@@ -15,7 +15,8 @@
 import namesUrl from '../data/seed/names.json?url'
 import zhCacheUrl from '../data/seed/_zh-name-cache.json?url'
 import allSpeciesNamesUrl from '../data/seed/all-species-names.json?url'
-import { importPinyin, importZhNames } from './pokeapi'
+import { displayMoveName, importPinyin, importZhNames } from './pokeapi'
+import { DEX_MOVE_ZH } from './reference-data'
 
 export interface RankedName {
   slug: string
@@ -69,12 +70,32 @@ export async function getRankedName(slug: string): Promise<RankedName | undefine
   return map.get(slug)
 }
 
+/** 种子字典的 key 是 slug（water-pledge），持久化映射的 key 是展示名
+ * （Water Pledge）：并入前先转一道，查不到的展示名就永远对不上。 */
+function toDisplayNames(map: Record<string, string | null>): Record<string, string | null> {
+  const out: Record<string, string | null> = {}
+  for (const [slug, zh] of Object.entries(map)) {
+    if (typeof zh === 'string' && zh) out[displayMoveName(slug)] = zh
+  }
+  return out
+}
+
 /** 预热种子中文名与中文名字典（页签挂载时调用一次）。 */
 export async function loadSeedNames(): Promise<void> {
   const ranked = await loadRankedNames()
   const dict = await loadDict()
   // 种子字典并入图鉴的持久化中文名映射，世代网格不用再逐个请求 PokeAPI 补名。
   importZhNames(dict.species)
+  // 招式 / 特性中文名也并入同一张映射（v1.0.13 根因修复）：
+  // 之前只并入了 species，习得表列表行用的 knownZhName() 只能命中写死的
+  // 202 招核心表 + 52 条 DEX_MOVE_ZH 补丁，种子字典 move 一节（938 条）
+  // 从来没进过映射；详情卡走实时 PokeAPI 查询所以中文是对的，列表行就
+  // 显示英文——两边用的根本不是同一份映射。补齐后列表行与详情卡同源。
+  // DEX_MOVE_ZH 先并入：Inferno 在 PokeAPI 里错写成“烈火深渊”，官方译名
+  // 是“炼狱”，补丁优先（importZhNames 只补缺失项，不覆盖已有值）。
+  importZhNames(DEX_MOVE_ZH)
+  importZhNames(toDisplayNames(dict.move))
+  importZhNames(toDisplayNames(dict.ability))
   // 上榜宝可梦中文名（names.json）同样并入：搜索联想与快捷 chips 用同一张
   // 映射——字典（_zh-name-cache.json）只覆盖同步时遇到过的物种，吃吼霸 /
   // 米立龙这类只在 names.json 里的名字否则搜不到。只补缺失项，不覆盖字典值。

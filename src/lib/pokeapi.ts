@@ -13,6 +13,8 @@
 import { CHAMPIONS_CORE_MOVE_ZH, TYPE_ZH } from './reference-data'
 import { bestNameTier } from './search'
 import dexSpritesUrl from '../data/seed/dex-sprites.json?url'
+import moveDetailsUrl from '../data/seed/move-details.json?url'
+import abilityDetailsUrl from '../data/seed/ability-details.json?url'
 
 const BASE = 'https://pokeapi.co/api/v2'
 const CACHE_TTL_MS = 24 * 60 * 60 * 1000
@@ -282,13 +284,22 @@ interface ApiMove {
   type: ApiNamed
   damage_class: ApiNamed
   effect_entries: Array<{ effect: string; language: ApiNamed }>
-  flavor_text_entries: Array<{ flavor_text: string; language: ApiNamed }>
+  flavor_text_entries: Array<{
+    flavor_text: string
+    language: ApiNamed
+    version_group: ApiNamed
+  }>
 }
 
 interface ApiAbility {
   name: string
   names: ApiNameEntry[]
   effect_entries: Array<{ effect: string; language: ApiNamed }>
+  flavor_text_entries: Array<{
+    flavor_text: string
+    language: ApiNamed
+    version_group: ApiNamed
+  }>
 }
 
 interface ApiGeneration {
@@ -514,6 +525,8 @@ export async function searchSpeciesCandidates(
 /* ------------------------------------------------------------------ */
 
 export interface DexAbility {
+  /** PokeAPI slug（intimidate），查特性详情种子表 / 实时接口都用它。 */
+  slug: string
   nameEn: string
   nameZh?: string
   isHidden: boolean
@@ -874,6 +887,7 @@ export async function getPokemonDetail(
       }
       const abilities: DexAbility[] = await Promise.all(
         mon.abilities.map(async (a) => ({
+          slug: a.ability.name,
           nameEn: displayAbilityName(a.ability.name),
           nameZh: (await fetchAbilityZh(a.ability.name)) ?? undefined,
           isHidden: a.is_hidden,
@@ -915,7 +929,7 @@ export async function getPokemonDetail(
   }
 }
 
-function displayAbilityName(slug: string): string {
+export function displayAbilityName(slug: string): string {
   return displayMoveName(slug)
 }
 
@@ -940,6 +954,143 @@ export interface MoveDetail {
   effectEn?: string
 }
 
+/* ------------------------------------------------------------------ */
+/* 内置招式 / 特性详情种子表（v1.0.13）                                  */
+/* ------------------------------------------------------------------ */
+
+export interface SeedMoveDetail {
+  zh?: string | null
+  en: string
+  type: string
+  category: string
+  power: number | null
+  accuracy: number | null
+  pp: number | null
+  priority: number
+  effect?: string | null
+  effectLang?: string | null
+  effectSource?: string | null
+  pinyin?: string | null
+}
+
+export interface SeedAbilityOwner {
+  pokemon: string
+  species: string
+  zh?: string | null
+  hidden: boolean
+}
+
+export interface SeedAbilityDetail {
+  zh?: string | null
+  effect?: string | null
+  effectLang?: string | null
+  effectSource?: string | null
+  pinyin?: string | null
+  owners?: SeedAbilityOwner[]
+}
+
+let seedMoveDetails: Record<string, SeedMoveDetail> | null = null
+let seedMoveDetailsPromise: Promise<Record<string, SeedMoveDetail>> | null = null
+
+/** 加载内置招式详情表（938 招，单例；失败返回空对象，调用方回落实时接口）。 */
+export function loadSeedMoveDetails(): Promise<Record<string, SeedMoveDetail>> {
+  if (!seedMoveDetailsPromise) {
+    seedMoveDetailsPromise = (async () => {
+      try {
+        const res = await fetch(moveDetailsUrl)
+        if (!res.ok) return {}
+        const json = (await res.json()) as Record<string, SeedMoveDetail>
+        seedMoveDetails = json
+        return json
+      } catch {
+        return {}
+      }
+    })()
+  }
+  return seedMoveDetailsPromise
+}
+
+/** 同步取已加载的种子招式详情（未加载返回 undefined；先调 loadSeedMoveDetails）。 */
+export function getSeedMoveDetail(slug: string): SeedMoveDetail | undefined {
+  return seedMoveDetails?.[toSlug(slug)]
+}
+
+let seedAbilityDetails: Record<string, SeedAbilityDetail> | null = null
+let seedAbilityDetailsPromise: Promise<Record<string, SeedAbilityDetail>> | null = null
+
+/** 加载内置特性详情表（375 个，含拥有者；单例；失败返回空对象）。 */
+export function loadSeedAbilityDetails(): Promise<Record<string, SeedAbilityDetail>> {
+  if (!seedAbilityDetailsPromise) {
+    seedAbilityDetailsPromise = (async () => {
+      try {
+        const res = await fetch(abilityDetailsUrl)
+        if (!res.ok) return {}
+        const json = (await res.json()) as Record<string, SeedAbilityDetail>
+        seedAbilityDetails = json
+        return json
+      } catch {
+        return {}
+      }
+    })()
+  }
+  return seedAbilityDetailsPromise
+}
+
+/** 同步取已加载的种子特性详情（未加载返回 undefined；先调 loadSeedAbilityDetails）。 */
+export function getSeedAbilityDetail(slug: string): SeedAbilityDetail | undefined {
+  return seedAbilityDetails?.[toSlug(slug)]
+}
+
+export interface AbilityDetail {
+  slug: string
+  nameEn: string
+  nameZh?: string
+  effectZh?: string
+  effectEn?: string
+  owners?: SeedAbilityOwner[]
+}
+
+/** 特性详情：优先内置种子表（瞬时、离线可用），没有才实时取 PokeAPI。 */
+export async function getAbilityDetail(slug: string): Promise<AbilityDetail> {
+  const key = toSlug(slug)
+  const seed = await loadSeedAbilityDetails()
+  const entry = seed[key]
+  if (entry) {
+    return {
+      slug: key,
+      nameEn: displayAbilityName(key),
+      nameZh: entry.zh ?? undefined,
+      effectZh: entry.effectLang === 'zh' ? entry.effect ?? undefined : undefined,
+      effectEn: entry.effectLang === 'en' ? entry.effect ?? undefined : undefined,
+      owners: entry.owners,
+    }
+  }
+  try {
+    const ability = await fetchJson<ApiAbility>(`${BASE}/ability/${key}/`)
+    const nameZh = pickZhName(ability.names)
+    const effectZh =
+      ability.effect_entries.find(
+        (e) => e.language.name === 'zh-hans' || e.language.name === 'zh-hant',
+      )?.effect ?? pickLatestZhFlavor(ability.flavor_text_entries)
+    const effectEn = ability.effect_entries.find((e) => e.language.name === 'en')?.effect
+    return { slug: key, nameEn: displayAbilityName(key), nameZh, effectZh, effectEn }
+  } catch {
+    return { slug: key, nameEn: displayAbilityName(key) }
+  }
+}
+
+/** 取最新的中文风味文本：PokeAPI 的 effect_entries 没有 zh-Hans，
+ * 中文说明只能从 flavor_text_entries 里找，优先朱紫版本。 */
+function pickLatestZhFlavor(
+  entries: Array<{ flavor_text: string; language: ApiNamed; version_group?: ApiNamed }>,
+): string | undefined {
+  const zh = entries.filter((e) => e.language.name === 'zh-hans' || e.language.name === 'zh-hant')
+  if (zh.length === 0) return undefined
+  const sv = zh.find((e) => e.version_group?.name === 'scarlet-violet')
+  const text = (sv ?? zh[zh.length - 1]).flavor_text.replace(/\s+/g, ' ').trim()
+  return text || undefined
+}
+
 /** 招式详情在途去重：同一招式并发调用只发一次请求（结算后由 fetchJson 的缓存接管）。 */
 const moveDetailInflight = new Map<string, Promise<MoveDetail>>()
 
@@ -948,12 +1099,32 @@ export async function getMoveDetail(moveEn: string): Promise<MoveDetail> {
   const inflight = moveDetailInflight.get(slug)
   if (inflight) return inflight
   const p = (async (): Promise<MoveDetail> => {
+    // 优先内置种子表：938 招全量中文名 + 中文说明，瞬时、离线可用。
+    const seed = await loadSeedMoveDetails()
+    const entry = seed[slug]
+    if (entry) {
+      return {
+        nameEn: displayMoveName(slug),
+        nameZh: entry.zh ?? undefined,
+        type: entry.type,
+        category: entry.category as MoveDetail['category'],
+        power: entry.power,
+        accuracy: entry.accuracy,
+        pp: entry.pp,
+        priority: entry.priority,
+        effectZh: entry.effectLang === 'zh' ? entry.effect ?? undefined : undefined,
+        effectEn: entry.effectLang === 'en' ? entry.effect ?? undefined : undefined,
+      }
+    }
     const move = await fetchJson<ApiMove>(`${BASE}/move/${slug}/`)
     const nameZh = pickZhName(move.names)
     if (nameZh) rememberZhName(displayMoveName(move.name), nameZh)
-    const effectZh = move.effect_entries.find(
-      (e) => e.language.name === 'zh-hans' || e.language.name === 'zh-hant',
-    )?.effect
+    // effect_entries 没有中文：回落到最新的中文风味文本（优先朱紫），
+    // 仍没有才显示英文原文（调用方标注）。
+    const effectZh =
+      move.effect_entries.find(
+        (e) => e.language.name === 'zh-hans' || e.language.name === 'zh-hant',
+      )?.effect ?? pickLatestZhFlavor(move.flavor_text_entries)
     const effectEn = move.effect_entries.find((e) => e.language.name === 'en')?.effect
     return {
       nameEn: displayMoveName(move.name),

@@ -48,10 +48,17 @@ html {
   -webkit-text-size-adjust: 100%;
   /* 只禁双击缩放（iOS Safari 双击页面会放大）；双指缩放保留。 */
   touch-action: manipulation;
+  /* 横向溢出兜底：真正溢出的元素要逐个修掉，这里只防漏网之鱼
+     （图鉴网格 content-visibility 轨道撑宽、输入框聚焦缩放等）。
+     用 clip 不生成滚动容器，不影响 sticky 顶栏。 */
+  overflow-x: hidden;
+  overflow-x: clip;
 }
 
 body {
   touch-action: manipulation;
+  overflow-x: hidden;
+  overflow-x: clip;
   margin: 0;
   background: var(--bg);
   color: var(--text);
@@ -67,19 +74,26 @@ body {
   flex-direction: column;
 }
 
-/* ---------- 顶栏：悬浮胶囊导航（与空间一致，五个页签 + 更多全部放顶上） ---------- */
+/* ---------- 顶栏：悬浮胶囊导航（与空间一致，五个页签 + 更多全部放顶上） ----------
+ * 顶部安全区（v1.0.13）：v1.0.2 把导航从底部移到顶上时，顶栏只有 8px 留白，
+ * 从未留过安全区——刘海/挖孔屏的状态栏会直接压住导航胶囊（安卓与 iOS PWA 都一样）。
+ * env(safe-area-inset-top) 在刘海屏上等于状态栏高度、无刘海为 0；
+ * 安卓壳里 StatusBar 插件 overlay:false 会把 WebView 顶到状态栏下方，
+ * 此时 inset 为 0，不会双倍留白。桌面浏览器 inset 为 0，外观不变。
+ * 横向边距 16px 与下方 .view 完全一致：导航左右缘与内容卡左右缘严格对齐。 */
 
 .topbar {
   position: sticky;
   top: 0;
   z-index: 20;
   background: transparent;
+  padding-top: env(safe-area-inset-top, 0px);
 }
 
 .topbar-inner {
   max-width: var(--max-width);
   margin: 0 auto;
-  padding: 8px 12px;
+  padding: 8px 16px;
   display: flex;
   align-items: center;
 }
@@ -229,6 +243,16 @@ textarea {
   background: var(--card);
   color: var(--text);
   font-size: 15px;
+}
+
+/* 搜索框 16px：iOS Safari 点小于 16px 的输入框会自动放大页面，
+   放大后页面变宽、能左右滑动（图鉴搜索框聚焦后横向滑动的根因）。
+   各页签的搜索/筛选输入框统一 16px，不再触发自动缩放。 */
+input[type='search'],
+.dex-search-wrap input,
+.calc-search-wrap input,
+.calc-move-filter {
+  font-size: 16px;
 }
 
 input:focus,

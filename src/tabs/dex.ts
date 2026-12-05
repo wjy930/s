@@ -13,18 +13,27 @@ import { TYPE_CHART, TYPE_COLORS, TYPE_ZH, TYPES } from '../lib/reference-data'
 import { bestNameTier } from '../lib/search'
 import type { Team } from '../lib/types'
 import {
+  displayAbilityName,
   fillSpeciesZhNames,
+  getAbilityDetail,
   getAllSpecies,
   getGenerationSpeciesList,
   getGenerations,
   getMoveDetail,
   getPokemonDetail,
+  loadSeedAbilityDetails,
+  loadSeedMoveDetails,
   preloadImage,
   searchSpeciesCandidates,
   spriteUrl,
+  type AbilityDetail,
   type DexDetail,
   type DexFormData,
   type GenerationInfo,
+  type MoveDetail,
+  type SeedAbilityDetail,
+  type SeedAbilityOwner,
+  type SeedMoveDetail,
   type SpeciesListItem,
 } from '../lib/pokeapi'
 
@@ -57,9 +66,13 @@ function typeIcon(typeEn: string): string {
   return `https://s-stats-platform-cdn.op.gg/pokemon/images/type/${typeEn}.svg`
 }
 
+/**
+ * 招式行里的属性图标：与 v1.0.12 弱点组一致的样式——16px 宝冠军色方形图标 +
+ * 属性名，不套任何背景框（v1.0.13 统一全 App）。之前这里是浅灰圆角药丸底盘
+ * + 白色字形图标，看不出属性颜色；直接复用 typeBadge，不再另起样式。
+ */
 function typeChip(typeEn: string): string {
-  const zh = TYPE_ZH[typeEn] ?? typeEn
-  return `<span class="dex-type-chip"><img src="${typeIcon(typeEn)}" alt="${esc(zh)}" loading="lazy" onerror="this.style.display='none'">${esc(zh)}</span>`
+  return typeBadge(typeEn)
 }
 
 /** 属性徽标：宝冠军方形色底图标（OP.GG 白字形贴在 16px 色底盘上）+ 中文名 + 倍率。
@@ -68,6 +81,48 @@ function typeBadge(typeEn: string, mult?: number): string {
   const zh = TYPE_ZH[typeEn] ?? typeEn
   const bg = TYPE_COLORS[typeEn] ?? '#888888'
   return `<span class="dex-type-badge"><span class="dex-type-badge-icon" style="background:${bg}"><img src="${typeIcon(typeEn)}" width="11" height="11" alt="" loading="lazy" onerror="this.style.display='none'"></span>${esc(zh)}${mult !== undefined ? ` ×${mult}` : ''}</span>`
+}
+
+/** 招式详情卡（习得表 / 招式图鉴 / 计算器共用）：中文说明优先，
+ * 没有中文才显示英文原文并标注，绝不机翻、不编造。 */
+export function moveDetailCardHtml(m: MoveDetail): string {
+  const cls = m.category === 'physical' ? '物理' : m.category === 'special' ? '特殊' : '变化'
+  return `
+    <div class="dex-move-detail">
+      <strong>${esc(m.nameZh ?? m.nameEn)}</strong> ${m.nameZh ? `(${esc(m.nameEn)})` : ''}
+      ${typeChip(m.type)}
+      <br>类别：${cls}
+      ${m.power !== null ? ` · 威力 ${m.power}` : ' · 威力 —'}
+      ${m.accuracy !== null ? ` · 命中 ${m.accuracy}` : ' · 命中 —'}
+      · PP ${m.pp ?? '—'} · 优先度 ${m.priority >= 0 ? `+${m.priority}` : m.priority}
+      ${
+        m.effectZh
+          ? `<p style="margin:8px 0 0">${esc(m.effectZh)}</p>`
+          : m.effectEn
+            ? `<p style="margin:8px 0 0">${esc(m.effectEn)}</p><p class="dex-note" style="margin:4px 0 0">暂无中文说明，显示英文原文。</p>`
+            : ''
+      }
+    </div>`
+}
+
+/** 特性详情卡（图鉴详情页 / 特性图鉴共用），owners 只在特性图鉴里传。 */
+function abilityDetailCardHtml(a: AbilityDetail, owners?: SeedAbilityOwner[]): string {
+  return `
+    <div class="dex-move-detail">
+      <strong>${esc(a.nameZh ?? a.nameEn)}</strong> ${a.nameZh ? `(${esc(a.nameEn)})` : ''}
+      ${
+        a.effectZh
+          ? `<p style="margin:8px 0 0">${esc(a.effectZh)}</p>`
+          : a.effectEn
+            ? `<p style="margin:8px 0 0">${esc(a.effectEn)}</p><p class="dex-note" style="margin:4px 0 0">暂无中文说明，显示英文原文。</p>`
+            : '<p style="margin:8px 0 0">暂无效果说明。</p>'
+      }
+      ${
+        owners
+          ? `<div class="dex-owners"><h4>拥有该特性的宝可梦</h4>${owners.length ? owners.map((o) => `<button type="button" class="dex-owner" data-species="${esc(o.species)}">${esc(o.zh ?? o.species)}${o.hidden ? ' <span class="dex-owner-hidden">梦特</span>' : ''}</button>`).join('') : '<p class="dex-note">暂无宝可梦拥有该特性。</p>'}</div>`
+          : ''
+      }
+    </div>`
 }
 
 /** 世代图鉴号范围（PokeAPI 世代数据不直接给范围，按全国图鉴号固定值）。 */
@@ -115,12 +170,20 @@ export function mountDex(el: HTMLElement): void {
   let formKey = ''
   let shiny = false
   let selectedMove: string | null = null
+  /** 图鉴详情页当前展开的特性（形态切换后只恢复当前形态仍有的特性）。 */
+  let selectedAbility: string | null = null
   /** 招式行懒加载观察器：详情重绘（形态/闪光切换）时先断开旧的，避免泄漏。 */
   let moveIo: IntersectionObserver | null = null
 
   el.innerHTML = `
     <section class="card">
       <h2>图鉴</h2>
+      <div class="dex-subtabs" role="tablist" aria-label="图鉴分类">
+        <button type="button" data-dex-mode="species" class="active">宝可梦</button>
+        <button type="button" data-dex-mode="move">招式</button>
+        <button type="button" data-dex-mode="ability">特性</button>
+      </div>
+      <div id="dexSpeciesHead">
       <div class="dex-search-row" style="margin-top:12px">
         <div class="dex-search-wrap">
           <input id="dexSearch" type="search" autocomplete="off" value="${esc(query)}" aria-label="搜索宝可梦">
@@ -131,8 +194,31 @@ export function mountDex(el: HTMLElement): void {
       <div class="dex-quick">
         ${QUICK_NAMES.map((n) => `<button type="button" data-quick="${esc(n)}">${esc(n)}</button>`).join('')}
       </div>
+      </div>
     </section>
     <div id="dexBody" style="margin-top:12px"></div>
+    <div id="dexMovePane" hidden>
+      <section class="card">
+        <div class="dex-search-row">
+          <div class="dex-search-wrap">
+            <input id="dexMoveSearch" type="search" autocomplete="off" aria-label="搜索招式">
+          </div>
+        </div>
+        <div class="dex-filter-row" id="dexMoveTypeFilter"></div>
+        <div class="dex-filter-row" id="dexMoveCatFilter"></div>
+      </section>
+      <div id="dexMoveList" style="margin-top:12px"></div>
+    </div>
+    <div id="dexAbilityPane" hidden>
+      <section class="card">
+        <div class="dex-search-row">
+          <div class="dex-search-wrap">
+            <input id="dexAbilitySearch" type="search" autocomplete="off" aria-label="搜索特性">
+          </div>
+        </div>
+      </section>
+      <div id="dexAbilityList" style="margin-top:12px"></div>
+    </div>
     <button id="dexFab" class="dex-fab" type="button" hidden></button>
   `
 
@@ -344,10 +430,10 @@ export function mountDex(el: HTMLElement): void {
           .join('')}
         <p class="dex-note">种族值总和：${total}</p>
         <h2 style="margin-top:16px">特性</h2>
-        <p>${form.abilities
+        <p id="dexAbilityRow">${form.abilities
           .map(
             (a) =>
-              `<span class="dex-ability${a.isHidden ? ' hidden' : ''}">${esc(a.nameZh ?? a.nameEn)}${a.isHidden ? '（隐藏特性）' : ''}</span>`,
+              `<button type="button" class="dex-ability${a.isHidden ? ' hidden' : ''}" data-ability="${esc(a.slug)}">${esc(a.nameZh ?? a.nameEn)}${a.isHidden ? '（隐藏特性）' : ''}</button>`,
           )
           .join('')}</p>
       </div>
@@ -380,14 +466,13 @@ export function mountDex(el: HTMLElement): void {
               ${g.entries
                 .map(
                   (e) =>
-                    `<button type="button" data-move="${esc(e.moveEn)}"><span class="dex-move-name">${e.level !== undefined ? `<span class="dex-move-lv">${e.level === 0 ? '进化时' : `Lv.${e.level}`}</span> ` : ''}${esc(e.moveZh ?? e.moveEn)}${e.moveZh ? '' : ` (${esc(e.moveEn)})`}</span><span class="dex-move-meta" data-meta></span></button>`,
+                    `<button type="button" data-move="${esc(e.moveEn)}"><span class="dex-move-name">${e.level !== undefined ? `<span class="dex-move-lv">${e.level === 0 ? '进化时' : `Lv.${e.level}`}</span> ` : ''}${esc(e.moveZh ?? e.moveEn)}</span><span class="dex-move-meta" data-meta></span></button>`,
                 )
                 .join('')}
             </div>
           </div>`,
           )
           .join('') || '<p class="dex-note">该形态暂无习得表数据。</p>'}
-        <div id="dexMoveDetail"></div>
       </div>`
 
     body.querySelectorAll<HTMLButtonElement>('[data-form]').forEach((btn) => {
@@ -428,8 +513,22 @@ export function mountDex(el: HTMLElement): void {
     body.querySelectorAll<HTMLButtonElement>('[data-move]').forEach((btn) => {
       btn.addEventListener('click', () => void showMoveDetail(btn.dataset.move ?? ''))
     })
+    body.querySelectorAll<HTMLButtonElement>('[data-ability]').forEach((btn) => {
+      btn.addEventListener('click', () => void showAbilityDetail(btn.dataset.ability ?? ''))
+    })
     enrichMoveRows(body)
-    if (selectedMove) void showMoveDetail(selectedMove, true)
+    // 形态切换后恢复之前展开的招式 / 特性——只在新形态仍有该招式 / 特性
+    // 时恢复，否则旧详情卡会被贴到不存在的行后面。
+    if (selectedMove && form.learnset.some((g) => g.entries.some((e) => e.moveEn === selectedMove))) {
+      void showMoveDetail(selectedMove, true)
+    } else {
+      selectedMove = null
+    }
+    if (selectedAbility && form.abilities.some((a) => a.slug === selectedAbility)) {
+      void showAbilityDetail(selectedAbility, true)
+    } else {
+      selectedAbility = null
+    }
   }
 
   /**
@@ -473,26 +572,69 @@ export function mountDex(el: HTMLElement): void {
     btns.forEach((b) => io.observe(b))
   }
 
+  /**
+   * 习得表招式详情：行内展开——详情卡直接插到被点的那行正下方，
+   * 不再跑到列表底部（v1.0.13 全 App 统一规则）。
+   * 再点同一行收起；展开后把详情卡滚到视口中部，避免被屏幕底缘
+   * 或「← 返回这一世代」悬浮按钮盖住。
+   */
   async function showMoveDetail(moveEn: string, keep = false): Promise<void> {
+    const existing = body.querySelector('#dexMoveDetail') as HTMLElement | null
+    if (selectedMove === moveEn && existing && !keep) {
+      selectedMove = null
+      existing.remove()
+      return
+    }
     selectedMove = moveEn
-    const box = body.querySelector('#dexMoveDetail') as HTMLElement | null
-    if (!box) return
+    const row = body.querySelector<HTMLButtonElement>(`[data-move="${CSS.escape(moveEn)}"]`)
+    let box = existing
+    if (!box) {
+      box = document.createElement('div')
+      box.id = 'dexMoveDetail'
+    }
     box.innerHTML = '<div class="dex-move-detail">正在加载招式详情…</div>'
+    if (row) row.after(box)
+    else body.querySelector('.dex-learnset-group')?.append(box)
     try {
       const m = await getMoveDetail(moveEn)
-      box.innerHTML = `
-        <div class="dex-move-detail">
-          <strong>${esc(m.nameZh ?? m.nameEn)}</strong> ${m.nameZh ? `(${esc(m.nameEn)})` : ''}
-          ${typeChip(m.type)}
-          <br>类别：${m.category === 'physical' ? '物理' : m.category === 'special' ? '特殊' : '变化'}
-          ${m.power !== null ? ` · 威力 ${m.power}` : ' · 威力 —'}
-          ${m.accuracy !== null ? ` · 命中 ${m.accuracy}` : ' · 命中 —'}
-          · PP ${m.pp ?? '—'} · 优先度 ${m.priority >= 0 ? `+${m.priority}` : m.priority}
-          ${m.effectZh ? `<p style="margin:8px 0 0">${esc(m.effectZh)}</p>` : m.effectEn ? `<p style="margin:8px 0 0">${esc(m.effectEn)}</p>` : ''}
-        </div>`
-      if (!keep) box.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
+      // 异步返回时用户可能已切换形态或收起：只在仍选中该招式且卡还在时写入。
+      if (selectedMove !== moveEn || !box.isConnected) return
+      box.innerHTML = moveDetailCardHtml(m)
+      if (!keep) box.scrollIntoView({ behavior: 'smooth', block: 'center' })
     } catch (e) {
+      if (selectedMove !== moveEn || !box.isConnected) return
       box.innerHTML = `<div class="dex-move-detail dex-error">招式详情加载失败：${esc(e instanceof Error ? e.message : String(e))}</div>`
+    }
+  }
+
+  /**
+   * 图鉴详情页特性详情：点特性按钮，在特性行正下方行内展开详情卡
+   * （与招式详情同一套交互）。普通 / 隐藏特性都能点；形态切换后
+   * 特性列表跟着变，详情只恢复当前形态仍有的特性。
+   */
+  async function showAbilityDetail(slug: string, keep = false): Promise<void> {
+    const existing = body.querySelector('#dexAbilityDetail') as HTMLElement | null
+    if (selectedAbility === slug && existing && !keep) {
+      selectedAbility = null
+      existing.remove()
+      return
+    }
+    selectedAbility = slug
+    let box = existing
+    if (!box) {
+      box = document.createElement('div')
+      box.id = 'dexAbilityDetail'
+    }
+    box.innerHTML = '<div class="dex-move-detail">正在加载特性详情…</div>'
+    body.querySelector('#dexAbilityRow')?.after(box)
+    try {
+      const a = await getAbilityDetail(slug)
+      if (selectedAbility !== slug || !box.isConnected) return
+      box.innerHTML = abilityDetailCardHtml(a)
+      if (!keep) box.scrollIntoView({ behavior: 'smooth', block: 'center' })
+    } catch (e) {
+      if (selectedAbility !== slug || !box.isConnected) return
+      box.innerHTML = `<div class="dex-move-detail dex-error">特性详情加载失败：${esc(e instanceof Error ? e.message : String(e))}</div>`
     }
   }
 
@@ -643,6 +785,284 @@ export function mountDex(el: HTMLElement): void {
         box.hidden = true
       }
     })
+  }
+
+  /* ---------------- 招式图鉴 / 特性图鉴（v1.0.13） ---------------- */
+
+  type DexSubMode = 'species' | 'move' | 'ability'
+  let dexMode: DexSubMode = 'species'
+  let moveDexData: Array<[string, SeedMoveDetail]> | null = null
+  let abilityDexData: Array<[string, SeedAbilityDetail]> | null = null
+  let moveQuery = ''
+  let moveTypeFilter: string | null = null
+  let moveCatFilter: string | null = null
+  let moveVisible = 60
+  let abilityQuery = ''
+  let abilityVisible = 60
+  let selectedDexMove: string | null = null
+  let selectedDexAbility: string | null = null
+
+  const movePane = el.querySelector('#dexMovePane') as HTMLElement
+  const abilityPane = el.querySelector('#dexAbilityPane') as HTMLElement
+  const speciesHead = el.querySelector('#dexSpeciesHead') as HTMLElement
+  const moveSearchInput = el.querySelector('#dexMoveSearch') as HTMLInputElement
+  const abilitySearchInput = el.querySelector('#dexAbilitySearch') as HTMLInputElement
+  const moveListEl = el.querySelector('#dexMoveList') as HTMLElement
+  const abilityListEl = el.querySelector('#dexAbilityList') as HTMLElement
+
+  function setDexMode(mode: DexSubMode): void {
+    dexMode = mode
+    el.querySelectorAll<HTMLButtonElement>('[data-dex-mode]').forEach((btn) => {
+      btn.classList.toggle('active', btn.dataset.dexMode === mode)
+    })
+    speciesHead.hidden = mode !== 'species'
+    body.hidden = mode !== 'species'
+    movePane.hidden = mode !== 'move'
+    abilityPane.hidden = mode !== 'ability'
+    if (mode === 'species') {
+      // 切回宝可梦页：按当前浏览位置恢复悬浮返回按钮。
+      if (detail) {
+        showFab('← 返回这一世代', () => {
+          if (genId !== null) void renderGeneration(genId)
+          else void renderGenerations()
+        })
+      } else if (genId !== null) {
+        showFab('← 世代目录', () => void renderGenerations())
+      } else {
+        hideFab()
+      }
+    } else {
+      hideFab()
+    }
+    if (mode === 'move') void renderMoveDex()
+    if (mode === 'ability') void renderAbilityDex()
+  }
+
+  el.querySelectorAll<HTMLButtonElement>('[data-dex-mode]').forEach((btn) => {
+    btn.addEventListener('click', () => setDexMode(btn.dataset.dexMode as DexSubMode))
+  })
+
+  function filteredMoves(): Array<[string, SeedMoveDetail]> {
+    const q = moveQuery.trim().toLowerCase()
+    return (moveDexData ?? []).filter(([, m]) => {
+      if (moveTypeFilter && m.type !== moveTypeFilter) return false
+      if (moveCatFilter && m.category !== moveCatFilter) return false
+      if (!q) return true
+      return bestNameTier(q, m.zh ?? undefined, m.en, m.pinyin ?? undefined) >= 0
+    })
+  }
+
+  function moveCatZh(cat: string): string {
+    return cat === 'physical' ? '物理' : cat === 'special' ? '特殊' : '变化'
+  }
+
+  async function renderMoveDex(): Promise<void> {
+    if (!moveDexData) {
+      moveListEl.innerHTML = '<div class="dex-loading">正在加载招式列表…</div>'
+      const table = await loadSeedMoveDetails()
+      moveDexData = Object.entries(table)
+      // 筛选器只建一次：18 个属性 + 3 类分类。
+      const typeFilter = el.querySelector('#dexMoveTypeFilter') as HTMLElement
+      typeFilter.innerHTML =
+        `<button type="button" class="dex-filter-chip active" data-type="">全部属性</button>` +
+        TYPES.map(
+          (t) => `<button type="button" class="dex-filter-chip" data-type="${t.en}">${typeBadge(t.en)}</button>`,
+        ).join('')
+      typeFilter.querySelectorAll<HTMLButtonElement>('[data-type]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          moveTypeFilter = btn.dataset.type || null
+          moveVisible = 60
+          selectedDexMove = null
+          typeFilter.querySelectorAll('.dex-filter-chip').forEach((c) => c.classList.toggle('active', c === btn))
+          void renderMoveDex()
+        })
+      })
+      const catFilter = el.querySelector('#dexMoveCatFilter') as HTMLElement
+      catFilter.innerHTML = [
+        { cat: '', label: '全部类别' },
+        { cat: 'physical', label: '物理' },
+        { cat: 'special', label: '特殊' },
+        { cat: 'status', label: '变化' },
+      ]
+        .map(
+          (c) =>
+            `<button type="button" class="dex-filter-chip${c.cat === '' ? ' active' : ''}" data-cat="${c.cat}">${c.label}</button>`,
+        )
+        .join('')
+      catFilter.querySelectorAll<HTMLButtonElement>('[data-cat]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          moveCatFilter = btn.dataset.cat || null
+          moveVisible = 60
+          selectedDexMove = null
+          catFilter.querySelectorAll('.dex-filter-chip').forEach((c) => c.classList.toggle('active', c === btn))
+          void renderMoveDex()
+        })
+      })
+    }
+    const list = filteredMoves()
+    const shown = list.slice(0, moveVisible)
+    if (list.length === 0) {
+      moveListEl.innerHTML = '<p class="dex-note">没有匹配的招式，换个关键词或筛选试试。</p>'
+      return
+    }
+    moveListEl.innerHTML =
+      shown
+        .map(
+          ([slug, m]) => `
+        <button type="button" class="dex-dex-row" data-move="${esc(slug)}">
+          <span class="dex-dex-name">${esc(m.zh ?? m.en)}<span class="dex-dex-en">${esc(m.en)}</span></span>
+          <span class="dex-dex-meta">${typeBadge(m.type)}<span class="dex-dex-tag">${moveCatZh(m.category)}</span><span class="dex-dex-tag">威力 ${m.power ?? '—'}</span><span class="dex-dex-tag">命中 ${m.accuracy ?? '—'}</span><span class="dex-dex-tag">PP ${m.pp ?? '—'}</span><span class="dex-dex-tag">优先度 ${m.priority >= 0 ? `+${m.priority}` : m.priority}</span></span>
+        </button>`,
+        )
+        .join('') +
+      (list.length > moveVisible
+        ? `<button type="button" class="dex-more" id="dexMoveMore">显示更多（还剩 ${list.length - moveVisible} 条）</button>`
+        : '')
+    moveListEl.querySelectorAll<HTMLButtonElement>('[data-move]').forEach((btn) => {
+      btn.addEventListener('click', () => void showDexMoveDetail(btn.dataset.move ?? ''))
+    })
+    moveListEl.querySelector('#dexMoveMore')?.addEventListener('click', () => {
+      moveVisible += 60
+      void renderMoveDex()
+    })
+  }
+
+  /** 招式图鉴行内展开：详情卡贴在被点的招式行正下方（与习得表同一规则）。 */
+  async function showDexMoveDetail(slug: string): Promise<void> {
+    const existing = moveListEl.querySelector('#dexMoveDexDetail') as HTMLElement | null
+    if (selectedDexMove === slug && existing) {
+      selectedDexMove = null
+      existing.remove()
+      return
+    }
+    selectedDexMove = slug
+    const row = moveListEl.querySelector<HTMLButtonElement>(`[data-move="${CSS.escape(slug)}"]`)
+    let box = existing
+    if (!box) {
+      box = document.createElement('div')
+      box.id = 'dexMoveDexDetail'
+    }
+    box.innerHTML = '<div class="dex-move-detail">正在加载招式详情…</div>'
+    row?.after(box)
+    try {
+      const m = await getMoveDetail(slug)
+      if (selectedDexMove !== slug || !box.isConnected) return
+      box.innerHTML = moveDetailCardHtml(m)
+      box.scrollIntoView({ behavior: 'smooth', block: 'center' })
+    } catch (e) {
+      if (selectedDexMove !== slug || !box.isConnected) return
+      box.innerHTML = `<div class="dex-move-detail dex-error">招式详情加载失败：${esc(e instanceof Error ? e.message : String(e))}</div>`
+    }
+  }
+
+  moveSearchInput.addEventListener('input', () => {
+    moveQuery = moveSearchInput.value
+    moveVisible = 60
+    selectedDexMove = null
+    void renderMoveDex()
+  })
+
+  function filteredAbilities(): Array<[string, SeedAbilityDetail]> {
+    const q = abilityQuery.trim().toLowerCase()
+    return (abilityDexData ?? []).filter(([slug, a]) => {
+      if (!q) return true
+      return bestNameTier(q, a.zh ?? undefined, displayAbilityName(slug), a.pinyin ?? undefined) >= 0
+    })
+  }
+
+  async function renderAbilityDex(): Promise<void> {
+    if (!abilityDexData) {
+      abilityListEl.innerHTML = '<div class="dex-loading">正在加载特性列表…</div>'
+      const table = await loadSeedAbilityDetails()
+      abilityDexData = Object.entries(table)
+    }
+    const list = filteredAbilities()
+    const shown = list.slice(0, abilityVisible)
+    if (list.length === 0) {
+      abilityListEl.innerHTML = '<p class="dex-note">没有匹配的特性，换个关键词试试。</p>'
+      return
+    }
+    abilityListEl.innerHTML =
+      shown
+        .map(
+          ([slug, a]) => `
+        <button type="button" class="dex-dex-row" data-ability="${esc(slug)}">
+          <span class="dex-dex-name">${esc(a.zh ?? displayAbilityName(slug))}<span class="dex-dex-en">${esc(displayAbilityName(slug))}</span></span>
+          <span class="dex-dex-effect">${esc(a.effect ?? '暂无效果说明。')}</span>
+        </button>`,
+        )
+        .join('') +
+      (list.length > abilityVisible
+        ? `<button type="button" class="dex-more" id="dexAbilityMore">显示更多（还剩 ${list.length - abilityVisible} 条）</button>`
+        : '')
+    abilityListEl.querySelectorAll<HTMLButtonElement>('[data-ability]').forEach((btn) => {
+      btn.addEventListener('click', () => void showDexAbilityDetail(btn.dataset.ability ?? ''))
+    })
+    abilityListEl.querySelector('#dexAbilityMore')?.addEventListener('click', () => {
+      abilityVisible += 60
+      void renderAbilityDex()
+    })
+  }
+
+  /** 拥有者去重：同一物种的不同形态（帕底亚肯泰罗三形态、怒鹦哥四羽色等）
+   * 只留一条；同一物种普通 + 隐藏都出现时两条都留，梦特标记不丢。 */
+  function dedupOwners(owners: SeedAbilityOwner[] | undefined): SeedAbilityOwner[] {
+    if (!owners) return []
+    const seen = new Set<string>()
+    return owners.filter((o) => {
+      const k = `${o.species}:${o.hidden}`
+      if (seen.has(k)) return false
+      seen.add(k)
+      return true
+    })
+  }
+
+  /** 特性图鉴行内展开：详情卡贴在被点的特性行正下方，含拥有者列表
+   * （每只标普通 / 梦特，点拥有者跳图鉴详情页）。 */
+  async function showDexAbilityDetail(slug: string): Promise<void> {
+    const existing = abilityListEl.querySelector('#dexAbilityDexDetail') as HTMLElement | null
+    if (selectedDexAbility === slug && existing) {
+      selectedDexAbility = null
+      existing.remove()
+      return
+    }
+    selectedDexAbility = slug
+    const row = abilityListEl.querySelector<HTMLButtonElement>(`[data-ability="${CSS.escape(slug)}"]`)
+    let box = existing
+    if (!box) {
+      box = document.createElement('div')
+      box.id = 'dexAbilityDexDetail'
+    }
+    box.innerHTML = '<div class="dex-move-detail">正在加载特性详情…</div>'
+    row?.after(box)
+    try {
+      const a = await getAbilityDetail(slug)
+      if (selectedDexAbility !== slug || !box.isConnected) return
+      box.innerHTML = abilityDetailCardHtml(a, dedupOwners(a.owners))
+      box.querySelectorAll<HTMLButtonElement>('.dex-owner').forEach((btn) => {
+        btn.addEventListener('click', () => void jumpToSpecies(btn.dataset.species ?? ''))
+      })
+      box.scrollIntoView({ behavior: 'smooth', block: 'center' })
+    } catch (e) {
+      if (selectedDexAbility !== slug || !box.isConnected) return
+      box.innerHTML = `<div class="dex-move-detail dex-error">特性详情加载失败：${esc(e instanceof Error ? e.message : String(e))}</div>`
+    }
+  }
+
+  abilitySearchInput.addEventListener('input', () => {
+    abilityQuery = abilitySearchInput.value
+    abilityVisible = 60
+    selectedDexAbility = null
+    void renderAbilityDex()
+  })
+
+  /** 从特性图鉴拥有者列表跳回宝可梦图鉴详情页。 */
+  async function jumpToSpecies(speciesSlug: string): Promise<void> {
+    const all = await getAllSpecies()
+    const item = all.find((s) => s.nameEn === speciesSlug)
+    if (!item) return
+    setDexMode('species')
+    await openDetail(item.id)
   }
 
   // 每次挂载都从世代目录开始（不恢复上次浏览的世代）。

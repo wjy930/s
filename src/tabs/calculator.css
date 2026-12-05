@@ -466,3 +466,24 @@
   color: var(--danger);
   font-size: 14px;
 }
+
+/* ---------- v1.0.13：计算器招式行内详情 ---------- */
+
+.calc-move-detail-card {
+  margin-top: 8px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-btn);
+  background: var(--bg);
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.calc-move-detail-card p {
+  margin: 8px 0 0;
+}
+
+.calc-move-detail-stats {
+  color: var(--muted);
+  white-space: normal;
+}

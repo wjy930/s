@@ -1,6 +1,7 @@
 {
   "dependencies": {
     "@capacitor/core": "^7.4.0",
+    "@capacitor/status-bar": "^7.0.6",
     "@cloudbase/js-sdk": "^3.11.2"
   },
   "description": "宝冠军绘卷 — Pokémon Champions 高手队伍配置独立版 PWA / Android 应用（非官方粉丝工具）",
@@ -22,5 +23,5 @@
     "sync-sprites": "node scripts/resolve-sprites.mjs"
   },
   "type": "module",
-  "version": "1.0.12"
+  "version": "1.0.13"
 }

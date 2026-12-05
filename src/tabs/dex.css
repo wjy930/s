@@ -217,9 +217,11 @@
   text-align: center;
   cursor: pointer;
   color: var(--text);
-  /* 首屏外格子不参与布局/绘制，滚动到附近时再渲染（加载提速）。 */
+  /* 首屏外格子不参与布局/绘制，滚动到附近时再渲染（加载提速）。
+     只给块向占位高度：auto 160px 会把内联向（列宽）也撑成 160px，
+     三列轨道变成 178px、页面横向溢出（v1.0.12 的 bug，v1.0.13 修）。 */
   content-visibility: auto;
-  contain-intrinsic-size: auto 160px;
+  contain-intrinsic-block-size: 160px;
 }
 
 .dex-cell:hover {
@@ -472,18 +474,6 @@
   margin-top: 8px;
 }
 
-.dex-type-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 4px 10px 4px 4px;
-  border: 1px solid var(--border);
-  border-radius: 999px;
-  background: var(--bg);
-  font-size: 13px;
-  font-weight: 700;
-}
-
 .dex-type-chip img {
   width: 22px;
   height: 22px;
@@ -526,6 +516,14 @@
   background: var(--bg);
   font-size: 13px;
   font-weight: 600;
+  /* v1.0.13：特性改成可点按钮（点开看详情），保留原来的药丸外观。 */
+  cursor: pointer;
+  color: var(--text);
+}
+
+.dex-ability:hover,
+.dex-ability:focus-visible {
+  border-color: var(--brand);
 }
 
 .dex-ability.hidden {
@@ -596,16 +594,6 @@
   flex-shrink: 0;
 }
 
-.dex-move-meta .dex-type-chip {
-  padding: 2px 8px 2px 2px;
-  font-size: 12px;
-}
-
-.dex-move-meta .dex-type-chip img {
-  width: 18px;
-  height: 18px;
-}
-
 .dex-move-power {
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
@@ -649,4 +637,167 @@
 
 .dex-back-link {
   margin-bottom: 12px;
+}
+
+/* ---------- v1.0.13：图鉴内 宝可梦 / 招式 / 特性 三段切换 ---------- */
+
+.dex-subtabs {
+  display: flex;
+  gap: 6px;
+  margin-top: 12px;
+}
+
+.dex-subtabs button {
+  flex: 1;
+  min-height: 34px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--bg);
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.dex-subtabs button.active {
+  background: var(--brand);
+  border-color: var(--brand);
+  color: #fff;
+}
+
+/* ---------- v1.0.13：招式 / 特性图鉴筛选与列表 ---------- */
+
+.dex-filter-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 10px;
+}
+
+.dex-filter-chip {
+  min-height: 30px;
+  padding: 3px 10px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--bg);
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.dex-filter-chip.active {
+  border-color: var(--brand);
+  color: var(--brand);
+  background: color-mix(in srgb, var(--brand) 8%, var(--card));
+}
+
+.dex-dex-row {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 6px;
+  width: 100%;
+  padding: 12px;
+  margin-bottom: 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  background: var(--card);
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+}
+
+.dex-dex-row:hover,
+.dex-dex-row:focus-visible {
+  border-color: var(--brand);
+}
+
+.dex-dex-name {
+  font-size: 15px;
+  font-weight: 800;
+}
+
+.dex-dex-en {
+  margin-left: 8px;
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--muted);
+}
+
+.dex-dex-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+}
+
+.dex-dex-tag {
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.dex-dex-effect {
+  font-size: 13px;
+  color: var(--muted);
+  line-height: 1.5;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.dex-more {
+  width: 100%;
+  min-height: 40px;
+  margin-top: 4px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-btn);
+  background: var(--card);
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+/* 特性图鉴拥有者：点宝可梦跳图鉴详情页；梦特用品牌色徽标高亮。 */
+.dex-owners {
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+}
+
+.dex-owners h4 {
+  margin: 0 0 8px;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.dex-owner {
+  display: inline-block;
+  min-height: 30px;
+  padding: 4px 10px;
+  margin: 0 6px 6px 0;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--bg);
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.dex-owner:hover,
+.dex-owner:focus-visible {
+  border-color: var(--brand);
+}
+
+.dex-owner-hidden {
+  color: var(--brand);
+  font-size: 12px;
+  font-weight: 800;
 }

@@ -1,4 +1,6 @@
 import './styles.css'
+import { Capacitor } from '@capacitor/core'
+import { StatusBar } from '@capacitor/status-bar'
 import { registerSW } from './pwa'
 import { getLastTab, setLastTab } from './lib/store'
 import { loadSeedNames } from './lib/names'
@@ -124,6 +126,21 @@ function render(): void {
   tab.mount(view)
   window.scrollTo({ top: 0 })
 }
+
+// 安卓原生壳：状态栏不盖住 WebView（v1.0.13 辅助手段，主力是 CSS 安全区）。
+// overlay:false 让 WebView 从状态栏下方开始排布，背景色与页面底色一致；
+// 此时 WebView 不再伸进状态栏，CSS 的 env(safe-area-inset-top) 为 0，
+// 不会双倍留白。PWA / 浏览器里 isNativePlatform() 为 false，直接跳过。
+async function setupAndroidStatusBar(): Promise<void> {
+  if (!Capacitor.isNativePlatform()) return
+  try {
+    await StatusBar.setOverlaysWebView({ overlay: false })
+    await StatusBar.setBackgroundColor({ color: '#F5F6F8' })
+  } catch {
+    // 插件不可用时 CSS env(safe-area-inset-top) 兜底
+  }
+}
+void setupAndroidStatusBar()
 
 // 启动时预热种子中文名：所有带宝可梦名字联想的输入框（计算器 / 队伍编辑 /
 // 上传 / 图鉴）都依赖这张中文名映射。只在图鉴 / 使用率页签里预热时，
