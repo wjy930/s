@@ -20,6 +20,7 @@ import {
 } from './lib/changelog'
 import { navigateTo } from './lib/router'
 import { isAuthorUnlocked, lockAuthor, verifyAuthorPassword } from './lib/author'
+import { getThemePreference, setThemePreference, type ThemePreference } from './lib/theme'
 
 function esc(s: string): string {
   return s
@@ -46,12 +47,21 @@ export function makeOverlay(): HTMLElement {
   return overlay
 }
 
-/** 顶栏“更多”菜单：打赏 / 留言板 / 使用教程 / 更新公告 / 关于本应用。 */
+/** 顶栏“更多”菜单：外观 / 打赏 / 留言板 / 使用教程 / 更新公告 / 关于本应用。 */
 export function openMoreSheet(): void {
   document.querySelector('.sheet-overlay')?.remove()
   const overlay = makeOverlay()
+  const pref = getThemePreference()
+  const themeBtn = (value: ThemePreference, label: string): string =>
+    `<button type="button" data-theme-pref="${value}" class="${pref === value ? 'active' : ''}">${label}</button>`
   overlay.innerHTML = `
     <div class="sheet" role="menu" aria-label="更多">
+      <div class="sheet-theme-row">
+        <span>外观</span>
+        <div class="sheet-theme-seg" role="group" aria-label="外观">
+          ${themeBtn('system', '跟随系统')}${themeBtn('light', '浅色')}${themeBtn('dark', '深色')}
+        </div>
+      </div>
       <button type="button" class="sheet-item" data-action="donate">打赏作者</button>
       <button type="button" class="sheet-item" data-action="feedback">留言板</button>
       <button type="button" class="sheet-item" data-action="tutorial">使用教程</button>
@@ -60,6 +70,16 @@ export function openMoreSheet(): void {
       <button type="button" class="sheet-item" data-action="about">关于本应用</button>
     </div>
   `
+  // 外观切换只换主题、不关菜单（当场看整页变色）；选择会记住。
+  overlay.querySelectorAll<HTMLButtonElement>('[data-theme-pref]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const value = btn.dataset.themePref as ThemePreference
+      setThemePreference(value)
+      overlay
+        .querySelectorAll<HTMLButtonElement>('[data-theme-pref]')
+        .forEach((b) => b.classList.toggle('active', b === btn))
+    })
+  })
   overlay.querySelectorAll<HTMLButtonElement>('.sheet-item').forEach((btn) => {
     btn.addEventListener('click', () => {
       overlay.remove()
@@ -284,7 +304,7 @@ export function mountAbout(el: HTMLElement): void {
     </section>
     <section class="card">
       <h2>数据来源</h2>
-      <p>队伍配置：MetaPulse / poch.ms / pokemonchamp.club；使用率：Pokémon HOME 官方排位数据（championsbattledata.com）；图鉴：PokeAPI；属性图标：OP.GG。</p>
+      <p>队伍配置：MetaPulse / poch.ms / pokemonchamp.club；使用率：Pokémon HOME 官方排位数据（championsbattledata.com）；图鉴：PokeAPI；属性图标：本地内置。</p>
     </section>
     <section class="card">
       <h2>声明</h2>

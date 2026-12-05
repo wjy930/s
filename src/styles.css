@@ -6,6 +6,8 @@
    ------------------------------------------------------------------ */
 
 :root {
+  color-scheme: light;
+
   /* 颜色令牌 */
   --brand: #e8382a; /* 橙红主色 */
   --brand-soft: #fdecea; /* 品牌浅底 */
@@ -19,6 +21,21 @@
   --danger: #dc2626; /* 红色（弱点/危险） */
   --gold: #f2b33d; /* 金色（第一名/闪光/收藏） */
   --gold-soft: #fdf6e3; /* 金色浅底（选中行高亮） */
+
+  /* 语义浅底与文字（深色模式另有取值；不要在组件里再写死色值） */
+  --chrome-bg: rgb(255 255 255 / 0.95); /* 顶栏胶囊 / 悬浮按钮半透明实底 */
+  --warn-soft: #fff7e6; /* 琥珀提醒浅底 */
+  --warn-text: #9a6700; /* 琥珀提醒文字 */
+  --ok-soft: #e7f8ef; /* 绿色成功浅底 */
+  --ok-text: #168255; /* 绿色成功文字 */
+  --gold-text: #b8860b; /* 深金文字（浅色底上可读） */
+  --gold-border: #d4a017; /* 金色边框 / 数字 */
+  --source-blue: #1a56db; /* 来源徽标蓝 */
+  --source-purple: #6d28d9; /* 来源徽标紫 */
+  --source-green: #15803d; /* 来源徽标绿 */
+  --teal: #0d9488; /* 青色标题（图鉴抗性） */
+  --nav-muted: #68707c; /* 顶栏未选中链接文字 */
+  --brand-glow: 0 2px 8px rgb(232 56 42 / 0.35); /* 品牌选中态辉光 */
 
   /* 尺寸令牌 */
   --radius-card: 18px;
@@ -38,6 +55,47 @@
   --glass-border: rgb(255 255 255 / 0.55);
   --glass-shadow: 0 8px 28px rgb(31 35 40 / 0.14), 0 1px 4px rgb(31 35 40 / 0.06);
   --glass-highlight: inset 0 1px 0 rgb(255 255 255 / 0.65);
+}
+
+/* ---------- 深色模式（v1.1.4） ----------
+ * 只换令牌，不动布局与功能。品牌橙红 #e8382a 原样保留（白字在其上
+ * 仍可读）；深色下刺眼的不是品牌本身，是浅底与辉光，所以浅底全部
+ * 换成深色 tint、阴影改黑、辉光减淡。属性色、种族值条色、属性徽标
+ * 都是数据色，不随主题变。 */
+[data-theme="dark"] {
+  color-scheme: dark;
+  --brand: #e8382a;
+  --brand-soft: #3a1d1a;
+  --bg: #121417;
+  --card: #1d2025;
+  --text: #e8eaed;
+  --muted: #9aa0a8;
+  --border: #2e333a;
+  --success: #22c55e;
+  --warning: #f59e0b;
+  --danger: #ef4444;
+  --gold: #f2b33d;
+  --gold-soft: #33270a;
+  --chrome-bg: rgb(28 31 36 / 0.95);
+  --warn-soft: #33270a;
+  --warn-text: #f0b429;
+  --ok-soft: #0f2e1c;
+  --ok-text: #4ade80;
+  --gold-text: #e5c15a;
+  --gold-border: #e5c15a;
+  --source-blue: #7aa5f8;
+  --source-purple: #b79cff;
+  --source-green: #4ade80;
+  --teal: #2dd4bf;
+  --nav-muted: #a9adb6;
+  --brand-glow: 0 2px 8px rgb(232 56 42 / 0.2);
+  --shadow-card: 0 1px 3px rgb(0 0 0 / 0.5), 0 4px 12px rgb(0 0 0 / 0.35);
+  --shadow-float: 0 4px 16px rgb(0 0 0 / 0.55);
+  --glass-bg: rgb(28 31 36 / 0.78);
+  --glass-bg-soft: rgb(28 31 36 / 0.65);
+  --glass-border: rgb(255 255 255 / 0.12);
+  --glass-shadow: 0 8px 28px rgb(0 0 0 / 0.5), 0 1px 4px rgb(0 0 0 / 0.35);
+  --glass-highlight: inset 0 1px 0 rgb(255 255 255 / 0.08);
 }
 
 * {
@@ -115,7 +173,7 @@ body {
   display: grid;
   grid-template-columns: repeat(6, 1fr);
   gap: 2px;
-  background: rgb(255 255 255 / 0.95);
+  background: var(--chrome-bg);
   border: 1px solid var(--border);
   border-radius: 999px;
   padding: 4px;
@@ -135,7 +193,7 @@ body {
   gap: 1px;
   padding: 6px 0 5px;
   border-radius: 999px;
-  color: #68707c;
+  color: var(--nav-muted);
   text-decoration: none;
   font-weight: 700;
   font-size: clamp(10px, 2.8vw, 11px);
@@ -155,7 +213,7 @@ body {
   background: var(--brand);
   color: #fff;
   /* 选中格微微浮起（原生分段控件感），与未选中拉开层次。 */
-  box-shadow: 0 2px 8px rgb(232 56 42 / 0.35);
+  box-shadow: var(--brand-glow);
 }
 
 button.topnav-link {
@@ -327,6 +385,53 @@ a:focus-visible {
 /* 菜单项之间细分隔线（iOS 分组列表感），第一项不加。 */
 .sheet-item + .sheet-item {
   border-top: 1px solid var(--border);
+}
+
+/* 更多菜单里的外观切换（v1.1.4）：三段选择，跟随系统 / 浅色 / 深色。
+ * 点选项只换主题、不关菜单，当场就能看到整页变色。 */
+.sheet-theme-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 48px;
+  padding: 0 16px;
+  border-bottom: 1px solid var(--border);
+}
+
+.sheet-theme-row > span {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--text);
+  flex: none;
+}
+
+.sheet-theme-seg {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 2px;
+  padding: 3px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--bg);
+}
+
+.sheet-theme-seg button {
+  min-height: 30px;
+  padding: 0 10px;
+  border: none;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.sheet-theme-seg button.active {
+  background: var(--brand);
+  color: #fff;
 }
 
 .sheet-overlay--modal {

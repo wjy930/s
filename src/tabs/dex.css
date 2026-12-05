@@ -280,7 +280,7 @@
 /* 悬浮按钮：白底透红字、半透明实底（v1.1.2 起不用 backdrop-filter：
  * fixed 元素带磨砂同样拖慢滚动帧率；0.95 白底外观几乎不变）。 */
 .dex-fab {
-  background: rgb(255 255 255 / 0.95);
+  background: var(--chrome-bg);
   color: var(--brand);
   border: 1px solid var(--glass-border);
   box-shadow: var(--glass-highlight), var(--glass-shadow);
@@ -361,7 +361,7 @@
 }
 
 .dex-weak-group h3.resist {
-  color: #0d9488;
+  color: var(--teal);
 }
 
 .dex-weak-group h3.immune {

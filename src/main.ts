@@ -4,6 +4,7 @@ import { StatusBar } from '@capacitor/status-bar'
 import { registerSW } from './pwa'
 import { navigateTo } from './lib/router'
 import { loadSeedNames } from './lib/names'
+import { initTheme } from './lib/theme'
 import { checkForUpdate } from './lib/update'
 import { maybeShowChangelogModal, mountAbout, openMoreSheet } from './more'
 import { mountTeams } from './tabs/teams'
@@ -47,6 +48,10 @@ const TABS: TabDef[] = [
 ]
 
 const DEFAULT_TAB: TabId = 'teams'
+
+// 深色模式（v1.1.4）：index.html 里的预涂脚本已在首屏绘制前落过一次主题，
+// 这里再按保存的选择（或系统）落一次，并挂上系统切换监听与状态栏同步。
+void initTheme()
 
 const app = document.getElementById('app')
 if (!app) throw new Error('#app element missing')

@@ -88,7 +88,7 @@
   width: 100%;
   min-height: 44px;
   padding: 6px 12px;
-  border: 1px solid #d4a017;
+  border: 1px solid var(--gold-border);
   border-radius: var(--radius-btn);
   background: var(--gold-soft);
   color: var(--text);
@@ -205,8 +205,8 @@
   margin: 0;
   padding: 8px 10px;
   border-radius: var(--radius-input);
-  background: #fff7e6;
-  color: #9a6700;
+  background: var(--warn-soft);
+  color: var(--warn-text);
   font-size: 14px;
 }
 
@@ -272,7 +272,7 @@
 }
 
 .team-top1 {
-  color: #b8860b;
+  color: var(--gold-text);
   font-weight: 800;
   font-size: 14px;
   margin-bottom: 8px;
@@ -376,17 +376,17 @@
 
 .source-badge.source-metapulse {
   background: transparent;
-  color: #1a56db;
+  color: var(--source-blue);
 }
 
 .source-badge.source-poch {
   background: transparent;
-  color: #6d28d9;
+  color: var(--source-purple);
 }
 
 .source-badge.source-pokemonchamp {
   background: transparent;
-  color: #15803d;
+  color: var(--source-green);
 }
 
 .source-badge.source-user {
@@ -432,7 +432,7 @@
 }
 
 .team-stats .stat-v.gold {
-  color: #d4a017;
+  color: var(--gold-border);
 }
 
 .team-stats .stat-l {

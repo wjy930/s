@@ -303,8 +303,8 @@
 }
 
 .calc-ko.green {
-  background: #dcfce7;
-  color: #15803d;
+  background: var(--ok-soft);
+  color: var(--ok-text);
 }
 
 .calc-ko.gray {
@@ -344,7 +344,7 @@
   margin: 0;
   padding: 0;
   border-radius: 50%;
-  border: 2px solid #cfd3d8;
+  border: 2px solid var(--border);
   background: var(--card);
   display: grid;
   place-content: center;

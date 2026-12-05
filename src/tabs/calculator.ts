@@ -534,7 +534,7 @@ export function mountCalculator(el: HTMLElement): void {
     <section class="card calc-panel" data-panel="speed" hidden><h2>速度线</h2><div id="speedPicker"></div><div id="speedResult"></div></section>
     <section class="card calc-panel" data-panel="compare" hidden><h2>数据对比</h2><div class="calc-sides"><div id="cmpA"></div><div id="cmpB"></div></div><div id="cmpResult"></div></section>
     <section class="card calc-panel" data-panel="coverage" hidden><h2>打击联防盲点</h2><div class="calc-team-grid" id="covSlots"></div><div id="covResult"></div></section>
-    <section class="card calc-panel" data-panel="team" hidden><h2>队伍编辑</h2><div class="calc-team-grid" id="teamSlots"></div><div id="teamWarn"></div><button type="button" id="teamExportBtn" style="margin-top:12px">导出 Showdown 格式</button><textarea id="teamExport" class="calc-export" readonly placeholder="点「导出」后这里显示 Showdown 队伍文本"></textarea></section>
+    <section class="card calc-panel" data-panel="team" hidden><h2>队伍编辑</h2><div class="calc-team-grid" id="teamSlots"></div><div id="teamWarn"></div><div id="teamCovResult"></div><button type="button" id="teamExportBtn" style="margin-top:12px">导出 Showdown 格式</button><textarea id="teamExport" class="calc-export" readonly placeholder="点「导出」后这里显示 Showdown 队伍文本"></textarea></section>
   `
 
   el.querySelectorAll<HTMLButtonElement>('.calc-subnav button').forEach((btn) => {
@@ -918,13 +918,15 @@ export function mountCalculator(el: HTMLElement): void {
     )
   }
 
-  let covGen = 0
-  async function renderCoverage(): Promise<void> {
-    const gen = ++covGen
+  /** 从一组选择器里取覆盖计算的输入：成员（属性）+ 每只已选招式。 */
+  function gatherCoverageInput(pickers: Array<ReturnType<typeof createPicker>>): {
+    members: CoverageMember[]
+    pickedMoves: Array<{ memberIdx: number; moveEn: string }>
+  } {
     const members: CoverageMember[] = []
     // 每只成员已选招式的英文展示名（按成员下标记，防重名成员串位）
     const pickedMoves: Array<{ memberIdx: number; moveEn: string }> = []
-    for (const p of covPickers) {
+    for (const p of pickers) {
       const form = currentForm(p.state.detail, p.state.formKey)
       if (p.state.detail && form) {
         const memberIdx = members.length
@@ -934,9 +936,21 @@ export function mountCalculator(el: HTMLElement): void {
         }
       }
     }
+    return { members, pickedMoves }
+  }
+
+  /** 覆盖计算 + 渲染 HTML（打击面/联防两张表，共用同一套公式与文案；
+   * 盲点面板与队伍编辑的实时覆盖块都走这里；isCurrent 变旧时返回 null）。 */
+  async function buildCoverageHtml(
+    input: {
+      members: CoverageMember[]
+      pickedMoves: Array<{ memberIdx: number; moveEn: string }>
+    },
+    isCurrent: () => boolean,
+  ): Promise<string | null> {
+    const { members, pickedMoves } = input
     if (members.length === 0) {
-      covResultEl.innerHTML = '<p class="calc-note">先在上方加入至少一只宝可梦。</p>'
-      return
+      return '<p class="calc-note">先在上方加入至少一只宝可梦。</p>'
     }
     // 防守端（联防）：同步算，不依赖招式
     const rows = teamCoverage(members).sort((x, y) => y.maxMult - x.maxMult)
@@ -959,11 +973,11 @@ export function mountCalculator(el: HTMLElement): void {
         if (r) offenseMembers[r.memberIdx]?.moves.push({ type: r.type, label: r.label })
       }
     }
-    if (gen !== covGen) return // 已有更新的渲染，丢弃本次结果
+    if (!isCurrent()) return null // 已有更新的渲染，丢弃本次结果
     const offRows = teamOffense(offenseMembers).sort((x, y) => y.maxMult - x.maxMult)
     const holes = offRows.filter((r) => r.maxMult <= 1)
     const hasMoves = pickedMoves.length > 0
-    covResultEl.innerHTML = `
+    return `
       <h3 class="calc-cov-title">打击面（进攻端）</h3>
       ${
         !hasMoves
@@ -1006,10 +1020,19 @@ export function mountCalculator(el: HTMLElement): void {
       </table>`
   }
 
+  let covGen = 0
+  async function renderCoverage(): Promise<void> {
+    const gen = ++covGen
+    const html = await buildCoverageHtml(gatherCoverageInput(covPickers), () => gen === covGen)
+    if (html === null) return
+    covResultEl.innerHTML = html
+  }
+
   /* ---------------- 队伍编辑 ---------------- */
 
   const teamSlotsEl = panelsEl.querySelector('#teamSlots') as HTMLElement
   const teamWarnEl = panelsEl.querySelector('#teamWarn') as HTMLElement
+  const teamCovEl = panelsEl.querySelector('#teamCovResult') as HTMLElement
   const teamExportEl = panelsEl.querySelector('#teamExport') as HTMLTextAreaElement
   const teamPickers: Array<ReturnType<typeof createPicker>> = []
   for (let i = 0; i < 6; i++) {
@@ -1023,9 +1046,25 @@ export function mountCalculator(el: HTMLElement): void {
         showItem: true,
         showAbility: true,
         moveSlots: 4,
-        onChange: renderTeamWarn,
+        // 队伍编辑的每次改动（宝可梦/形态/招式/特性/道具/性格/点数）
+        // 都立刻重算覆盖与弱点：与盲点面板同一套公式与文案，
+        // 显示就贴在编辑区下方，不用切页、不用手动刷新。
+        onChange: () => {
+          renderTeamWarn()
+          void renderTeamCoverage()
+        },
       }),
     )
+  }
+
+  /** 队伍编辑的实时覆盖块：从编辑器自己的六只选择器取值，与
+   * 盲点面板完全独立（两边各有一套队伍，互不覆盖）。 */
+  let teamCovGen = 0
+  async function renderTeamCoverage(): Promise<void> {
+    const gen = ++teamCovGen
+    const html = await buildCoverageHtml(gatherCoverageInput(teamPickers), () => gen === teamCovGen)
+    if (html === null) return
+    teamCovEl.innerHTML = html
   }
 
   function renderTeamWarn(): void {
@@ -1072,4 +1111,5 @@ export function mountCalculator(el: HTMLElement): void {
 
   // 初始渲染
   void recomputeDamage()
+  void renderTeamCoverage()
 }
