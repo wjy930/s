@@ -15,6 +15,10 @@
  *    再无则取 flavor_text_entries 里最新的 zh-hans（优先 scarlet-violet，
  *    否则取数组里最后一条）；中文全无则取英文 short_effect（effectLang 'en'）。
  *  - effectLang: 'zh' | 'en' | null；effectSource: 'effect' | 'flavor' | null。
+ *  - flavors：flavor_text_entries 按版本组全量分组（与 src/lib/pokeapi.ts
+ *    的 groupFlavorTexts 同一套逻辑：由新到旧、每组中文优先、无中文取英文、
+ *    相邻相同文案合并版本名），[{ versions, text, lang }]；无风味文本的
+ *    招式不写该字段。详情卡按版本展示介绍，不再只显示最新一条。
  *  - pinyin：zh 名的全拼（无声调、连写，如 水之誓约 -> shuizhishiyue），无 zh 名则 null。
  * 效果文本归一化：换行 / 换页符 / 连续空白折成单个空格并 trim（与
  * gen-ability-details.mjs 同一套 normalize，含中文标点去空格）。
@@ -24,7 +28,7 @@
  *
  * 输出：src/data/seed/move-details.json（扁平对象，键按字母序）
  *   { "<slug>": { zh, en, type, category, power, accuracy, pp, priority,
- *                  effect, effectLang, effectSource, pinyin, statChanges } }
+ *                  effect, effectLang, effectSource, flavors, pinyin, statChanges } }
  *
  * 用法：node scripts/gen-move-details.mjs
  */
@@ -80,6 +84,85 @@ function normalize(text) {
   return t || null
 }
 
+/** 版本组顺序（由新到旧）与中文名（与 src/lib/pokeapi.ts 的
+ * VERSION_GROUP_ORDER / VERSION_GROUP_ZH 一致，改一处要同步另一处）。 */
+const VERSION_GROUP_ORDER = [
+  'legends-za',
+  'scarlet-violet',
+  'legends-arceus',
+  'brilliant-diamond-shining-pearl',
+  'sword-shield',
+  'lets-go-pikachu-lets-go-eevee',
+  'ultra-sun-ultra-moon',
+  'sun-moon',
+  'omega-ruby-alpha-sapphire',
+  'x-y',
+  'black-2-white-2',
+  'black-white',
+  'heartgold-soulsilver',
+  'platinum',
+  'diamond-pearl',
+  'emerald',
+  'firered-leafgreen',
+  'ruby-sapphire',
+  'crystal',
+  'gold-silver',
+  'yellow',
+  'red-blue',
+]
+
+const VERSION_GROUP_ZH = {
+  'legends-za': '传说 Z-A',
+  'scarlet-violet': '朱 / 紫',
+  'legends-arceus': '传说 阿尔宙斯',
+  'brilliant-diamond-shining-pearl': '晶灿钻石 / 明亮珍珠',
+  'sword-shield': '剑 / 盾',
+  'ultra-sun-ultra-moon': '究极之日 / 究极之月',
+  'sun-moon': '太阳 / 月亮',
+  'lets-go-pikachu-lets-go-eevee': '去吧皮卡丘 / 伊布',
+  'x-y': 'X / Y',
+  'omega-ruby-alpha-sapphire': '欧米伽红宝石 / 阿尔法蓝宝石',
+  'black-2-white-2': '黑 2 / 白 2',
+  'black-white': '黑 / 白',
+  'heartgold-soulsilver': '心金 / 魂银',
+  platinum: '白金',
+  'diamond-pearl': '钻石 / 珍珠',
+  emerald: '绿宝石',
+  'firered-leafgreen': '火红 / 叶绿',
+  'ruby-sapphire': '红宝石 / 蓝宝石',
+  crystal: '水晶',
+  'gold-silver': '金 / 银',
+  yellow: '皮卡丘',
+  'red-blue': '红 / 绿',
+}
+
+/** 风味文本按版本组全量分组（与 src/lib/pokeapi.ts 的 groupFlavorTexts
+ * 同一套逻辑）：由新到旧，每组取中文（zh-hans 优先、zh-hant 兜底），无中文
+ * 取英文（lang 'en'）；相邻相同文案合并版本名，只列一条。 */
+function groupFlavors(entries) {
+  const rows = []
+  for (const group of VERSION_GROUP_ORDER) {
+    const inGroup = (entries ?? []).filter((e) => e.version_group?.name === group)
+    if (!inGroup.length) continue
+    const pick =
+      inGroup.find((e) => e.language?.name === 'zh-hans') ??
+      inGroup.find((e) => e.language?.name === 'zh-hant')
+    const lang = pick ? 'zh' : 'en'
+    const raw = pick ?? inGroup.find((e) => e.language?.name === 'en')
+    if (!raw) continue
+    const text = normalize(raw.flavor_text)
+    if (!text) continue
+    const label = VERSION_GROUP_ZH[group] ?? group
+    const last = rows[rows.length - 1]
+    if (last && last.text === text && last.lang === lang) {
+      last.versions = `${last.versions} · ${label}`
+    } else {
+      rows.push({ versions: label, text, lang })
+    }
+  }
+  return rows
+}
+
 function pickEffect(d) {
   const zhEffects = (d.effect_entries ?? []).filter((e) => e.language?.name === 'zh-hans')
   const zhEffect = zhEffects[0]
@@ -132,6 +215,7 @@ async function main() {
       try {
         const d = await fetchJson(m.url)
         const zh = pickZhName(d.names)
+        const flavors = groupFlavors(d.flavor_text_entries)
         out[m.name] = {
           zh,
           en: pickEnName(d.names, m.name),
@@ -142,6 +226,7 @@ async function main() {
           pp: d.pp ?? null,
           priority: d.priority ?? 0,
           ...pickEffect(d),
+          ...(flavors.length ? { flavors } : {}),
           pinyin: toPinyin(zh),
           statChanges: (d.stat_changes ?? []).map((s) => ({ stat: s.stat?.name, change: s.change })),
         }
@@ -179,9 +264,17 @@ async function main() {
   const flavorSrc = slugs.filter((s) => sorted[s].effectSource === 'flavor')
   const effectSrc = slugs.filter((s) => sorted[s].effectSource === 'effect')
   const withStatChanges = slugs.filter((s) => (sorted[s].statChanges ?? []).length > 0)
+  const withFlavors = slugs.filter((s) => (sorted[s].flavors ?? []).length > 0)
+  const multiFlavor = slugs.filter((s) => (sorted[s].flavors ?? []).length > 1)
+  const flavorRows = withFlavors.reduce((n, s) => n + sorted[s].flavors.length, 0)
+  const flavorEnRows = withFlavors.reduce(
+    (n, s) => n + sorted[s].flavors.filter((f) => f.lang === 'en').length,
+    0,
+  )
 
   console.log(`[gen-move-details] wrote ${OUT}`)
   console.log(`[gen-move-details] total=${slugs.length} withZhName=${withZh.length} withZhEffect=${withZhEffect.length} withEnFallback=${withEnEffect.length} effectSource=${effectSrc.length} flavorSource=${flavorSrc.length} noEffect=${noEffect.length} noZhName=${noZh.length} withStatChanges=${withStatChanges.length} failed=${failed.length}`)
+  console.log(`[gen-move-details] withFlavors=${withFlavors.length} multiFlavorRows=${multiFlavor.length} flavorRows=${flavorRows} flavorEnRows=${flavorEnRows}`)
   console.log(`[gen-move-details] zhMismatchVsCache=${mismatches.length} missingInCache=${missingInCache.length} staleInCache=${staleInCache.length}`)
   console.log('[gen-move-details] EN_FALLBACK:', JSON.stringify(withEnEffect))
   console.log('[gen-move-details] NO_EFFECT:', JSON.stringify(noEffect))

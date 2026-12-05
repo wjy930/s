@@ -1209,7 +1209,7 @@ const FORM_SUFFIX_ZH: Record<string, string> = {
   // 奈克洛兹玛究极（拂晓之翼 / 黄昏之鬃走物种覆盖）
   ultra: '究极',
   // 固拉多 / 盖欧卡
-  primal: '原始回归',
+  primal: '原始',
   // 小陨星（核心色 / 陨石）
   red: '红色核心',
   'red-meteor': '红色陨石',
@@ -1244,10 +1244,12 @@ const FORM_SUFFIX_ZH: Record<string, string> = {
   'swimming-build': '游泳形态',
   'gliding-build': '滑翔形态',
   'limited-build': '受限形态',
+  'apex-build': '完全形态',
   'drive-mode': '驾驶模式',
   'aquatic-mode': '水中模式',
   'glide-mode': '滑翔模式',
   'low-power-mode': '低电量模式',
+  'ultimate-mode': '完全模式',
   // 萨戮德
   dada: '爸爸',
   // 血月月月熊
@@ -1270,6 +1272,7 @@ const FORM_SUFFIX_ZH: Record<string, string> = {
   gulping: '一口吞的样子',
   // 索财灵
   roaming: '徒步的样子',
+  chest: '宝箱形态',
 }
 
 /** 同名后缀在不同宝可梦上意思不同时，按物种覆盖（优先于通用表与属性回落）。 */
@@ -1346,36 +1349,67 @@ async function fetchAbilityZh(nameEn: string): Promise<string | undefined> {
   }
 }
 
+/** 按版本分组的风味文本行：版本名（中文）+ 文本 + 语言。 */
+export interface FlavorTextRow {
+  versions: string
+  text: string
+  lang: 'zh' | 'en'
+}
+
+type FlavorEntry = {
+  flavor_text: string
+  language: ApiNamed
+  version_group?: ApiNamed
+  version?: ApiNamed
+}
+
+/**
+ * 风味文本按版本全量分组（招式介绍 / 物种图鉴描述共用）：
+ * 按 VERSION_GROUP_ORDER 由新到旧，每组取中文（zh-hans 优先、zh-hant
+ * 兜底）；该组无中文时取英文（lang 记 'en'，调用方标注），zhOnly 时
+ * 直接跳过无中文的组。相邻版本描述完全相同时合并版本名，只列一条。
+ * 物种接口按 version 给，先经 VERSION_TO_GROUP 归到组；招式/特性接口
+ * 直接给 version_group。
+ */
+export function groupFlavorTexts(
+  entries: FlavorEntry[],
+  opts?: { zhOnly?: boolean },
+): FlavorTextRow[] {
+  const rows: FlavorTextRow[] = []
+  for (const group of VERSION_GROUP_ORDER) {
+    const inGroup = entries.filter(
+      (f) => (f.version_group?.name ?? VERSION_TO_GROUP[f.version?.name ?? ''] ?? '') === group,
+    )
+    if (inGroup.length === 0) continue
+    const pick =
+      inGroup.find((f) => f.language.name.toLowerCase() === 'zh-hans') ??
+      inGroup.find((f) => f.language.name.toLowerCase() === 'zh-hant')
+    const lang: 'zh' | 'en' = pick ? 'zh' : 'en'
+    if (!pick && opts?.zhOnly) continue
+    const raw = pick ?? inGroup.find((f) => f.language.name.toLowerCase() === 'en')
+    if (!raw) continue
+    const text = raw.flavor_text.replace(/[\n\f\r]+/g, ' ').replace(/\s+/g, ' ').trim()
+    if (!text) continue
+    const label = VERSION_GROUP_ZH[group] ?? group
+    const last = rows[rows.length - 1]
+    if (last && last.text === text && last.lang === lang) {
+      last.versions = `${last.versions} · ${label}`
+    } else {
+      rows.push({ versions: label, text, lang })
+    }
+  }
+  return rows
+}
+
 /** 从 pokemon-species 响应拼“基本资料”（不另发请求）。 */
 function buildBasics(species: ApiSpecies): DexBasics {
   // 各版本图鉴描述：按版本组由新到旧取中文（zh-hans 优先、zh-hant 兜底）；
   // 相邻版本描述完全相同时合并版本名，只列一条，避免十几行重复文本。
-  const flavorTexts: DexBasics['flavorTexts'] = []
-  const entries = species.flavor_text_entries ?? []
-  for (const group of VERSION_GROUP_ORDER) {
-    // 物种接口的描述按版本给（version），先归到版本组再取中文。
-    const zh =
-      entries.find(
-        (f) =>
-          VERSION_TO_GROUP[f.version?.name ?? ''] === group &&
-          f.language.name.toLowerCase() === 'zh-hans',
-      ) ??
-      entries.find(
-        (f) =>
-          VERSION_TO_GROUP[f.version?.name ?? ''] === group &&
-          f.language.name.toLowerCase() === 'zh-hant',
-      )
-    if (!zh) continue
-    const text = zh.flavor_text.replace(/[\n\f\r]+/g, ' ').replace(/\s+/g, ' ').trim()
-    if (!text) continue
-    const label = VERSION_GROUP_ZH[group] ?? group
-    const last = flavorTexts[flavorTexts.length - 1]
-    if (last && last.text === text) {
-      last.versions = `${last.versions} · ${label}`
-    } else {
-      flavorTexts.push({ versions: label, text })
-    }
-  }
+  // 无中文的版本组直接跳过（不显示英文）。
+  const flavorTexts: DexBasics['flavorTexts'] = groupFlavorTexts(
+    species.flavor_text_entries ?? [],
+    { zhOnly: true },
+  ).map(({ versions, text }) => ({ versions, text }))
   const genderRate = species.gender_rate
   const gender: DexBasics['gender'] =
     genderRate === -1 || genderRate == null
@@ -1476,11 +1510,20 @@ export async function getPokemonDetail(
         const mon = await fetchJson<ApiPokemon>(variety.pokemon.url)
         // 多形态物种：主入口的标签用默认形态的中文名（如彩粉蝶→草原花纹、
         // 阿尔宙斯→一般属性），而不是含糊的“通常”。
+        // 另有 3 个单形态物种（索财灵/故勒顿/密勒顿），其唯一形态名与
+        // variety 名不同（宝箱形态/完全形态/完全模式），主入口也用形态名，
+        // 否则“通常”会把它和真正的无形态混淆。
         const defaultFormName = DEFAULT_FORM_BY_VARIETY[mon.name]
+        const singleFormName =
+          mon.forms && mon.forms.length === 1 && mon.forms[0].name !== mon.name
+            ? mon.forms[0].name
+            : undefined
         const { labelZh, isMega } =
           mon.forms && mon.forms.length > 1 && defaultFormName
             ? formLabelZh(defaultFormName, species.name)
-            : formLabelZh(mon.name, species.name)
+            : singleFormName
+              ? formLabelZh(singleFormName, species.name)
+              : formLabelZh(mon.name, species.name)
       const statsMap: Record<string, number> = {}
       for (const s of mon.stats) statsMap[s.stat.name] = s.base_stat
       const baseStats = {
@@ -1586,6 +1629,8 @@ export interface MoveDetail {
   priority: number
   effectZh?: string
   effectEn?: string
+  /** 按版本全量分组的介绍（groupFlavorTexts；种子里有则直接用，无则现算）。 */
+  flavors?: FlavorTextRow[]
   /** 结构化能力变化（PokeAPI move.stat_changes），如剑舞 [{ stat: 'attack', change: 2 }]；无变化为空数组。 */
   statChanges?: Array<{ stat: string; change: number }>
 }
@@ -1606,6 +1651,8 @@ export interface SeedMoveDetail {
   effect?: string | null
   effectLang?: string | null
   effectSource?: string | null
+  /** 按版本全量分组的介绍（groupFlavorTexts 的输出；无则该招式无风味文本）。 */
+  flavors?: FlavorTextRow[] | null
   pinyin?: string | null
   statChanges?: Array<{ stat: string; change: number }>
 }
@@ -1897,6 +1944,7 @@ export async function getMoveDetail(moveEn: string): Promise<MoveDetail> {
         priority: entry.priority,
         effectZh: entry.effectLang === 'zh' ? entry.effect ?? undefined : undefined,
         effectEn: entry.effectLang === 'en' ? entry.effect ?? undefined : undefined,
+        flavors: entry.flavors ?? undefined,
         statChanges: entry.statChanges ?? [],
       }
     }
@@ -1921,6 +1969,7 @@ export async function getMoveDetail(moveEn: string): Promise<MoveDetail> {
       priority: move.priority,
       effectZh,
       effectEn,
+      flavors: groupFlavorTexts(move.flavor_text_entries),
       statChanges: (move.stat_changes ?? []).map((s) => ({ stat: s.stat.name, change: s.change })),
     }
   })()

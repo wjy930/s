@@ -86,6 +86,37 @@ function typeBadge(typeEn: string, mult?: number): string {
   return typePillHtml(typeEn, mult)
 }
 
+/** 招式介绍：按版本全量分组展示（各版本介绍），相同文案的版本已合并。
+ * 最新一条介绍与 effect 文本重复时不再单列一段（effect 就是最新风味
+ * 文本）；effect 来自 effect_entries（18 招黑暗招式）时与版本介绍都
+ * 保留。无风味文本时退回单段 effect。英文行在版本名后标“（英文）”。 */
+function moveFlavorHtml(m: MoveDetail): string {
+  const flavors = m.flavors ?? []
+  if (flavors.length === 0) {
+    return m.effectZh
+      ? `<p style="margin:8px 0 0">${esc(m.effectZh)}</p>`
+      : m.effectEn
+        ? `<p style="margin:8px 0 0">${esc(m.effectEn)}</p><p class="dex-note" style="margin:4px 0 0">暂无中文说明，显示英文原文。</p>`
+        : ''
+  }
+  const effectDup =
+    (m.effectZh != null && flavors.some((f) => f.lang === 'zh' && f.text === m.effectZh)) ||
+    (m.effectEn != null && flavors.some((f) => f.lang === 'en' && f.text === m.effectEn))
+  const effectPart =
+    !effectDup && m.effectZh
+      ? `<p style="margin:8px 0 0">${esc(m.effectZh)}</p>`
+      : !effectDup && m.effectEn
+        ? `<p style="margin:8px 0 0">${esc(m.effectEn)}</p><p class="dex-note" style="margin:4px 0 0">暂无中文说明，显示英文原文。</p>`
+        : ''
+  const rows = flavors
+    .map(
+      (f) =>
+        `<div class="dex-flavor-row"><span>${esc(f.lang === 'en' ? `${f.versions}（英文）` : f.versions)}</span><p>${esc(f.text)}</p></div>`,
+    )
+    .join('')
+  return `${effectPart}<h3 class="dex-flavor-title">各版本介绍</h3><div class="dex-flavor">${rows}</div>`
+}
+
 /** 招式详情卡（习得表 / 招式图鉴共用）：中文说明优先，
  * 没有中文才显示英文原文并标注，绝不机翻、不编造。
  * 能力变化数值行（PokeAPI stat_changes 结构化数据，如剑舞“攻击 +2 级（×2）”）
@@ -102,13 +133,7 @@ export function moveDetailCardHtml(m: MoveDetail): string {
       ${m.power !== null ? ` · 威力 ${m.power}` : ' · 威力 —'}
       ${m.accuracy !== null ? ` · 命中 ${m.accuracy}` : ' · 命中 —'}
       · PP ${m.pp ?? '—'} · 优先度 ${m.priority >= 0 ? `+${m.priority}` : m.priority}
-      ${
-        m.effectZh
-          ? `<p style="margin:8px 0 0">${esc(m.effectZh)}</p>`
-          : m.effectEn
-            ? `<p style="margin:8px 0 0">${esc(m.effectEn)}</p><p class="dex-note" style="margin:4px 0 0">暂无中文说明，显示英文原文。</p>`
-            : ''
-      }
+      ${moveFlavorHtml(m)}
       ${statLinesHtml(statLines)}
       <div class="dex-detail-close-row"><button type="button" class="secondary dex-detail-close">关闭</button></div>
     </div>`
