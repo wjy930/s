@@ -12,7 +12,7 @@ Vite + vanilla TypeScript（无框架），移动优先，iPhone 优先，桌面
 ## 平台
 
 只做两条线：**安卓 APK**（GitHub Releases 直接下载安装）+ **iOS PWA**
-（GitHub Pages + 添加到主屏幕）。**鸿蒙不适配**，不加任何鸿蒙相关内容。
+（GitHub Pages + 添加到主屏幕）。
 
 ## 功能
 
