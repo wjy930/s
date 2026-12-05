@@ -217,6 +217,9 @@
   text-align: center;
   cursor: pointer;
   color: var(--text);
+  /* 首屏外格子不参与布局/绘制，滚动到附近时再渲染（加载提速）。 */
+  content-visibility: auto;
+  contain-intrinsic-size: auto 160px;
 }
 
 .dex-cell:hover {
@@ -228,9 +231,7 @@
   height: 56px;
   object-fit: contain;
   image-rendering: auto;
-  /* 图片加载中先显示浅色占位块，避免格子看起来空着 */
-  background: var(--surface-muted, #f3f4f6);
-  border-radius: 8px;
+  /* 原画直接放在白卡上，不再套浅灰内框（扁平、无分层）。 */
 }
 
 .dex-cell .dex-cell-id {
@@ -296,7 +297,9 @@
   align-items: center;
 }
 
-.dex-detail-top img {
+/* 只命中直接子元素（主立绘）：之前写成后代选择器，把头部属性徽标图标
+   也撑到 112px，整行属性图标全变形、还盖住身高数值。 */
+.dex-detail-top > img {
   width: 112px;
   height: 112px;
   flex: none;
@@ -366,16 +369,17 @@
   color: var(--muted);
 }
 
+/* 去框：与相克表三组总结同款——只留宝冠军方形图标 + 名字 + 倍率，
+   不再套彩色药丸背景（免疫“无”那行是纯文字，不受影响）。 */
 .dex-type-badge {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  padding: 2px 8px;
-  margin: 0 8px 6px 0;
-  border-radius: 6px;
-  font-size: 12px;
+  padding: 0;
+  margin: 0 14px 6px 0;
+  font-size: 13px;
   font-weight: 700;
-  color: #10131a;
+  color: var(--text);
 }
 
 /* 徽标里的属性图标：宝冠军方块底盘（与相克表一致，圆角 18%），白字形贴在上面。 */
@@ -393,6 +397,8 @@
 
 .dex-type-badge-icon img {
   display: block;
+  width: 11px;
+  height: 11px;
   object-fit: contain;
 }
 

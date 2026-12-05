@@ -62,11 +62,12 @@ function typeChip(typeEn: string): string {
   return `<span class="dex-type-chip"><img src="${typeIcon(typeEn)}" alt="${esc(zh)}" loading="lazy" onerror="this.style.display='none'">${esc(zh)}</span>`
 }
 
-/** 属性徽标：宝冠军色底 + 官方属性图标（OP.GG 白字形贴在色底盘上）+ 中文名 + 倍率。 */
+/** 属性徽标：宝冠军方形色底图标（OP.GG 白字形贴在 16px 色底盘上）+ 中文名 + 倍率。
+    外层不套彩色药丸背景（与相克表三组总结同款去框样式）。 */
 function typeBadge(typeEn: string, mult?: number): string {
   const zh = TYPE_ZH[typeEn] ?? typeEn
   const bg = TYPE_COLORS[typeEn] ?? '#888888'
-  return `<span class="dex-type-badge" style="background:${bg}"><span class="dex-type-badge-icon" style="background:${bg}"><img src="${typeIcon(typeEn)}" width="11" height="11" alt="" loading="lazy" onerror="this.style.display='none'"></span>${esc(zh)}${mult !== undefined ? ` ×${mult}` : ''}</span>`
+  return `<span class="dex-type-badge"><span class="dex-type-badge-icon" style="background:${bg}"><img src="${typeIcon(typeEn)}" width="11" height="11" alt="" loading="lazy" onerror="this.style.display='none'"></span>${esc(zh)}${mult !== undefined ? ` ×${mult}` : ''}</span>`
 }
 
 /** 世代图鉴号范围（PokeAPI 世代数据不直接给范围，按全国图鉴号固定值）。 */
@@ -215,9 +216,9 @@ export function mountDex(el: HTMLElement): void {
       <div class="dex-grid">
         ${list
           .map(
-            (s) => `
+            (s, i) => `
           <button type="button" class="dex-cell" data-id="${s.id}">
-            <img src="${s.sprite}" data-full="${s.spriteFull ?? ''}" alt="${esc(s.nameZh ?? s.nameEn)}" loading="lazy" decoding="async" onerror="window.__dexImgFallback(this)">
+            <img src="${s.sprite}" data-full="${s.spriteFull ?? ''}" alt="${esc(s.nameZh ?? s.nameEn)}" loading="${i < 18 ? 'eager' : 'lazy'}"${i < 18 ? ' fetchpriority="high"' : ''} decoding="async" onerror="window.__dexImgFallback(this)">
             <div class="dex-cell-id">No.${s.id}</div>
             <div class="dex-cell-name">${esc(s.nameZh ?? s.nameEn)}</div>
             <div class="dex-cell-en">${esc(s.nameEn)}</div>
@@ -228,6 +229,20 @@ export function mountDex(el: HTMLElement): void {
     body.querySelectorAll<HTMLButtonElement>('.dex-cell').forEach((btn) => {
       btn.addEventListener('click', () => void openDetail(Number(btn.dataset.id)))
     })
+    // 空闲时预热下一屏原画进 SW 缓存：往下滚时秒出；只在浏览器空闲时跑，
+    // 不抢首屏带宽（requestIdleCallback 不可用时 1.5s 后跑一次）。
+    const prefetch = () => {
+      const next = list.slice(18, 36)
+      next.forEach((s) => {
+        if (!s.sprite) return
+        void fetch(s.sprite, { mode: 'cors', credentials: 'omit' }).catch(() => {})
+      })
+    }
+    if (typeof requestIdleCallback === 'function') {
+      requestIdleCallback(prefetch, { timeout: 4000 })
+    } else {
+      window.setTimeout(prefetch, 1500)
+    }
   }
 
   async function renderGeneration(id: number): Promise<void> {

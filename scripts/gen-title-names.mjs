@@ -120,9 +120,17 @@ const nicknames = {
   Kanga: '袋兽',
   Aero: '化石翼龙',
   Dramp: '老翁龙',
-  Grampa: '老翁龙',
   Chomp: '烈咬陆鲨',
   Goli: '具甲武者',
+  Ychu: '超级雷丘Y', // Mega Raichu Y 昵称
+  Xchu: '超级雷丘X', // Mega Raichu X 昵称
+  RaichY: '超级雷丘Y', // Mega Raichu Y 昵称
+  Glimmo: '晶光花', // Glimmora 昵称
+  Megan: '大竺葵', // Meganium 昵称（大菊花是旧译，官方名大竺葵）
+  Lucarionite: '路卡利欧', // 路卡利欧进化石代指超级路卡利欧
+  Hound: '黑鲁加', // Houndoom 昵称
+  Gross: '巨金怪', // Metagross 昵称
+  Tyranichomp: '班基拉斯+烈咬陆鲨', // Tyranitar + Garchomp 合成名
   'M-Chomp': '超级烈咬陆鲨',
   'M-Garchomp': '超级烈咬陆鲨',
   'm-glim': '超级晶光花',
@@ -230,6 +238,79 @@ const words = {
   'Galar': '伽勒尔',
   'Hisui': '洗翠',
   'Paldea': '帕底亚',
+  // ---- v1.0.12 补全（审计 511 支标题后补的残留英文；长短语在前） ----
+  'Perish Song': '灭亡之歌',
+  'Set Up': '强化',
+  'Psychic Seed': '精神种子',
+  'Simple Beam': '单纯光线',
+  'First Draft': '初版',
+  'first in the world': '世界首创',
+  'My Take': '我的版本',
+  'Ft.': '搭配',
+  'Veil breaker': '破幕',
+  'Halloween': '万圣节',
+  'Belch': '打嗝',
+  'Loadout': '配置',
+  'Takuma Yamazaki': '山崎拓真',
+  'Fede Campo': '费代·坎波',
+  'Marco Silva': '马尔科·席尔瓦',
+  'Wolfe': '沃尔夫',
+  'Wolfey': '沃尔夫',
+  'Diantha': '卡露乃',
+  'Cynthia': '希罗娜',
+  'Iris': '艾莉丝',
+  'Gdansk': '格但斯克',
+  'Gdańsk': '格但斯克',
+  'Puebla': '普埃布拉',
+  'Baltimore': '巴尔的摩',
+  'Frankfurt': '法兰克福',
+  'Brisbane': '布里斯班',
+  'Louisville': '路易斯维尔',
+  'Recife': '累西腓',
+  'Nice': '尼斯',
+  'November': '十一月',
+  'October': '十月',
+  'September': '九月',
+  'Challenge': '挑战赛',
+  '1st': '第1名',
+  '2nd': '第2名',
+  '3rd': '第3名',
+  'Open': '公开',
+  'points': '分',
+  'attempts': '次尝试',
+  'Attempt': '尝试',
+  'monotype': '单属性',
+  'Curse': '诅咒',
+  'Spout': '喷水',
+  'Megas': '超级进化',
+  'm-c': 'M-C',
+  ' x ': ' × ',
+  'Squad': '小队',
+  'Coaching': '指导',
+  'Cheese': '脏套路',
+  'Light': '轻',
+  'Triple': '三重',
+  'Gravity': '重力',
+  'Dual': '双',
+  'Quadruple': '四重',
+  'Winter': '冬',
+  'Frost': '霜',
+  'Basic': '基础',
+  'Weird': '奇怪',
+  'scary': '可怕',
+  'aurora': '极光',
+  'hybrid': '混合',
+  'balanced': '平衡',
+  'control': '控制',
+  'cover': '掩护',
+  'opt.': '可选',
+  'orb': '宝珠',
+  'Psy': '超能力',
+  'Arch': '铝钢桥龙',
+  'Shark': '鲨鱼',
+  // “E. Floette”写成短语永远匹配不上（pokemon 先把 Floette 换成花叶蒂），
+  // 只留 “E. ” 就够：E. 花叶蒂 → 永恒花叶蒂。
+  'E. ': '永恒',
 }
 
 // ---- 短词 / 缩写（必须整词匹配，避免把 Trick 里的 tr、Nice 里的 ice 吃掉） ----
@@ -248,6 +329,21 @@ const wholeWord = {
   Ice: '冰',
   Fire: '火',
   Six: '六只',
+  // ---- v1.0.12 补全 ----
+  Reg: '规则', // Reg M-D / Reg M-C（整词匹配，不吃 Regirock / RegFrosRillHeat）
+  and: '和',
+  Meta: '环境', // 赛事缩写 VR / VGC 不翻，见 displayTitle 的白名单
+  Non: '非',
+  Gen: '世代',
+  Top: '前',
+  CM: '冥想',
+  type: '属性',
+  stall: '受队',
+  test: '测试',
+  Place: '', // 2nd Place → 第2名（删掉多余的 Place）
+  For: '', // Espathra Set Up For Megas → 超能艳鸵强化超级进化
+  by: '·', // by Fede Campo → · 费代·坎波
+  solos: '单挑',
 }
 
 const out = {
