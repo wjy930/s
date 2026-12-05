@@ -1,0 +1,918 @@
+{
+ "generatedAt": "2026-12-05T12:45:56.561Z",
+ "count": 228,
+ "forms": {
+  "alcremie-caramel-swirl-berry-sweet": {
+   "sprite": "sub-form-sprites/alcremie-caramel-swirl-berry-sweet.png",
+   "shiny": "sub-form-sprites/alcremie-caramel-swirl-berry-sweet-shiny.png"
+  },
+  "alcremie-caramel-swirl-love-sweet": {
+   "sprite": "sub-form-sprites/alcremie-caramel-swirl-love-sweet.png",
+   "shiny": "sub-form-sprites/alcremie-caramel-swirl-love-sweet-shiny.png"
+  },
+  "alcremie-matcha-cream-clover-sweet": {
+   "sprite": "sub-form-sprites/alcremie-matcha-cream-clover-sweet.png",
+   "shiny": "sub-form-sprites/alcremie-matcha-cream-clover-sweet-shiny.png"
+  },
+  "alcremie-caramel-swirl-flower-sweet": {
+   "sprite": "sub-form-sprites/alcremie-caramel-swirl-flower-sweet.png",
+   "shiny": "sub-form-sprites/alcremie-caramel-swirl-flower-sweet-shiny.png"
+  },
+  "alcremie-lemon-cream-clover-sweet": {
+   "sprite": "sub-form-sprites/alcremie-lemon-cream-clover-sweet.png",
+   "shiny": "sub-form-sprites/alcremie-lemon-cream-clover-sweet-shiny.png"
+  },
+  "alcremie-lemon-cream-strawberry-sweet": {
+   "sprite": "sub-form-sprites/alcremie-lemon-cream-strawberry-sweet.png",
+   "shiny": "sub-form-sprites/alcremie-lemon-cream-strawberry-sweet-shiny.png"
+  },
+  "alcremie-lemon-cream-ribbon-sweet": {
+   "sprite": "sub-form-sprites/alcremie-lemon-cream-ribbon-sweet.png",
+   "shiny": "sub-form-sprites/alcremie-lemon-cream-ribbon-sweet-shiny.png"
+  },
+  "alcremie-caramel-swirl-strawberry-sweet": {
+   "sprite": "sub-form-sprites/alcremie-caramel-swirl-strawberry-sweet.png",
+   "shiny": "sub-form-sprites/alcremie-caramel-swirl-strawberry-sweet-shiny.png"
+  },
+  "alcremie-lemon-cream-berry-sweet": {
+   "sprite": "sub-form-sprites/alcremie-lemon-cream-berry-sweet.png",
+   "shiny": "sub-form-sprites/alcremie-lemon-cream-berry-sweet-shiny.png"
+  },
+  "alcremie-matcha-cream-flower-sweet": {
+   "sprite": "sub-form-sprites/alcremie-matcha-cream-flower-sweet.png",
+   "shiny": "sub-form-sprites/alcremie-matcha-cream-flower-sweet-shiny.png"
+  },
+  "alcremie-matcha-cream-ribbon-sweet": {
+   "sprite": "sub-form-sprites/alcremie-matcha-cream-ribbon-sweet.png",
+   "shiny": "sub-form-sprites/alcremie-matcha-cream-ribbon-sweet-shiny.png"
+  },
+  "alcremie-caramel-swirl-ribbon-sweet": {
+   "sprite": "sub-form-sprites/alcremie-caramel-swirl-ribbon-sweet.png",
+   "shiny": "sub-form-sprites/alcremie-caramel-swirl-ribbon-sweet-shiny.png"
+  },
+  "alcremie-matcha-cream-love-sweet": {
+   "sprite": "sub-form-sprites/alcremie-matcha-cream-love-sweet.png",
+   "shiny": "sub-form-sprites/alcremie-matcha-cream-love-sweet-shiny.png"
+  },
+  "alcremie-lemon-cream-star-sweet": {
+   "sprite": "sub-form-sprites/alcremie-lemon-cream-star-sweet.png",
+   "shiny": "sub-form-sprites/alcremie-lemon-cream-star-sweet-shiny.png"
+  },
+  "alcremie-lemon-cream-flower-sweet": {
+   "sprite": "sub-form-sprites/alcremie-lemon-cream-flower-sweet.png",
+   "shiny": "sub-form-sprites/alcremie-lemon-cream-flower-sweet-shiny.png"
+  },
+  "alcremie-caramel-swirl-clover-sweet": {
+   "sprite": "sub-form-sprites/alcremie-caramel-swirl-clover-sweet.png",
+   "shiny": "sub-form-sprites/alcremie-caramel-swirl-clover-sweet-shiny.png"
+  },
+  "alcremie-lemon-cream-love-sweet": {
+   "sprite": "sub-form-sprites/alcremie-lemon-cream-love-sweet.png",
+   "shiny": "sub-form-sprites/alcremie-lemon-cream-love-sweet-shiny.png"
+  },
+  "alcremie-matcha-cream-star-sweet": {
+   "sprite": "sub-form-sprites/alcremie-matcha-cream-star-sweet.png",
+   "shiny": "sub-form-sprites/alcremie-matcha-cream-star-sweet-shiny.png"
+  },
+  "alcremie-caramel-swirl-star-sweet": {
+   "sprite": "sub-form-sprites/alcremie-caramel-swirl-star-sweet.png",
+   "shiny": "sub-form-sprites/alcremie-caramel-swirl-star-sweet-shiny.png"
+  },
+  "alcremie-matcha-cream-berry-sweet": {
+   "sprite": "sub-form-sprites/alcremie-matcha-cream-berry-sweet.png",
+   "shiny": "sub-form-sprites/alcremie-matcha-cream-berry-sweet-shiny.png"
+  },
+  "alcremie-matcha-cream-strawberry-sweet": {
+   "sprite": "sub-form-sprites/alcremie-matcha-cream-strawberry-sweet.png",
+   "shiny": "sub-form-sprites/alcremie-matcha-cream-strawberry-sweet-shiny.png"
+  },
+  "alcremie-mint-cream-flower-sweet": {
+   "sprite": "sub-form-sprites/alcremie-mint-cream-flower-sweet.png",
+   "shiny": "sub-form-sprites/alcremie-mint-cream-flower-sweet-shiny.png"
+  },
+  "alcremie-ruby-cream-berry-sweet": {
+   "sprite": "sub-form-sprites/alcremie-ruby-cream-berry-sweet.png",
+   "shiny": "sub-form-sprites/alcremie-ruby-cream-berry-sweet-shiny.png"
+  },
+  "alcremie-rainbow-swirl-berry-sweet": {
+   "sprite": "sub-form-sprites/alcremie-rainbow-swirl-berry-sweet.png",
+   "shiny": "sub-form-sprites/alcremie-rainbow-swirl-berry-sweet-shiny.png"
+  },
+  "alcremie-rainbow-swirl-star-sweet": {
+   "sprite": "sub-form-sprites/alcremie-rainbow-swirl-star-sweet.png",
+   "shiny": "sub-form-sprites/alcremie-rainbow-swirl-star-sweet-shiny.png"
+  },
+  "alcremie-rainbow-swirl-love-sweet": {
+   "sprite": "sub-form-sprites/alcremie-rainbow-swirl-love-sweet.png",
+   "shiny": "sub-form-sprites/alcremie-rainbow-swirl-love-sweet-shiny.png"
+  },
+  "alcremie-mint-cream-clover-sweet": {
+   "sprite": "sub-form-sprites/alcremie-mint-cream-clover-sweet.png",
+   "shiny": "sub-form-sprites/alcremie-mint-cream-clover-sweet-shiny.png"
+  },
+  "alcremie-mint-cream-star-sweet": {
+   "sprite": "sub-form-sprites/alcremie-mint-cream-star-sweet.png",
+   "shiny": "sub-form-sprites/alcremie-mint-cream-star-sweet-shiny.png"
+  },
+  "alcremie-mint-cream-strawberry-sweet": {
+   "sprite": "sub-form-sprites/alcremie-mint-cream-strawberry-sweet.png",
+   "shiny": "sub-form-sprites/alcremie-mint-cream-strawberry-sweet-shiny.png"
+  },
+  "alcremie-ruby-cream-love-sweet": {
+   "sprite": "sub-form-sprites/alcremie-ruby-cream-love-sweet.png",
+   "shiny": "sub-form-sprites/alcremie-ruby-cream-love-sweet-shiny.png"
+  },
+  "alcremie-ruby-cream-clover-sweet": {
+   "sprite": "sub-form-sprites/alcremie-ruby-cream-clover-sweet.png",
+   "shiny": "sub-form-sprites/alcremie-ruby-cream-clover-sweet-shiny.png"
+  },
+  "alcremie-ruby-cream-flower-sweet": {
+   "sprite": "sub-form-sprites/alcremie-ruby-cream-flower-sweet.png",
+   "shiny": "sub-form-sprites/alcremie-ruby-cream-flower-sweet-shiny.png"
+  },
+  "alcremie-rainbow-swirl-ribbon-sweet": {
+   "sprite": "sub-form-sprites/alcremie-rainbow-swirl-ribbon-sweet.png",
+   "shiny": "sub-form-sprites/alcremie-rainbow-swirl-ribbon-sweet-shiny.png"
+  },
+  "alcremie-rainbow-swirl-clover-sweet": {
+   "sprite": "sub-form-sprites/alcremie-rainbow-swirl-clover-sweet.png",
+   "shiny": "sub-form-sprites/alcremie-rainbow-swirl-clover-sweet-shiny.png"
+  },
+  "alcremie-mint-cream-love-sweet": {
+   "sprite": "sub-form-sprites/alcremie-mint-cream-love-sweet.png",
+   "shiny": "sub-form-sprites/alcremie-mint-cream-love-sweet-shiny.png"
+  },
+  "alcremie-ruby-cream-ribbon-sweet": {
+   "sprite": "sub-form-sprites/alcremie-ruby-cream-ribbon-sweet.png",
+   "shiny": "sub-form-sprites/alcremie-ruby-cream-ribbon-sweet-shiny.png"
+  },
+  "alcremie-rainbow-swirl-flower-sweet": {
+   "sprite": "sub-form-sprites/alcremie-rainbow-swirl-flower-sweet.png",
+   "shiny": "sub-form-sprites/alcremie-rainbow-swirl-flower-sweet-shiny.png"
+  },
+  "alcremie-mint-cream-ribbon-sweet": {
+   "sprite": "sub-form-sprites/alcremie-mint-cream-ribbon-sweet.png",
+   "shiny": "sub-form-sprites/alcremie-mint-cream-ribbon-sweet-shiny.png"
+  },
+  "alcremie-rainbow-swirl-strawberry-sweet": {
+   "sprite": "sub-form-sprites/alcremie-rainbow-swirl-strawberry-sweet.png",
+   "shiny": "sub-form-sprites/alcremie-rainbow-swirl-strawberry-sweet-shiny.png"
+  },
+  "alcremie-ruby-cream-star-sweet": {
+   "sprite": "sub-form-sprites/alcremie-ruby-cream-star-sweet.png",
+   "shiny": "sub-form-sprites/alcremie-ruby-cream-star-sweet-shiny.png"
+  },
+  "alcremie-mint-cream-berry-sweet": {
+   "sprite": "sub-form-sprites/alcremie-mint-cream-berry-sweet.png",
+   "shiny": "sub-form-sprites/alcremie-mint-cream-berry-sweet-shiny.png"
+  },
+  "alcremie-ruby-swirl-clover-sweet": {
+   "sprite": "sub-form-sprites/alcremie-ruby-swirl-clover-sweet.png",
+   "shiny": "sub-form-sprites/alcremie-ruby-swirl-clover-sweet-shiny.png"
+  },
+  "alcremie-salted-cream-strawberry-sweet": {
+   "sprite": "sub-form-sprites/alcremie-salted-cream-strawberry-sweet.png",
+   "shiny": "sub-form-sprites/alcremie-salted-cream-strawberry-sweet-shiny.png"
+  },
+  "alcremie-ruby-swirl-strawberry-sweet": {
+   "sprite": "sub-form-sprites/alcremie-ruby-swirl-strawberry-sweet.png",
+   "shiny": "sub-form-sprites/alcremie-ruby-swirl-strawberry-sweet-shiny.png"
+  },
+  "alcremie-salted-cream-ribbon-sweet": {
+   "sprite": "sub-form-sprites/alcremie-salted-cream-ribbon-sweet.png",
+   "shiny": "sub-form-sprites/alcremie-salted-cream-ribbon-sweet-shiny.png"
+  },
+  "alcremie-salted-cream-flower-sweet": {
+   "sprite": "sub-form-sprites/alcremie-salted-cream-flower-sweet.png",
+   "shiny": "sub-form-sprites/alcremie-salted-cream-flower-sweet-shiny.png"
+  },
+  "alcremie-ruby-swirl-star-sweet": {
+   "sprite": "sub-form-sprites/alcremie-ruby-swirl-star-sweet.png",
+   "shiny": "sub-form-sprites/alcremie-ruby-swirl-star-sweet-shiny.png"
+  },
+  "alcremie-ruby-swirl-ribbon-sweet": {
+   "sprite": "sub-form-sprites/alcremie-ruby-swirl-ribbon-sweet.png",
+   "shiny": "sub-form-sprites/alcremie-ruby-swirl-ribbon-sweet-shiny.png"
+  },
+  "alcremie-ruby-swirl-berry-sweet": {
+   "sprite": "sub-form-sprites/alcremie-ruby-swirl-berry-sweet.png",
+   "shiny": "sub-form-sprites/alcremie-ruby-swirl-berry-sweet-shiny.png"
+  },
+  "alcremie-salted-cream-love-sweet": {
+   "sprite": "sub-form-sprites/alcremie-salted-cream-love-sweet.png",
+   "shiny": "sub-form-sprites/alcremie-salted-cream-love-sweet-shiny.png"
+  },
+  "alcremie-vanilla-cream-clover-sweet": {
+   "sprite": "sub-form-sprites/alcremie-vanilla-cream-clover-sweet.png",
+   "shiny": "sub-form-sprites/alcremie-vanilla-cream-clover-sweet-shiny.png"
+  },
+  "alcremie-vanilla-cream-flower-sweet": {
+   "sprite": "sub-form-sprites/alcremie-vanilla-cream-flower-sweet.png",
+   "shiny": "sub-form-sprites/alcremie-vanilla-cream-flower-sweet-shiny.png"
+  },
+  "alcremie-vanilla-cream-berry-sweet": {
+   "sprite": "sub-form-sprites/alcremie-vanilla-cream-berry-sweet.png",
+   "shiny": "sub-form-sprites/alcremie-vanilla-cream-berry-sweet-shiny.png"
+  },
+  "alcremie-ruby-swirl-flower-sweet": {
+   "sprite": "sub-form-sprites/alcremie-ruby-swirl-flower-sweet.png",
+   "shiny": "sub-form-sprites/alcremie-ruby-swirl-flower-sweet-shiny.png"
+  },
+  "alcremie-salted-cream-berry-sweet": {
+   "sprite": "sub-form-sprites/alcremie-salted-cream-berry-sweet.png",
+   "shiny": "sub-form-sprites/alcremie-salted-cream-berry-sweet-shiny.png"
+  },
+  "alcremie-salted-cream-clover-sweet": {
+   "sprite": "sub-form-sprites/alcremie-salted-cream-clover-sweet.png",
+   "shiny": "sub-form-sprites/alcremie-salted-cream-clover-sweet-shiny.png"
+  },
+  "alcremie-ruby-swirl-love-sweet": {
+   "sprite": "sub-form-sprites/alcremie-ruby-swirl-love-sweet.png",
+   "shiny": "sub-form-sprites/alcremie-ruby-swirl-love-sweet-shiny.png"
+  },
+  "alcremie-vanilla-cream-love-sweet": {
+   "sprite": "sub-form-sprites/alcremie-vanilla-cream-love-sweet.png",
+   "shiny": "sub-form-sprites/alcremie-vanilla-cream-love-sweet-shiny.png"
+  },
+  "alcremie-vanilla-cream-ribbon-sweet": {
+   "sprite": "sub-form-sprites/alcremie-vanilla-cream-ribbon-sweet.png",
+   "shiny": "sub-form-sprites/alcremie-vanilla-cream-ribbon-sweet-shiny.png"
+  },
+  "alcremie-ruby-cream-strawberry-sweet": {
+   "sprite": "sub-form-sprites/alcremie-ruby-cream-strawberry-sweet.png",
+   "shiny": "sub-form-sprites/alcremie-ruby-cream-strawberry-sweet-shiny.png"
+  },
+  "alcremie-salted-cream-star-sweet": {
+   "sprite": "sub-form-sprites/alcremie-salted-cream-star-sweet.png",
+   "shiny": "sub-form-sprites/alcremie-salted-cream-star-sweet-shiny.png"
+  },
+  "arceus-dark": {
+   "sprite": "sub-form-sprites/arceus-dark.png",
+   "shiny": "sub-form-sprites/arceus-dark-shiny.png"
+  },
+  "arceus-fire": {
+   "sprite": "sub-form-sprites/arceus-fire.png",
+   "shiny": "sub-form-sprites/arceus-fire-shiny.png"
+  },
+  "arceus-psychic": {
+   "sprite": "sub-form-sprites/arceus-psychic.png",
+   "shiny": "sub-form-sprites/arceus-psychic-shiny.png"
+  },
+  "arceus-ice": {
+   "sprite": "sub-form-sprites/arceus-ice.png",
+   "shiny": "sub-form-sprites/arceus-ice-shiny.png"
+  },
+  "arceus-grass": {
+   "sprite": "sub-form-sprites/arceus-grass.png",
+   "shiny": "sub-form-sprites/arceus-grass-shiny.png"
+  },
+  "arceus-fairy": {
+   "sprite": "sub-form-sprites/arceus-fairy.png",
+   "shiny": "sub-form-sprites/arceus-fairy-shiny.png"
+  },
+  "arceus-fighting": {
+   "sprite": "sub-form-sprites/arceus-fighting.png",
+   "shiny": "sub-form-sprites/arceus-fighting-shiny.png"
+  },
+  "arceus-steel": {
+   "sprite": "sub-form-sprites/arceus-steel.png",
+   "shiny": "sub-form-sprites/arceus-steel-shiny.png"
+  },
+  "arceus-ground": {
+   "sprite": "sub-form-sprites/arceus-ground.png",
+   "shiny": "sub-form-sprites/arceus-ground-shiny.png"
+  },
+  "arceus-bug": {
+   "sprite": "sub-form-sprites/arceus-bug.png",
+   "shiny": "sub-form-sprites/arceus-bug-shiny.png"
+  },
+  "arceus-unknown": {
+   "sprite": "sub-form-sprites/arceus-unknown.png",
+   "shiny": "sub-form-sprites/arceus-unknown-shiny.png"
+  },
+  "arceus-rock": {
+   "sprite": "sub-form-sprites/arceus-rock.png",
+   "shiny": "sub-form-sprites/arceus-rock-shiny.png"
+  },
+  "arceus-dragon": {
+   "sprite": "sub-form-sprites/arceus-dragon.png",
+   "shiny": "sub-form-sprites/arceus-dragon-shiny.png"
+  },
+  "arceus-ghost": {
+   "sprite": "sub-form-sprites/arceus-ghost.png",
+   "shiny": "sub-form-sprites/arceus-ghost-shiny.png"
+  },
+  "arceus-flying": {
+   "sprite": "sub-form-sprites/arceus-flying.png",
+   "shiny": "sub-form-sprites/arceus-flying-shiny.png"
+  },
+  "burmy-sandy": {
+   "sprite": "sub-form-sprites/burmy-sandy.png",
+   "shiny": "sub-form-sprites/burmy-sandy-shiny.png"
+  },
+  "arceus-electric": {
+   "sprite": "sub-form-sprites/arceus-electric.png",
+   "shiny": "sub-form-sprites/arceus-electric-shiny.png"
+  },
+  "arceus-water": {
+   "sprite": "sub-form-sprites/arceus-water.png",
+   "shiny": "sub-form-sprites/arceus-water-shiny.png"
+  },
+  "alcremie-vanilla-cream-star-sweet": {
+   "sprite": "sub-form-sprites/alcremie-vanilla-cream-star-sweet.png",
+   "shiny": "sub-form-sprites/alcremie-vanilla-cream-star-sweet-shiny.png"
+  },
+  "arceus-poison": {
+   "sprite": "sub-form-sprites/arceus-poison.png",
+   "shiny": "sub-form-sprites/arceus-poison-shiny.png"
+  },
+  "deerling-autumn": {
+   "sprite": "sub-form-sprites/deerling-autumn.png",
+   "shiny": "sub-form-sprites/deerling-autumn-shiny.png"
+  },
+  "florges-orange": {
+   "sprite": "sub-form-sprites/florges-orange.png",
+   "shiny": "sub-form-sprites/florges-orange-shiny.png"
+  },
+  "mothim-trash": {
+   "sprite": null,
+   "shiny": null
+  },
+  "flabebe-white": {
+   "sprite": "sub-form-sprites/flabebe-white.png",
+   "shiny": "sub-form-sprites/flabebe-white-shiny.png"
+  },
+  "floette-yellow": {
+   "sprite": "sub-form-sprites/floette-yellow.png",
+   "shiny": "sub-form-sprites/floette-yellow-shiny.png"
+  },
+  "floette-orange": {
+   "sprite": "sub-form-sprites/floette-orange.png",
+   "shiny": "sub-form-sprites/floette-orange-shiny.png"
+  },
+  "scatterbug-poke-ball": {
+   "sprite": null,
+   "shiny": null
+  },
+  "flabebe-blue": {
+   "sprite": "sub-form-sprites/flabebe-blue.png",
+   "shiny": "sub-form-sprites/flabebe-blue-shiny.png"
+  },
+  "floette-white": {
+   "sprite": "sub-form-sprites/floette-white.png",
+   "shiny": "sub-form-sprites/floette-white-shiny.png"
+  },
+  "florges-yellow": {
+   "sprite": "sub-form-sprites/florges-yellow.png",
+   "shiny": "sub-form-sprites/florges-yellow-shiny.png"
+  },
+  "florges-white": {
+   "sprite": "sub-form-sprites/florges-white.png",
+   "shiny": "sub-form-sprites/florges-white-shiny.png"
+  },
+  "cherrim-sunshine": {
+   "sprite": "sub-form-sprites/cherrim-sunshine.png",
+   "shiny": "sub-form-sprites/cherrim-sunshine-shiny.png"
+  },
+  "deerling-summer": {
+   "sprite": "sub-form-sprites/deerling-summer.png",
+   "shiny": "sub-form-sprites/deerling-summer-shiny.png"
+  },
+  "flabebe-orange": {
+   "sprite": "sub-form-sprites/flabebe-orange.png",
+   "shiny": "sub-form-sprites/flabebe-orange-shiny.png"
+  },
+  "deerling-winter": {
+   "sprite": "sub-form-sprites/deerling-winter.png",
+   "shiny": "sub-form-sprites/deerling-winter-shiny.png"
+  },
+  "flabebe-yellow": {
+   "sprite": "sub-form-sprites/flabebe-yellow.png",
+   "shiny": "sub-form-sprites/flabebe-yellow-shiny.png"
+  },
+  "floette-blue": {
+   "sprite": "sub-form-sprites/floette-blue.png",
+   "shiny": "sub-form-sprites/floette-blue-shiny.png"
+  },
+  "furfrou-debutante": {
+   "sprite": "sub-form-sprites/furfrou-debutante.png",
+   "shiny": "sub-form-sprites/furfrou-debutante-shiny.png"
+  },
+  "burmy-trash": {
+   "sprite": "sub-form-sprites/burmy-trash.png",
+   "shiny": "sub-form-sprites/burmy-trash-shiny.png"
+  },
+  "florges-blue": {
+   "sprite": "sub-form-sprites/florges-blue.png",
+   "shiny": "sub-form-sprites/florges-blue-shiny.png"
+  },
+  "furfrou-dandy": {
+   "sprite": "sub-form-sprites/furfrou-dandy.png",
+   "shiny": "sub-form-sprites/furfrou-dandy-shiny.png"
+  },
+  "mothim-sandy": {
+   "sprite": null,
+   "shiny": null
+  },
+  "scatterbug-ocean": {
+   "sprite": null,
+   "shiny": null
+  },
+  "frillish-female": {
+   "sprite": "sub-form-sprites/frillish-female.png",
+   "shiny": "sub-form-sprites/frillish-female-shiny.png"
+  },
+  "furfrou-kabuki": {
+   "sprite": "sub-form-sprites/furfrou-kabuki.png",
+   "shiny": "sub-form-sprites/furfrou-kabuki-shiny.png"
+  },
+  "scatterbug-archipelago": {
+   "sprite": null,
+   "shiny": null
+  },
+  "gastrodon-east": {
+   "sprite": "sub-form-sprites/gastrodon-east.png",
+   "shiny": "sub-form-sprites/gastrodon-east-shiny.png"
+  },
+  "furfrou-pharaoh": {
+   "sprite": "sub-form-sprites/furfrou-pharaoh.png",
+   "shiny": "sub-form-sprites/furfrou-pharaoh-shiny.png"
+  },
+  "jellicent-female": {
+   "sprite": "sub-form-sprites/jellicent-female.png",
+   "shiny": "sub-form-sprites/jellicent-female-shiny.png"
+  },
+  "scatterbug-high-plains": {
+   "sprite": null,
+   "shiny": null
+  },
+  "silvally-poison": {
+   "sprite": "sub-form-sprites/silvally-poison.png",
+   "shiny": "sub-form-sprites/silvally-poison-shiny.png"
+  },
+  "scatterbug-fancy": {
+   "sprite": null,
+   "shiny": null
+  },
+  "scatterbug-monsoon": {
+   "sprite": null,
+   "shiny": null
+  },
+  "genesect-douse": {
+   "sprite": "sub-form-sprites/genesect-douse.png",
+   "shiny": "sub-form-sprites/genesect-douse-shiny.png"
+  },
+  "poltchageist-artisan": {
+   "sprite": "sub-form-sprites/poltchageist-artisan.png",
+   "shiny": "sub-form-sprites/poltchageist-artisan-shiny.png"
+  },
+  "genesect-shock": {
+   "sprite": "sub-form-sprites/genesect-shock.png",
+   "shiny": "sub-form-sprites/genesect-shock-shiny.png"
+  },
+  "pichu-spiky-eared": {
+   "sprite": "sub-form-sprites/pichu-spiky-eared.png",
+   "shiny": "sub-form-sprites/pichu-spiky-eared-shiny.png"
+  },
+  "scatterbug-meadow": {
+   "sprite": null,
+   "shiny": null
+  },
+  "spewpa-polar": {
+   "sprite": null,
+   "shiny": null
+  },
+  "genesect-burn": {
+   "sprite": "sub-form-sprites/genesect-burn.png",
+   "shiny": "sub-form-sprites/genesect-burn-shiny.png"
+  },
+  "sawsbuck-autumn": {
+   "sprite": "sub-form-sprites/sawsbuck-autumn.png",
+   "shiny": "sub-form-sprites/sawsbuck-autumn-shiny.png"
+  },
+  "furfrou-heart": {
+   "sprite": "sub-form-sprites/furfrou-heart.png",
+   "shiny": "sub-form-sprites/furfrou-heart-shiny.png"
+  },
+  "scatterbug-polar": {
+   "sprite": null,
+   "shiny": null
+  },
+  "furfrou-la-reine": {
+   "sprite": "sub-form-sprites/furfrou-la-reine.png",
+   "shiny": "sub-form-sprites/furfrou-la-reine-shiny.png"
+  },
+  "furfrou-star": {
+   "sprite": "sub-form-sprites/furfrou-star.png",
+   "shiny": "sub-form-sprites/furfrou-star-shiny.png"
+  },
+  "genesect-chill": {
+   "sprite": "sub-form-sprites/genesect-chill.png",
+   "shiny": "sub-form-sprites/genesect-chill-shiny.png"
+  },
+  "scatterbug-sun": {
+   "sprite": null,
+   "shiny": null
+  },
+  "furfrou-matron": {
+   "sprite": "sub-form-sprites/furfrou-matron.png",
+   "shiny": "sub-form-sprites/furfrou-matron-shiny.png"
+  },
+  "scatterbug-jungle": {
+   "sprite": null,
+   "shiny": null
+  },
+  "scatterbug-continental": {
+   "sprite": null,
+   "shiny": null
+  },
+  "scatterbug-marine": {
+   "sprite": null,
+   "shiny": null
+  },
+  "scatterbug-elegant": {
+   "sprite": null,
+   "shiny": null
+  },
+  "furfrou-diamond": {
+   "sprite": "sub-form-sprites/furfrou-diamond.png",
+   "shiny": "sub-form-sprites/furfrou-diamond-shiny.png"
+  },
+  "pyroar-female": {
+   "sprite": "sub-form-sprites/pyroar-female.png",
+   "shiny": "sub-form-sprites/pyroar-female-shiny.png"
+  },
+  "scatterbug-savanna": {
+   "sprite": null,
+   "shiny": null
+  },
+  "silvally-ice": {
+   "sprite": "sub-form-sprites/silvally-ice.png",
+   "shiny": "sub-form-sprites/silvally-ice-shiny.png"
+  },
+  "spewpa-poke-ball": {
+   "sprite": null,
+   "shiny": null
+  },
+  "polteageist-antique": {
+   "sprite": "sub-form-sprites/polteageist-antique.png",
+   "shiny": "sub-form-sprites/polteageist-antique-shiny.png"
+  },
+  "scatterbug-sandstorm": {
+   "sprite": null,
+   "shiny": null
+  },
+  "scatterbug-river": {
+   "sprite": null,
+   "shiny": null
+  },
+  "silvally-bug": {
+   "sprite": "sub-form-sprites/silvally-bug.png",
+   "shiny": "sub-form-sprites/silvally-bug-shiny.png"
+  },
+  "scatterbug-modern": {
+   "sprite": null,
+   "shiny": null
+  },
+  "spewpa-continental": {
+   "sprite": null,
+   "shiny": null
+  },
+  "scatterbug-garden": {
+   "sprite": null,
+   "shiny": null
+  },
+  "silvally-electric": {
+   "sprite": "sub-form-sprites/silvally-electric.png",
+   "shiny": "sub-form-sprites/silvally-electric-shiny.png"
+  },
+  "silvally-ghost": {
+   "sprite": "sub-form-sprites/silvally-ghost.png",
+   "shiny": "sub-form-sprites/silvally-ghost-shiny.png"
+  },
+  "spewpa-garden": {
+   "sprite": null,
+   "shiny": null
+  },
+  "silvally-fighting": {
+   "sprite": "sub-form-sprites/silvally-fighting.png",
+   "shiny": "sub-form-sprites/silvally-fighting-shiny.png"
+  },
+  "spewpa-modern": {
+   "sprite": null,
+   "shiny": null
+  },
+  "silvally-ground": {
+   "sprite": "sub-form-sprites/silvally-ground.png",
+   "shiny": "sub-form-sprites/silvally-ground-shiny.png"
+  },
+  "unown-o": {
+   "sprite": "sub-form-sprites/unown-o.png",
+   "shiny": "sub-form-sprites/unown-o-shiny.png"
+  },
+  "spewpa-ocean": {
+   "sprite": null,
+   "shiny": null
+  },
+  "spewpa-jungle": {
+   "sprite": null,
+   "shiny": null
+  },
+  "sinistcha-masterpiece": {
+   "sprite": "sub-form-sprites/sinistcha-masterpiece.png",
+   "shiny": "sub-form-sprites/sinistcha-masterpiece-shiny.png"
+  },
+  "silvally-dark": {
+   "sprite": "sub-form-sprites/silvally-dark.png",
+   "shiny": "sub-form-sprites/silvally-dark-shiny.png"
+  },
+  "silvally-psychic": {
+   "sprite": "sub-form-sprites/silvally-psychic.png",
+   "shiny": "sub-form-sprites/silvally-psychic-shiny.png"
+  },
+  "spewpa-tundra": {
+   "sprite": null,
+   "shiny": null
+  },
+  "spewpa-elegant": {
+   "sprite": null,
+   "shiny": null
+  },
+  "silvally-flying": {
+   "sprite": "sub-form-sprites/silvally-flying.png",
+   "shiny": "sub-form-sprites/silvally-flying-shiny.png"
+  },
+  "silvally-dragon": {
+   "sprite": "sub-form-sprites/silvally-dragon.png",
+   "shiny": "sub-form-sprites/silvally-dragon-shiny.png"
+  },
+  "spewpa-river": {
+   "sprite": null,
+   "shiny": null
+  },
+  "sawsbuck-summer": {
+   "sprite": "sub-form-sprites/sawsbuck-summer.png",
+   "shiny": "sub-form-sprites/sawsbuck-summer-shiny.png"
+  },
+  "spewpa-meadow": {
+   "sprite": null,
+   "shiny": null
+  },
+  "spewpa-fancy": {
+   "sprite": null,
+   "shiny": null
+  },
+  "scatterbug-tundra": {
+   "sprite": null,
+   "shiny": null
+  },
+  "silvally-water": {
+   "sprite": "sub-form-sprites/silvally-water.png",
+   "shiny": "sub-form-sprites/silvally-water-shiny.png"
+  },
+  "unown-n": {
+   "sprite": "sub-form-sprites/unown-n.png",
+   "shiny": "sub-form-sprites/unown-n-shiny.png"
+  },
+  "spewpa-sun": {
+   "sprite": null,
+   "shiny": null
+  },
+  "silvally-rock": {
+   "sprite": "sub-form-sprites/silvally-rock.png",
+   "shiny": "sub-form-sprites/silvally-rock-shiny.png"
+  },
+  "sawsbuck-winter": {
+   "sprite": "sub-form-sprites/sawsbuck-winter.png",
+   "shiny": "sub-form-sprites/sawsbuck-winter-shiny.png"
+  },
+  "spewpa-sandstorm": {
+   "sprite": null,
+   "shiny": null
+  },
+  "silvally-steel": {
+   "sprite": "sub-form-sprites/silvally-steel.png",
+   "shiny": "sub-form-sprites/silvally-steel-shiny.png"
+  },
+  "silvally-grass": {
+   "sprite": "sub-form-sprites/silvally-grass.png",
+   "shiny": "sub-form-sprites/silvally-grass-shiny.png"
+  },
+  "spewpa-savanna": {
+   "sprite": null,
+   "shiny": null
+  },
+  "unown-d": {
+   "sprite": "sub-form-sprites/unown-d.png",
+   "shiny": "sub-form-sprites/unown-d-shiny.png"
+  },
+  "spewpa-monsoon": {
+   "sprite": null,
+   "shiny": null
+  },
+  "silvally-fire": {
+   "sprite": "sub-form-sprites/silvally-fire.png",
+   "shiny": "sub-form-sprites/silvally-fire-shiny.png"
+  },
+  "silvally-fairy": {
+   "sprite": "sub-form-sprites/silvally-fairy.png",
+   "shiny": "sub-form-sprites/silvally-fairy-shiny.png"
+  },
+  "spewpa-marine": {
+   "sprite": null,
+   "shiny": null
+  },
+  "spewpa-high-plains": {
+   "sprite": null,
+   "shiny": null
+  },
+  "unown-f": {
+   "sprite": "sub-form-sprites/unown-f.png",
+   "shiny": "sub-form-sprites/unown-f-shiny.png"
+  },
+  "unown-k": {
+   "sprite": "sub-form-sprites/unown-k.png",
+   "shiny": "sub-form-sprites/unown-k-shiny.png"
+  },
+  "vivillon-jungle": {
+   "sprite": "sub-form-sprites/vivillon-jungle.png",
+   "shiny": "sub-form-sprites/vivillon-jungle-shiny.png"
+  },
+  "unown-m": {
+   "sprite": "sub-form-sprites/unown-m.png",
+   "shiny": "sub-form-sprites/unown-m-shiny.png"
+  },
+  "unown-h": {
+   "sprite": "sub-form-sprites/unown-h.png",
+   "shiny": "sub-form-sprites/unown-h-shiny.png"
+  },
+  "unown-s": {
+   "sprite": "sub-form-sprites/unown-s.png",
+   "shiny": "sub-form-sprites/unown-s-shiny.png"
+  },
+  "unown-p": {
+   "sprite": "sub-form-sprites/unown-p.png",
+   "shiny": "sub-form-sprites/unown-p-shiny.png"
+  },
+  "unown-e": {
+   "sprite": "sub-form-sprites/unown-e.png",
+   "shiny": "sub-form-sprites/unown-e-shiny.png"
+  },
+  "unown-exclamation": {
+   "sprite": "sub-form-sprites/unown-exclamation.png",
+   "shiny": "sub-form-sprites/unown-exclamation-shiny.png"
+  },
+  "unown-j": {
+   "sprite": "sub-form-sprites/unown-j.png",
+   "shiny": "sub-form-sprites/unown-j-shiny.png"
+  },
+  "unown-r": {
+   "sprite": "sub-form-sprites/unown-r.png",
+   "shiny": "sub-form-sprites/unown-r-shiny.png"
+  },
+  "sinistea-antique": {
+   "sprite": "sub-form-sprites/sinistea-antique.png",
+   "shiny": "sub-form-sprites/sinistea-antique-shiny.png"
+  },
+  "vivillon-icy-snow": {
+   "sprite": "sub-form-sprites/vivillon-icy-snow.png",
+   "shiny": "sub-form-sprites/vivillon-icy-snow-shiny.png"
+  },
+  "shellos-east": {
+   "sprite": "sub-form-sprites/shellos-east.png",
+   "shiny": "sub-form-sprites/shellos-east-shiny.png"
+  },
+  "spewpa-archipelago": {
+   "sprite": null,
+   "shiny": null
+  },
+  "unown-q": {
+   "sprite": "sub-form-sprites/unown-q.png",
+   "shiny": "sub-form-sprites/unown-q-shiny.png"
+  },
+  "unown-question": {
+   "sprite": "sub-form-sprites/unown-question.png",
+   "shiny": "sub-form-sprites/unown-question-shiny.png"
+  },
+  "unown-l": {
+   "sprite": "sub-form-sprites/unown-l.png",
+   "shiny": "sub-form-sprites/unown-l-shiny.png"
+  },
+  "unown-v": {
+   "sprite": "sub-form-sprites/unown-v.png",
+   "shiny": "sub-form-sprites/unown-v-shiny.png"
+  },
+  "unown-i": {
+   "sprite": "sub-form-sprites/unown-i.png",
+   "shiny": "sub-form-sprites/unown-i-shiny.png"
+  },
+  "unown-g": {
+   "sprite": "sub-form-sprites/unown-g.png",
+   "shiny": "sub-form-sprites/unown-g-shiny.png"
+  },
+  "unown-y": {
+   "sprite": "sub-form-sprites/unown-y.png",
+   "shiny": "sub-form-sprites/unown-y-shiny.png"
+  },
+  "vivillon-fancy": {
+   "sprite": "sub-form-sprites/vivillon-fancy.png",
+   "shiny": "sub-form-sprites/vivillon-fancy-shiny.png"
+  },
+  "vivillon-high-plains": {
+   "sprite": "sub-form-sprites/vivillon-high-plains.png",
+   "shiny": "sub-form-sprites/vivillon-high-plains-shiny.png"
+  },
+  "vivillon-archipelago": {
+   "sprite": "sub-form-sprites/vivillon-archipelago.png",
+   "shiny": "sub-form-sprites/vivillon-archipelago-shiny.png"
+  },
+  "unown-w": {
+   "sprite": "sub-form-sprites/unown-w.png",
+   "shiny": "sub-form-sprites/unown-w-shiny.png"
+  },
+  "vivillon-poke-ball": {
+   "sprite": "sub-form-sprites/vivillon-poke-ball.png",
+   "shiny": "sub-form-sprites/vivillon-poke-ball-shiny.png"
+  },
+  "vivillon-marine": {
+   "sprite": "sub-form-sprites/vivillon-marine.png",
+   "shiny": "sub-form-sprites/vivillon-marine-shiny.png"
+  },
+  "unown-x": {
+   "sprite": "sub-form-sprites/unown-x.png",
+   "shiny": "sub-form-sprites/unown-x-shiny.png"
+  },
+  "vivillon-ocean": {
+   "sprite": "sub-form-sprites/vivillon-ocean.png",
+   "shiny": "sub-form-sprites/vivillon-ocean-shiny.png"
+  },
+  "vivillon-elegant": {
+   "sprite": "sub-form-sprites/vivillon-elegant.png",
+   "shiny": "sub-form-sprites/vivillon-elegant-shiny.png"
+  },
+  "unown-b": {
+   "sprite": "sub-form-sprites/unown-b.png",
+   "shiny": "sub-form-sprites/unown-b-shiny.png"
+  },
+  "unown-c": {
+   "sprite": "sub-form-sprites/unown-c.png",
+   "shiny": "sub-form-sprites/unown-c-shiny.png"
+  },
+  "vivillon-modern": {
+   "sprite": "sub-form-sprites/vivillon-modern.png",
+   "shiny": "sub-form-sprites/vivillon-modern-shiny.png"
+  },
+  "vivillon-garden": {
+   "sprite": "sub-form-sprites/vivillon-garden.png",
+   "shiny": "sub-form-sprites/vivillon-garden-shiny.png"
+  },
+  "vivillon-monsoon": {
+   "sprite": "sub-form-sprites/vivillon-monsoon.png",
+   "shiny": "sub-form-sprites/vivillon-monsoon-shiny.png"
+  },
+  "unown-z": {
+   "sprite": "sub-form-sprites/unown-z.png",
+   "shiny": "sub-form-sprites/unown-z-shiny.png"
+  },
+  "vivillon-tundra": {
+   "sprite": "sub-form-sprites/vivillon-tundra.png",
+   "shiny": "sub-form-sprites/vivillon-tundra-shiny.png"
+  },
+  "vivillon-sandstorm": {
+   "sprite": "sub-form-sprites/vivillon-sandstorm.png",
+   "shiny": "sub-form-sprites/vivillon-sandstorm-shiny.png"
+  },
+  "vivillon-continental": {
+   "sprite": "sub-form-sprites/vivillon-continental.png",
+   "shiny": "sub-form-sprites/vivillon-continental-shiny.png"
+  },
+  "vivillon-savanna": {
+   "sprite": "sub-form-sprites/vivillon-savanna.png",
+   "shiny": "sub-form-sprites/vivillon-savanna-shiny.png"
+  },
+  "vivillon-sun": {
+   "sprite": "sub-form-sprites/vivillon-sun.png",
+   "shiny": "sub-form-sprites/vivillon-sun-shiny.png"
+  },
+  "unown-u": {
+   "sprite": "sub-form-sprites/unown-u.png",
+   "shiny": "sub-form-sprites/unown-u-shiny.png"
+  },
+  "unown-t": {
+   "sprite": "sub-form-sprites/unown-t.png",
+   "shiny": "sub-form-sprites/unown-t-shiny.png"
+  },
+  "xerneas-neutral": {
+   "sprite": "sub-form-sprites/xerneas-neutral.png",
+   "shiny": "sub-form-sprites/xerneas-neutral-shiny.png"
+  },
+  "vivillon-river": {
+   "sprite": "sub-form-sprites/vivillon-river.png",
+   "shiny": "sub-form-sprites/vivillon-river-shiny.png"
+  },
+  "vivillon-polar": {
+   "sprite": "sub-form-sprites/vivillon-polar.png",
+   "shiny": "sub-form-sprites/vivillon-polar-shiny.png"
+  }
+ }
+}

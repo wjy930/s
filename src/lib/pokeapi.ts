@@ -19,6 +19,7 @@ import abilityDetailsUrl from '../data/seed/ability-details.json?url'
 import ballDetailsUrl from '../data/seed/ball-details.json?url'
 import eggGroupsUrl from '../data/seed/egg-groups.json?url'
 import gameDexesUrl from '../data/seed/game-dexes.json?url'
+import subFormsUrl from '../data/seed/sub-forms.json?url'
 
 const BASE = 'https://pokeapi.co/api/v2'
 const CACHE_TTL_MS = 24 * 60 * 60 * 1000
@@ -266,6 +267,8 @@ interface ApiPokemon {
   types: Array<{ type: ApiNamed }>
   stats: Array<{ base_stat: number; stat: ApiNamed }>
   abilities: Array<{ ability: ApiNamed; is_hidden: boolean }>
+  /** 该 variety 下的全部 form（多形态物种如彩粉蝶有 20 个；单形态只有 1 个）。 */
+  forms?: Array<ApiNamed>
   sprites: ApiSprites
   moves: Array<{
     move: ApiNamed
@@ -663,6 +666,9 @@ export interface DexFormData {
   /** 形态中文标签：通常 / 超级进化 / 超级进化 X / 超级进化 Y / 超级进化 Z / 超级巨形态 … */
   labelZh: string
   isMega: boolean
+  /** 亚形态（同一 variety 下的 form，如彩粉蝶花纹、未知图腾字母）：
+   * 种族值/属性/特性/招式与主形态完全相同，只有立绘与标签不同。 */
+  isSubForm?: boolean
   pokemonId: number
   /** 身高（米）、体重（千克），PokeAPI 原值分别为分米 / 百克。 */
   heightM: number
@@ -954,7 +960,7 @@ function formLabelZh(varietyName: string, baseName: string): { labelZh: string; 
     if (baseZh) return { labelZh: `${baseZh}（超级巨形态）`, isMega: false }
     return { labelZh: `${base.replace(/-/g, ' ')}（超级巨形态）`, isMega: false }
   }
-  const zh = translateFormSuffix(key, baseName)
+  const zh = alcremieFormLabel(key) ?? translateFormSuffix(key, baseName)
   if (zh) return { labelZh: zh, isMega: false }
   return { labelZh: key.replace(/-/g, ' '), isMega: false }
 }
@@ -1084,6 +1090,99 @@ const FORM_SUFFIX_ZH: Record<string, string> = {
   // 太乐巴戈斯
   terastal: '太晶形态',
   stellar: '星晶形态',
+  // 彩粉蝶 / 粉蝶虫 / 粉蝶蛹花纹（20 种；三种虫共用同一套花纹名）
+  meadow: '草原花纹',
+  'icy-snow': '冰雪花纹',
+  polar: '极地花纹',
+  tundra: '冻原花纹',
+  continental: '大陆花纹',
+  garden: '庭园花纹',
+  elegant: '高雅花纹',
+  modern: '现代花纹',
+  marine: '海洋花纹',
+  archipelago: '群岛花纹',
+  'high-plains': '高原花纹',
+  sandstorm: '沙漠花纹',
+  river: '河流花纹',
+  monsoon: '季风花纹',
+  savanna: '热带草原花纹',
+  sun: '太阳花纹',
+  ocean: '大洋花纹',
+  jungle: '丛林花纹',
+  fancy: '华丽花纹',
+  'poke-ball': '精灵球花纹',
+  // 布鲁皇发型（10 种）
+  natural: '野生发型',
+  heart: '爱心发型',
+  star: '星星发型',
+  diamond: '钻石发型',
+  debutante: '淑女发型',
+  matron: '贵妇发型',
+  dandy: '绅士发型',
+  'la-reine': '女王发型',
+  kabuki: '歌舞伎发型',
+  pharaoh: '法老发型',
+  // 四季鹿 / 萌芽鹿
+  spring: '春天的样子',
+  summer: '夏天的样子',
+  autumn: '秋天的样子',
+  winter: '冬天的样子',
+  // 无壳海兔 / 海兔兽（东海 / 西海）
+  west: '西海',
+  east: '东海',
+  // 樱花宝
+  overcast: '阴天形态',
+  sunshine: '晴天形态',
+  // 来悲茶 / 怖思壶（赝品 / 真品）
+  phony: '赝品',
+  antique: '真品',
+  // 茶大师（平凡 / 杰作）
+  unremarkable: '平凡形态',
+  masterpiece: '杰作形态',
+  // 奥利奴（赝品 / 真品）
+  counterfeit: '赝品',
+  artisan: '真品',
+  // 刺耳皮丘
+  'spiky-eared': '刺耳皮丘',
+  // 哲尔尼亚斯
+  active: '活跃模式',
+  neutral: '休息模式',
+  // 盖诺赛克特卡带
+  douse: '水流卡带',
+  shock: '闪电卡带',
+  burn: '火焰卡带',
+  chill: '冰冻卡带',
+  // 未知图腾（字母直接当标签）
+  a: 'A',
+  b: 'B',
+  c: 'C',
+  d: 'D',
+  e: 'E',
+  f: 'F',
+  g: 'G',
+  h: 'H',
+  i: 'I',
+  j: 'J',
+  k: 'K',
+  l: 'L',
+  m: 'M',
+  n: 'N',
+  o: 'O',
+  p: 'P',
+  q: 'Q',
+  r: 'R',
+  s: 'S',
+  t: 'T',
+  u: 'U',
+  v: 'V',
+  w: 'W',
+  x: 'X',
+  y: 'Y',
+  z: 'Z',
+  exclamation: '！',
+  question: '？',
+  // 阿尔宙斯 ??? 属性（已废弃的 ??? 系，仅 form 层保留）
+  unknown: '？？？属性',
   // 基格尔德
   '10': '10%的样子',
   '50': '50%的样子',
@@ -1184,14 +1283,50 @@ const FORM_LABEL_BY_SPECIES: Record<string, Record<string, string>> = {
   necrozma: { dawn: '拂晓之翼', dusk: '黄昏之鬃', ultra: '究极' },
   // 冻头企鹅：ice/noice 与属性后缀同名，必须按物种区分
   eiscue: { ice: '冻头脸', noice: '化冻脸' },
+  // 花蓓蓓 / 花叶蒂 / 花洁夫人：颜色后缀与小陨星核心色同名，必须按物种区分
+  flabebe: { red: '红色花', yellow: '黄色花', orange: '橙色花', blue: '蓝色花', white: '白色花' },
+  floette: { red: '红色花', yellow: '黄色花', orange: '橙色花', blue: '蓝色花', white: '白色花' },
+  florges: { red: '红色花', yellow: '黄色花', orange: '橙色花', blue: '蓝色花', white: '白色花' },
 }
 
 function translateFormSuffix(key: string, species: string): string | undefined {
   const bySpecies = FORM_LABEL_BY_SPECIES[species]?.[key]
   if (bySpecies) return bySpecies
   if (FORM_SUFFIX_ZH[key]) return FORM_SUFFIX_ZH[key]
+  // 阿尔宙斯 / 银伴战兽按属性分形态：fire -> 火属性（不要只剩一个“火”字）
+  if ((species === 'arceus' || species === 'silvally') && TYPE_ZH[key]) return `${TYPE_ZH[key]}属性`
   // 属性后缀（阿尔宙斯 / 银伴战兽等按属性分形态）：fire -> 火
   if (TYPE_ZH[key]) return TYPE_ZH[key]
+  return undefined
+}
+
+/** 霜奶仙奶油（9 种）与糖饰（7 种）：63 种亚形态按“奶油·糖饰”拼中文名。 */
+const ALCREMIE_FLAVOR_ZH: Record<string, string> = {
+  'vanilla-cream': '香草奶油',
+  'ruby-cream': '红宝石奶油',
+  'matcha-cream': '抹茶奶油',
+  'mint-cream': '薄荷奶油',
+  'lemon-cream': '柠檬奶油',
+  'salted-cream': '咸味奶油',
+  'ruby-swirl': '红宝石混合',
+  'caramel-swirl': '焦糖混合',
+  'rainbow-swirl': '彩虹混合',
+}
+const ALCREMIE_SWEET_ZH: Record<string, string> = {
+  'strawberry-sweet': '草莓糖饰',
+  'berry-sweet': '浆果糖饰',
+  'love-sweet': '爱心糖饰',
+  'star-sweet': '星星糖饰',
+  'clover-sweet': '四叶草糖饰',
+  'flower-sweet': '花朵糖饰',
+  'ribbon-sweet': '蝴蝶结糖饰',
+}
+function alcremieFormLabel(key: string): string | undefined {
+  for (const [flavor, flavorZh] of Object.entries(ALCREMIE_FLAVOR_ZH)) {
+    if (!key.startsWith(`${flavor}-`)) continue
+    const sweetZh = ALCREMIE_SWEET_ZH[key.slice(flavor.length + 1)]
+    if (sweetZh) return `${flavorZh}·${sweetZh}`
+  }
   return undefined
 }
 
@@ -1287,6 +1422,7 @@ export async function getPokemonDetail(
   const [species] = await Promise.all([
     fetchJson<ApiSpecies>(`${BASE}/pokemon-species/${key}/`),
     loadSeedAbilityDetails().catch(() => ({})),
+    loadSeedSubForms().catch(() => ({})),
   ])
   const nameZh = pickZhName(species.names)
   if (nameZh) rememberZhName(species.name, nameZh)
@@ -1296,10 +1432,55 @@ export async function getPokemonDetail(
     species.genera?.find((g) => g.language.name === 'zh-hans')?.genus ??
     species.genera?.find((g) => g.language.name === 'zh-hant')?.genus
 
-  const forms: DexFormData[] = await Promise.all(
-    species.varieties.map(async (variety) => {
-      const mon = await fetchJson<ApiPokemon>(variety.pokemon.url)
-      const { labelZh, isMega } = formLabelZh(mon.name, species.name)
+  /**
+   * 多形态物种的默认形态（即该 variety 立绘对应的 form；见 scripts/gen-sub-forms-seed.mjs）：
+   * PokeAPI 里一个 variety 下挂多个 form 的共 28 个物种（彩粉蝶花纹、未知图腾字母、
+   * 霜奶仙奶油×糖饰、阿尔宙斯/银伴战兽属性、盖诺赛克特卡带、花色、四季、蓑衣、
+   * 东海/西海、雌雄、刺耳皮丘、哲尔尼亚斯模式、赝品/真品等），亚形态不是独立
+   * variety，只列 varieties 会漏掉它们。默认形态本身就是 variety 入口，不重复列。
+   */
+  const DEFAULT_FORM_BY_VARIETY: Record<string, string> = {
+    alcremie: 'alcremie-vanilla-cream-strawberry-sweet',
+    unown: 'unown-a',
+    vivillon: 'vivillon-meadow',
+    scatterbug: 'scatterbug-icy-snow',
+    spewpa: 'spewpa-icy-snow',
+    arceus: 'arceus-normal',
+    silvally: 'silvally-normal',
+    furfrou: 'furfrou-natural',
+    floette: 'floette-red',
+    florges: 'florges-red',
+    genesect: 'genesect',
+    flabebe: 'flabebe-red',
+    sawsbuck: 'sawsbuck-spring',
+    deerling: 'deerling-spring',
+    burmy: 'burmy-plant',
+    mothim: 'mothim-plant',
+    pichu: 'pichu',
+    gastrodon: 'gastrodon-west',
+    cherrim: 'cherrim-overcast',
+    shellos: 'shellos-west',
+    'jellicent-male': 'jellicent-male',
+    'pyroar-male': 'pyroar-male',
+    'frillish-male': 'frillish-male',
+    xerneas: 'xerneas-active',
+    sinistea: 'sinistea-phony',
+    polteageist: 'polteageist-phony',
+    sinistcha: 'sinistcha-unremarkable',
+    poltchageist: 'poltchageist-counterfeit',
+  }
+
+  const forms: DexFormData[] = (
+    await Promise.all(
+      species.varieties.map(async (variety) => {
+        const mon = await fetchJson<ApiPokemon>(variety.pokemon.url)
+        // 多形态物种：主入口的标签用默认形态的中文名（如彩粉蝶→草原花纹、
+        // 阿尔宙斯→一般属性），而不是含糊的“通常”。
+        const defaultFormName = DEFAULT_FORM_BY_VARIETY[mon.name]
+        const { labelZh, isMega } =
+          mon.forms && mon.forms.length > 1 && defaultFormName
+            ? formLabelZh(defaultFormName, species.name)
+            : formLabelZh(mon.name, species.name)
       const statsMap: Record<string, number> = {}
       for (const s of mon.stats) statsMap[s.stat.name] = s.base_stat
       const baseStats = {
@@ -1323,7 +1504,7 @@ export async function getPokemonDetail(
       const shinySprite = toJsDelivr(oa?.front_shiny ?? mon.sprites.front_shiny ?? '')
       const hasShiny = Boolean(oa?.front_shiny ?? mon.sprites.front_shiny)
       const { groups, versionGroupZh } = buildLearnset(mon.moves)
-      return {
+      const main: DexFormData = {
         key: mon.name,
         labelZh,
         isMega,
@@ -1340,8 +1521,31 @@ export async function getPokemonDetail(
         versionGroupZh,
         baseExperience: typeof mon.base_experience === 'number' ? mon.base_experience : null,
       }
-    }),
-  )
+      // 亚形态：与主形态共用种族值/属性/特性/招式，只换标签与立绘
+      // （立绘取亚形态种子；PokeAPI 没有单独立绘的 40 个——粉蝶虫/粉蝶蛹花纹、
+      // 结草儿蓑衣——用主形态立绘兜底，本来长得也一样）。
+      const subs: DexFormData[] = []
+      if (mon.forms && mon.forms.length > 1 && defaultFormName) {
+        for (const f of mon.forms) {
+          if (f.name === defaultFormName) continue
+          const subLabel = formLabelZh(f.name, species.name).labelZh
+          const seed = getSeedSubForm(f.name)
+          subs.push({
+            ...main,
+            key: f.name,
+            labelZh: subLabel,
+            isMega: false,
+            isSubForm: true,
+            sprite: seed?.sprite ?? main.sprite,
+            shinySprite: seed?.shiny ?? main.shinySprite,
+            hasShiny: Boolean(seed?.shiny ?? main.shinySprite),
+          })
+        }
+      }
+      return [main, ...subs]
+      }),
+    )
+  ).flat()
 
   const defaultFormKey =
     species.varieties.find((v) => v.is_default)?.pokemon.name ?? forms[0]?.key ?? key
@@ -1585,6 +1789,39 @@ export function loadSeedGameDexes(): Promise<SeedGameDex[]> {
     })()
   }
   return seedGameDexesPromise
+}
+
+export interface SeedSubForm {
+  /** 亚形态立绘（App 内置相对路径，如 sub-form-sprites/vivillon-polar.png；
+   * 像素图——官方原画只有默认形态才有；没有单独立绘的为 null，用主形态兜底）。 */
+  sprite: string | null
+  shiny: string | null
+}
+
+let seedSubForms: Record<string, SeedSubForm> | null = null
+let seedSubFormsPromise: Promise<Record<string, SeedSubForm>> | null = null
+
+/** 加载内置亚形态立绘表（228 个，28 个多形态物种；单例；失败返回空对象）。 */
+export function loadSeedSubForms(): Promise<Record<string, SeedSubForm>> {
+  if (!seedSubFormsPromise) {
+    seedSubFormsPromise = (async () => {
+      try {
+        const res = await fetch(subFormsUrl)
+        if (!res.ok) return {}
+        const json = (await res.json()) as { forms?: Record<string, SeedSubForm> }
+        seedSubForms = json.forms ?? {}
+        return seedSubForms
+      } catch {
+        return {}
+      }
+    })()
+  }
+  return seedSubFormsPromise
+}
+
+/** 同步取已加载的亚形态立绘（未加载返回 undefined；先调 loadSeedSubForms）。 */
+export function getSeedSubForm(formName: string): SeedSubForm | undefined {
+  return seedSubForms?.[toSlug(formName)]
 }
 
 export interface AbilityDetail {
