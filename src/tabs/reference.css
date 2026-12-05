@@ -229,12 +229,13 @@
   background: var(--gold-soft);
 }
 
-/* 属性图标圆底（与空间一致）：白色字形贴在属性色圆底上；
- * 所有选择格常驻属性色（用户明确要求）。尺寸与底色由内联样式给，阴影走这里。 */
+/* 属性图标方底盘（与宝冠军实机一致：方块、角略圆）：白色字形贴在属性色
+ * 方底盘上；所有选择格常驻属性色（用户明确要求）。尺寸与底色由内联样式给，
+ * 圆角用百分比（约边长的 18%），26px 图标约 5px、16px 矩阵图标约 3px，阴影走这里。 */
 .ref-type-icon {
   position: relative;
   display: inline-flex;
-  border-radius: 50%;
+  border-radius: 18%;
   align-items: center;
   justify-content: center;
   flex: none;

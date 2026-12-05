@@ -1,0 +1,284 @@
+/**
+ * 留言板（CloudBase feedback / feedback_likes 集合）。
+ * 直连 CloudBase 数据库，匿名登录；不走云函数。
+ * 文档字段用驼峰（nickname / kind / content / deviceId / createdAt），
+ * 与 App 的类型一致；与 Supabase/Worker 的下划线字段名一一对应。
+ * 点赞每人每条一次（文档 ID = messageId_voter 去重），点赞数 = 行数，
+ * 客户端不直接改计数；feedback_likes 只许新建不许改删，所以只支持点赞，
+ * 不支持取消点赞。
+ */
+
+import { cloudbaseConfigured, ensureCloudbaseAuth, getDeviceId } from './cloudbase'
+
+export type FeedbackKind = '反馈问题' | '提建议' | '提供收款码' | '其他'
+
+export const FEEDBACK_KINDS: FeedbackKind[] = [
+  '反馈问题',
+  '提建议',
+  '提供收款码',
+  '其他',
+]
+
+export interface FeedbackMessage {
+  id: string
+  nickname: string | null
+  kind: FeedbackKind
+  content: string
+  createdAt: string
+  likes: number
+  likedByMe: boolean
+}
+
+export const FEEDBACK_CONTENT_MAX = 1000
+export const FEEDBACK_NICKNAME_MAX = 30
+
+const LIKED_KEY = 'pc-feedback-liked'
+const VOTER_KEY = 'pc-feedback-voter'
+
+function cloudbaseErrorMessage(e: unknown, fallback: string): string {
+  if (e && typeof e === 'object') {
+    const err = e as Record<string, unknown>
+    if (typeof err.message === 'string' && err.message) return err.message
+    if (typeof err.code === 'string' && err.code) return `错误码 ${err.code}`
+  }
+  return fallback
+}
+
+/** 设备唯一投票人标识（localStorage，换设备视为另一个人）。 */
+export function getVoterId(): string {
+  try {
+    let id = localStorage.getItem(VOTER_KEY)
+    if (!id) {
+      id =
+        typeof crypto !== 'undefined' && 'randomUUID' in crypto
+          ? crypto.randomUUID()
+          : `v-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`
+      localStorage.setItem(VOTER_KEY, id)
+    }
+    return id
+  } catch {
+    return 'anonymous'
+  }
+}
+
+export function getLikedIds(): Set<string> {
+  try {
+    const raw = localStorage.getItem(LIKED_KEY)
+    if (!raw) return new Set()
+    const arr: unknown = JSON.parse(raw)
+    return new Set(Array.isArray(arr) ? arr.filter((x): x is string => typeof x === 'string') : [])
+  } catch {
+    return new Set()
+  }
+}
+
+function setLikedIds(ids: Set<string>): void {
+  try {
+    localStorage.setItem(LIKED_KEY, JSON.stringify([...ids]))
+  } catch {
+    // 隐私模式等写不进时忽略，服务端去重仍保证每人每条一次
+  }
+}
+
+function isFeedbackKind(value: unknown): value is FeedbackKind {
+  return (
+    typeof value === 'string' &&
+    (FEEDBACK_KINDS as string[]).includes(value)
+  )
+}
+
+function docToMessage(
+  doc: unknown,
+  likeCounts: Map<string, number>,
+  likedIds: Set<string>,
+): FeedbackMessage | null {
+  if (!doc || typeof doc !== 'object') return null
+  const r = doc as Record<string, unknown>
+  if (typeof r._id !== 'string' || typeof r.content !== 'string') return null
+  return {
+    id: r._id,
+    nickname: typeof r.nickname === 'string' && r.nickname ? r.nickname : null,
+    kind: isFeedbackKind(r.kind) ? r.kind : '其他',
+    content: r.content,
+    createdAt: typeof r.createdAt === 'string' ? r.createdAt : new Date().toISOString(),
+    likes: likeCounts.get(r._id) ?? 0,
+    likedByMe: likedIds.has(r._id),
+  }
+}
+
+/** 留言列表（最新在前，最多 100 条）+ 各条点赞数。 */
+export async function listFeedback(): Promise<FeedbackMessage[]> {
+  if (!cloudbaseConfigured()) throw new Error('留言板尚未配置')
+  const app = await ensureCloudbaseAuth()
+  const db = app.database()
+  let rows: unknown
+  let likeRows: unknown
+  try {
+    const [res, likesRes] = await Promise.all([
+      db.collection('feedback').orderBy('createdAt', 'desc').limit(100).get(),
+      db.collection('feedback_likes').limit(1000).get(),
+    ])
+    rows = res?.data
+    likeRows = likesRes?.data
+  } catch (e) {
+    throw new Error(
+      `无法连接服务器：${cloudbaseErrorMessage(e, '请检查 feedback 集合与安全规则')}`,
+    )
+  }
+  const likeCounts = new Map<string, number>()
+  if (Array.isArray(likeRows)) {
+    for (const row of likeRows) {
+      if (row && typeof row === 'object' && typeof (row as Record<string, unknown>).messageId === 'string') {
+        const id = (row as Record<string, unknown>).messageId as string
+        likeCounts.set(id, (likeCounts.get(id) ?? 0) + 1)
+      }
+    }
+  }
+  const likedIds = getLikedIds()
+  if (!Array.isArray(rows)) return []
+  const out: FeedbackMessage[] = []
+  for (const row of rows) {
+    const m = docToMessage(row, likeCounts, likedIds)
+    if (m) out.push(m)
+  }
+  return out
+}
+
+export interface NewFeedback {
+  nickname: string
+  kind: FeedbackKind
+  content: string
+}
+
+/** 校验表单（与服务端 check 约束一致：内容必填 ≤1000 字，称呼 ≤30 字）。 */
+export function validateFeedback(input: NewFeedback): string | null {
+  if (!input.content.trim()) return '请写留言内容'
+  if (input.content.trim().length > FEEDBACK_CONTENT_MAX)
+    return `留言最多 ${FEEDBACK_CONTENT_MAX} 字`
+  if (input.nickname.trim().length > FEEDBACK_NICKNAME_MAX)
+    return `称呼最多 ${FEEDBACK_NICKNAME_MAX} 字`
+  if (!isFeedbackKind(input.kind)) return '请选择留言类型'
+  return null
+}
+
+const POST_TIMES_KEY = 'pc-feedback-post-times'
+const POST_RATE_LIMIT = 5 // 同一设备 1 小时内最多发 5 条
+const POST_RATE_WINDOW_MS = 60 * 60 * 1000
+
+function readPostTimes(): number[] {
+  try {
+    const raw = localStorage.getItem(POST_TIMES_KEY)
+    if (!raw) return []
+    const arr: unknown = JSON.parse(raw)
+    if (!Array.isArray(arr)) return []
+    return arr.filter((x): x is number => typeof x === 'number' && Number.isFinite(x))
+  } catch {
+    return []
+  }
+}
+
+/** 1 小时内已发满 5 条时返回提示，否则返回 null。 */
+function checkPostRateLimit(): string | null {
+  const cutoff = Date.now() - POST_RATE_WINDOW_MS
+  const recent = readPostTimes().filter((t) => t > cutoff)
+  if (recent.length >= POST_RATE_LIMIT) {
+    return `1 小时内最多发 ${POST_RATE_LIMIT} 条留言，请稍后再试`
+  }
+  return null
+}
+
+/** 发帖成功后记一笔（只保留最近 1 小时内的记录）。 */
+function recordPostTime(): void {
+  try {
+    const cutoff = Date.now() - POST_RATE_WINDOW_MS
+    const recent = readPostTimes().filter((t) => t > cutoff)
+    recent.push(Date.now())
+    localStorage.setItem(POST_TIMES_KEY, JSON.stringify(recent))
+  } catch {
+    // 写不进存储时忽略，本次发帖不受影响
+  }
+}
+
+/** 发布一条留言（匿名写）。返回新建的留言。
+ * 客户端限流：同一台设备 1 小时内最多发 5 条（Worker 是服务端限流，
+ * 直连数据库没有服务器，这层限流是尽力而为——清掉本机存储能绕过，
+ * 但能挡住随手刷屏；真有人刷时在控制台手动删）。 */
+export async function postFeedback(input: NewFeedback): Promise<FeedbackMessage> {
+  const err = validateFeedback(input)
+  if (err) throw new Error(err)
+  const rateErr = checkPostRateLimit()
+  if (rateErr) throw new Error(rateErr)
+  const app = await ensureCloudbaseAuth()
+  const db = app.database()
+  const id =
+    typeof crypto !== 'undefined' && 'randomUUID' in crypto
+      ? crypto.randomUUID()
+      : `fb-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`
+  const createdAt = new Date().toISOString()
+  try {
+    await db.collection('feedback').doc(id).set({
+      nickname: input.nickname.trim() || null,
+      kind: input.kind,
+      content: input.content.trim(),
+      deviceId: getDeviceId(),
+      createdAt,
+    })
+  } catch (e) {
+    throw new Error(
+      `发布失败：${cloudbaseErrorMessage(e, '请检查 feedback 集合与安全规则')}`,
+    )
+  }
+  recordPostTime()
+  return {
+    id,
+    nickname: input.nickname.trim() || null,
+    kind: input.kind,
+    content: input.content.trim(),
+    createdAt,
+    likes: 0,
+    likedByMe: false,
+  }
+}
+
+/**
+ * 点赞一条留言。已点过（本机记录或服务端已有这票）时直接返回
+ * 已点赞状态，不重复计数；点赞数以服务端行数为准，调用方重拉列表。
+ * 文档 ID = messageId_voter：重复点赞时 set() 会被“只许新建”
+ * 的规则挡下（update: false），此时再查一次确认已存在即视为已点赞。
+ */
+export async function likeFeedback(messageId: string): Promise<boolean> {
+  const likedIds = getLikedIds()
+  if (likedIds.has(messageId)) return true
+  const voter = getVoterId()
+  const likeId = `${messageId}_${voter}`
+  const app = await ensureCloudbaseAuth()
+  const db = app.database()
+  try {
+    await db.collection('feedback_likes').doc(likeId).set({
+      messageId,
+      voter,
+      createdAt: new Date().toISOString(),
+    })
+  } catch (e) {
+    // 新建失败：查一下是否其实已经点过（本机记录丢了或并发重复点赞）
+    try {
+      const countRes = await db
+        .collection('feedback_likes')
+        .where({ messageId, voter })
+        .count()
+      if (countRes?.total > 0) {
+        likedIds.add(messageId)
+        setLikedIds(likedIds)
+        return true
+      }
+    } catch {
+      // 忽略二次查询的错误，按原错误抛出
+    }
+    throw new Error(
+      `点赞失败：${cloudbaseErrorMessage(e, '请稍后再试')}`,
+    )
+  }
+  likedIds.add(messageId)
+  setLikedIds(likedIds)
+  return true
+}

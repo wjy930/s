@@ -63,6 +63,9 @@ export interface Team {
   updatedAt: string
 }
 
+/** 玩家上传的队伍：与 Team 同形，但来源固定为 'user'。 */
+export type UserTeam = Omit<Team, 'source'> & { source: 'user' }
+
 export interface ShareItem {
   nameZh: string
   /** 占比（0–100 的百分比数字）。 */

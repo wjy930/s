@@ -53,6 +53,7 @@ function dismiss(version: string): void {
 }
 
 function showUpdateModal(version: string, tag: string, downloadUrl: string): void {
+  if (document.querySelector('.sheet-overlay')) return // 已有浮层（如更新公告）时不叠加
   const overlay = makeOverlay()
   overlay.classList.add('sheet-overlay--modal')
   overlay.innerHTML = `

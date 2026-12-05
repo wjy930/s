@@ -76,7 +76,7 @@ export function mountReference(el: HTMLElement): void {
       <div class="ref-section-body">
       <div class="ref-type-selector" id="refTypeSelector"></div>
       <div class="ref-type-summary" id="refTypeSummary"></div>
-      <p class="ref-note ref-chart-axis">行是攻击属性，列是防御属性</p>
+      <p class="ref-note ref-chart-axis">左侧是攻击属性，顶部是防御属性</p>
       <div class="ref-type-chart" id="refChart"></div>
       </div>
     </section>

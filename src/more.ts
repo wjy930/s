@@ -1,8 +1,7 @@
 /**
- * “更多”入口：打赏作者 / 使用教程 / 关于本应用。
+ * “更多”入口：打赏作者 / 留言板 / 使用教程 / 更新公告 / 关于本应用。
  * 收款码图片与微信号、抖音号等用户提供后再填进 src/config.ts 的配置位；
  * 未提供时显示“待提供”，绝不用假二维码占位。
- * 留言板已随服务器一起去掉（v1.0.4）。
  */
 import {
   APP_VERSION,
@@ -11,6 +10,21 @@ import {
   AUTHOR_WECHAT_ID,
   DONATE_WECHAT_QR,
 } from './config'
+import {
+  CHANGELOG,
+  currentChangelogEntry,
+  hasSeenChangelog,
+  markChangelogSeen,
+  type ChangelogEntry,
+} from './lib/changelog'
+
+function esc(s: string): string {
+  return s
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+}
 
 /** 全局 Esc 关闭最上层浮层（菜单/弹窗共用）。 */
 document.addEventListener('keydown', (e) => {
@@ -29,14 +43,16 @@ export function makeOverlay(): HTMLElement {
   return overlay
 }
 
-/** 顶栏“更多”菜单：打赏 / 使用教程 / 关于本应用。 */
+/** 顶栏“更多”菜单：打赏 / 留言板 / 使用教程 / 更新公告 / 关于本应用。 */
 export function openMoreSheet(): void {
   document.querySelector('.sheet-overlay')?.remove()
   const overlay = makeOverlay()
   overlay.innerHTML = `
     <div class="sheet" role="menu" aria-label="更多">
       <button type="button" class="sheet-item" data-action="donate">打赏作者</button>
+      <button type="button" class="sheet-item" data-action="feedback">留言板</button>
       <button type="button" class="sheet-item" data-action="tutorial">使用教程</button>
+      <button type="button" class="sheet-item" data-action="changelog">更新公告</button>
       <button type="button" class="sheet-item" data-action="about">关于本应用</button>
     </div>
   `
@@ -45,10 +61,54 @@ export function openMoreSheet(): void {
       overlay.remove()
       const action = btn.dataset.action
       if (action === 'donate') openDonateModal()
+      else if (action === 'feedback') window.location.hash = '#/feedback'
       else if (action === 'tutorial') openTutorialModal()
+      else if (action === 'changelog') openChangelogModal()
       else if (action === 'about') window.location.hash = '#/about'
     })
   })
+}
+
+/** 更新公告弹窗：默认展示全部历史（新版在前）；只传一条时只展示该版。 */
+export function openChangelogModal(entries: ChangelogEntry[] = CHANGELOG): void {
+  const overlay = makeOverlay()
+  overlay.classList.add('sheet-overlay--modal')
+  overlay.innerHTML = `
+    <div class="modal" role="dialog" aria-label="更新公告">
+      <div class="modal-head">
+        <h2>更新公告</h2>
+        <button type="button" class="modal-close" aria-label="关闭">✕</button>
+      </div>
+      ${entries
+        .map(
+          (e) => `
+        <div class="changelog-entry">
+          <h3>v${esc(e.version)}</h3>
+          ${
+            e.notes.length
+              ? `<ul>${e.notes.map((n) => `<li>${esc(n)}</li>`).join('')}</ul>`
+              : ''
+          }
+        </div>`,
+        )
+        .join('')}
+      <div class="btn-row"><button type="button" class="changelog-ok">知道了</button></div>
+    </div>`
+  const close = (): void => {
+    markChangelogSeen(APP_VERSION)
+    overlay.remove()
+  }
+  overlay.querySelector('.modal-close')?.addEventListener('click', close)
+  overlay.querySelector('.changelog-ok')?.addEventListener('click', close)
+}
+
+/** 启动时调用一次：当前版本有公告且未看过时弹一次（同一版本只弹一次）。 */
+export function maybeShowChangelogModal(): void {
+  const entry = currentChangelogEntry()
+  if (!entry || entry.notes.length === 0) return
+  if (hasSeenChangelog(entry.version)) return
+  if (document.querySelector('.sheet-overlay')) return // 已有浮层时不叠加
+  openChangelogModal([entry])
 }
 
 /** 打赏弹窗：只留微信赞赏码一张，扫码后在微信内选金额付款（个人收款码锁不了金额）。 */
@@ -74,7 +134,7 @@ export function openDonateModal(): void {
     ?.addEventListener('click', () => overlay.remove())
 }
 
-/** 使用教程弹窗：安装 + 五个页签，一节一小段。 */
+/** 使用教程弹窗：安装 + 五个页签 + 上传，一节一小段。 */
 export function openTutorialModal(): void {
   const overlay = makeOverlay()
   overlay.classList.add('sheet-overlay--modal')
@@ -108,6 +168,10 @@ export function openTutorialModal(): void {
         <h3>常用资料</h3>
         <p>属性相克表、性格修正、能力等级、招式优先度、异常状态、天气、场地、宝冠军规则速记。</p>
       </div>
+      <div class="tut-sec">
+        <h3>玩家上传</h3>
+        <p>队伍页点上传：粘贴 Showdown 配置，或逐只填写，发布后所有人都能看到。</p>
+      </div>
     </div>
   `
   overlay
@@ -131,6 +195,7 @@ export function mountAbout(el: HTMLElement): void {
       </div>
       <div class="btn-row">
         <button type="button" id="aboutDonate" class="secondary">打赏作者</button>
+        <button type="button" id="aboutFeedback" class="secondary">留言板</button>
       </div>
     </section>
     <section class="card">
@@ -143,4 +208,8 @@ export function mountAbout(el: HTMLElement): void {
     </section>
   `
   el.querySelector('#aboutDonate')?.addEventListener('click', openDonateModal)
+  el.querySelector('#aboutFeedback')?.addEventListener(
+    'click',
+    () => (window.location.hash = '#/feedback'),
+  )
 }

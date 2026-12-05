@@ -1,0 +1,124 @@
+/* 留言板页样式（只用 styles.css 的 var(--...) 令牌）。 */
+
+.feedback-back {
+  margin-bottom: 12px;
+}
+
+.feedback-head {
+  margin-bottom: 12px;
+}
+
+.feedback-head h2 {
+  margin: 0;
+  font-size: 17px;
+}
+
+.feedback-body {
+  display: grid;
+  gap: 12px;
+}
+
+.feedback-form {
+  display: grid;
+  gap: 12px;
+}
+
+.feedback-field label {
+  display: block;
+  margin-bottom: 4px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--muted);
+}
+
+.feedback-field input,
+.feedback-field select,
+.feedback-field textarea {
+  width: 100%;
+}
+
+.feedback-field textarea {
+  min-height: 96px;
+  padding: 10px 12px;
+  resize: vertical;
+  line-height: 1.5;
+}
+
+.feedback-count {
+  display: block;
+  margin-top: 4px;
+  text-align: right;
+  font-size: 12px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.feedback-error,
+.feedback-load-error {
+  margin: 0;
+  color: var(--brand);
+  font-size: 14px;
+}
+
+.feedback-error:empty,
+.feedback-load-error:empty {
+  display: none;
+}
+
+.feedback-submit {
+  width: 100%;
+}
+
+.feedback-list {
+  display: grid;
+  gap: 12px;
+}
+
+.feedback-msg-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+}
+
+.feedback-kind {
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--bg);
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.feedback-time {
+  margin-left: auto;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.feedback-content {
+  margin: 8px 0 0;
+  color: var(--text);
+  font-size: 15px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.feedback-like {
+  margin-top: 10px;
+  min-height: 36px;
+  padding: 0 14px;
+  background: var(--card);
+  color: var(--muted);
+  border: 1px solid var(--border);
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.feedback-like.liked {
+  background: var(--brand-soft);
+  color: var(--brand);
+  border-color: var(--brand);
+}
