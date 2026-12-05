@@ -12,12 +12,20 @@
  * 返回：{ ok: true } 或 { ok: false, error: '原因' }
  * 安全：AUTHOR_PASSWORD_HASH 是公开值（与 App 内 src/config.ts 一致，
  * 只有哈希、没有口令明文）。换口令时改这里 + 重新部署本函数。
+ *
+ * SDK 注意（2026-12-06 实测）：不要用 wx-server-sdk——它是给微信小程序
+ * 云函数用的，在腾讯云开发 SCF 函数里拿不到 secretId/secretKey，数据库
+ * 写操作会报 document.set:fail -501007 missing secretId or secretKey。
+ * @cloudbase/node-sdk 会自动读 SCF 环境注入的 TENCENTCLOUD_SECRETID /
+ * SECRETKEY / SESSIONTOKEN，不用在代码里放任何密钥。
+ * 另外 node-sdk 的 doc.set/update 直接传原始数据，不要包 { data }，
+ * 那是 wx-server-sdk 4.x 的写法。
  */
-const cloud = require('wx-server-sdk')
+const cloudbase = require('@cloudbase/node-sdk')
 const crypto = require('crypto')
 
-cloud.init({ env: cloud.DYNAMIC_CURRENT_ENV })
-const db = cloud.database()
+const app = cloudbase.init({ env: 'liberal-jay-d1gzr6ef1638e7107', accessKey: process.env.CLOUDBASE_APIKEY })
+const db = app.database()
 
 const AUTHOR_PASSWORD_HASH =
   '169faabc3887a7653cb3e9269464e6ed8711e898fb554b5843e143e772c541ec'

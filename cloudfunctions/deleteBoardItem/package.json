@@ -1,1 +1,1 @@
-{"dependencies":{"wx-server-sdk":"~3.0.0"},"description":"作者管理删除留言板帖子/评论（服务端验口令，删帖连同清评论与点赞）","main":"index.js","name":"deleteBoardItem","version":"1.0.0"}
+{"dependencies": {"@cloudbase/node-sdk": "^4.2.1"}, "description": "作者管理删除留言板帖子/评论（服务端验口令，删帖连同清评论与点赞）", "main": "index.js", "name": "deleteBoardItem", "version": "1.0.0"}

@@ -1,1 +1,1 @@
-{"dependencies":{"wx-server-sdk":"~3.0.0"},"description":"作者编辑自己的留言板帖子（服务端验口令，只许改作者帖子）","main":"index.js","name":"updateBoardItem","version":"1.0.0"}
+{"dependencies": {"@cloudbase/node-sdk": "^4.2.1"}, "description": "作者编辑自己的留言板帖子（服务端验口令，只许改作者帖子）", "main": "index.js", "name": "updateBoardItem", "version": "1.0.0"}
