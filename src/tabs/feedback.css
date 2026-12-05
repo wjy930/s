@@ -91,6 +91,58 @@
   font-weight: 700;
 }
 
+/* 作者标识：品牌色实底小徽标，醒目但不喧宾夺主。 */
+.feedback-author-badge {
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--brand);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.6;
+}
+
+.feedback-msg-actions {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin-top: 10px;
+}
+
+.feedback-delete {
+  min-height: 36px;
+  padding: 0 12px;
+  background: var(--card);
+  color: var(--muted);
+  border: 1px solid var(--border);
+  font-size: 13px;
+}
+
+/* 表单底部的作者行：验证入口 / 已验证提示。 */
+.feedback-author-row {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  min-height: 20px;
+}
+
+.feedback-author-on {
+  font-size: 13px;
+  color: var(--brand);
+  font-weight: 700;
+}
+
+.feedback-author-verify,
+.feedback-author-lock {
+  min-height: 32px;
+  padding: 0 12px;
+  background: transparent;
+  color: var(--muted);
+  border: 1px solid var(--border);
+  font-size: 13px;
+}
+
 .feedback-time {
   margin-left: auto;
   color: var(--muted);
@@ -107,7 +159,6 @@
 }
 
 .feedback-like {
-  margin-top: 10px;
   min-height: 36px;
   padding: 0 14px;
   background: var(--card);

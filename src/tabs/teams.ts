@@ -14,6 +14,7 @@ import {
   premiumTeams,
 } from '../lib/premium'
 import { bestNameTier } from '../lib/search'
+import { localizeTitle } from '../lib/title'
 import { getFavorites, toggleFavorite } from '../lib/store'
 import { logRentalCodeCopy } from '../lib/cloudbase'
 import { mountUpload } from './upload'
@@ -136,6 +137,7 @@ function teamMatches(team: Team, query: string): boolean {
   }
   const haystacks = [
     team.title,
+    localizeTitle(team.title),
     ...team.members.flatMap((m) => [
       m.itemZh ?? '',
       m.itemEn ?? '',
@@ -205,7 +207,7 @@ function teamCardHtml(team: Team, query: string, expanded: boolean, favorite: bo
       <div class="team-card-head">
         ${rankBlock}
         <div class="team-card-title">
-          <h3>${highlight(team.title, query)}</h3>
+          <h3>${highlight(localizeTitle(team.title), query)}</h3>
           <div class="team-meta">
             <span class="source-badge source-${escapeHtml(team.source)}">${escapeHtml(sourceLabel)}</span>
             ${regulationChip}${formatChip}

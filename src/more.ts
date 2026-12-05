@@ -17,6 +17,8 @@ import {
   markChangelogSeen,
   type ChangelogEntry,
 } from './lib/changelog'
+import { navigateTo } from './lib/router'
+import { isAuthorUnlocked, lockAuthor, verifyAuthorPassword } from './lib/author'
 
 function esc(s: string): string {
   return s
@@ -53,6 +55,7 @@ export function openMoreSheet(): void {
       <button type="button" class="sheet-item" data-action="feedback">留言板</button>
       <button type="button" class="sheet-item" data-action="tutorial">使用教程</button>
       <button type="button" class="sheet-item" data-action="changelog">更新公告</button>
+      <button type="button" class="sheet-item" data-action="author">${isAuthorUnlocked() ? '作者身份 · 已验证' : '作者验证'}</button>
       <button type="button" class="sheet-item" data-action="about">关于本应用</button>
     </div>
   `
@@ -61,10 +64,11 @@ export function openMoreSheet(): void {
       overlay.remove()
       const action = btn.dataset.action
       if (action === 'donate') openDonateModal()
-      else if (action === 'feedback') window.location.hash = '#/feedback'
+      else if (action === 'feedback') navigateTo('#/feedback')
       else if (action === 'tutorial') openTutorialModal()
       else if (action === 'changelog') openChangelogModal()
-      else if (action === 'about') window.location.hash = '#/about'
+      else if (action === 'author') openAuthorVerifyModal()
+      else if (action === 'about') navigateTo('#/about')
     })
   })
 }
@@ -132,6 +136,84 @@ export function openDonateModal(): void {
   overlay
     .querySelector('.modal-close')
     ?.addEventListener('click', () => overlay.remove())
+}
+
+/** 作者验证弹窗：输一次口令即解锁本机作者身份，之后发的留言带“作者”标识。 */
+export function openAuthorVerifyModal(onSuccess?: () => void): void {
+  const overlay = makeOverlay()
+  overlay.classList.add('sheet-overlay--modal')
+  if (isAuthorUnlocked()) {
+    overlay.innerHTML = `
+    <div class="modal" role="dialog" aria-label="作者身份">
+      <div class="modal-head">
+        <h2>作者身份</h2>
+        <button type="button" class="modal-close" aria-label="关闭">✕</button>
+      </div>
+      <p class="modal-note">本机已验证作者身份，发留言会自动带“作者”标识。</p>
+      <div class="btn-row">
+        <button type="button" class="secondary author-lock-btn">退出作者身份</button>
+        <button type="button" class="author-ok-btn">知道了</button>
+      </div>
+    </div>`
+    overlay.querySelector('.modal-close')?.addEventListener('click', () => overlay.remove())
+    overlay.querySelector('.author-ok-btn')?.addEventListener('click', () => overlay.remove())
+    overlay.querySelector('.author-lock-btn')?.addEventListener('click', () => {
+      lockAuthor()
+      overlay.remove()
+      onSuccess?.()
+    })
+    return
+  }
+  overlay.innerHTML = `
+    <div class="modal" role="dialog" aria-label="作者验证">
+      <div class="modal-head">
+        <h2>作者验证</h2>
+        <button type="button" class="modal-close" aria-label="关闭">✕</button>
+      </div>
+      <p class="modal-note">输入作者口令，验证后本机发的留言会带“作者”标识。</p>
+      <div class="feedback-field">
+        <label for="authorPw">口令</label>
+        <input id="authorPw" type="password" autocomplete="current-password" />
+      </div>
+      <p class="feedback-error author-verify-error" role="alert"></p>
+      <div class="btn-row"><button type="button" class="author-verify-btn">验证</button></div>
+    </div>`
+  const close = (): void => overlay.remove()
+  overlay.querySelector('.modal-close')?.addEventListener('click', close)
+  const input = overlay.querySelector('#authorPw') as HTMLInputElement
+  const errorEl = overlay.querySelector('.author-verify-error') as HTMLElement
+  const btn = overlay.querySelector('.author-verify-btn') as HTMLButtonElement
+  const submit = async (): Promise<void> => {
+    const pw = input.value
+    if (!pw) {
+      errorEl.textContent = '请输入口令'
+      return
+    }
+    btn.disabled = true
+    btn.textContent = '验证中…'
+    try {
+      const ok = await verifyAuthorPassword(pw)
+      if (!ok) {
+        errorEl.textContent = '口令不正确'
+        btn.disabled = false
+        btn.textContent = '验证'
+        return
+      }
+      overlay.remove()
+      onSuccess?.()
+    } finally {
+      btn.disabled = false
+      btn.textContent = '验证'
+    }
+  }
+  btn.addEventListener('click', () => void submit())
+  input.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') {
+      e.preventDefault()
+      void submit()
+    }
+  })
+  input.focus()
 }
 
 /** 使用教程弹窗：安装 + 五个页签 + 上传，一节一小段。 */
@@ -208,8 +290,5 @@ export function mountAbout(el: HTMLElement): void {
     </section>
   `
   el.querySelector('#aboutDonate')?.addEventListener('click', openDonateModal)
-  el.querySelector('#aboutFeedback')?.addEventListener(
-    'click',
-    () => (window.location.hash = '#/feedback'),
-  )
+  el.querySelector('#aboutFeedback')?.addEventListener('click', () => navigateTo('#/feedback'))
 }

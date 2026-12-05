@@ -9,6 +9,7 @@
  */
 
 import { cloudbaseConfigured, ensureCloudbaseAuth, getDeviceId } from './cloudbase'
+import { isAuthorUnlocked } from './author'
 
 export type FeedbackKind = '反馈问题' | '提建议' | '提供收款码' | '其他'
 
@@ -27,6 +28,10 @@ export interface FeedbackMessage {
   createdAt: string
   likes: number
   likedByMe: boolean
+  /** 作者验证通过的设备发的留言（带“作者”标识）。 */
+  isAuthor: boolean
+  /** 发帖设备的 deviceId（用于判断本机发的留言，可删）。 */
+  deviceId: string | null
 }
 
 export const FEEDBACK_CONTENT_MAX = 1000
@@ -103,6 +108,8 @@ function docToMessage(
     createdAt: typeof r.createdAt === 'string' ? r.createdAt : new Date().toISOString(),
     likes: likeCounts.get(r._id) ?? 0,
     likedByMe: likedIds.has(r._id),
+    isAuthor: r.isAuthor === true,
+    deviceId: typeof r.deviceId === 'string' ? r.deviceId : null,
   }
 }
 
@@ -215,6 +222,7 @@ export async function postFeedback(input: NewFeedback): Promise<FeedbackMessage>
       ? crypto.randomUUID()
       : `fb-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`
   const createdAt = new Date().toISOString()
+  const isAuthor = isAuthorUnlocked()
   try {
     await db.collection('feedback').doc(id).set({
       nickname: input.nickname.trim() || null,
@@ -222,6 +230,7 @@ export async function postFeedback(input: NewFeedback): Promise<FeedbackMessage>
       content: input.content.trim(),
       deviceId: getDeviceId(),
       createdAt,
+      isAuthor,
     })
   } catch (e) {
     throw new Error(
@@ -237,6 +246,25 @@ export async function postFeedback(input: NewFeedback): Promise<FeedbackMessage>
     createdAt,
     likes: 0,
     likedByMe: false,
+    isAuthor,
+    deviceId: getDeviceId(),
+  }
+}
+
+/**
+ * 删除一条留言。安全规则只允许删自己创建的文档（同一匿名身份），
+ * 所以只能删本机发的留言；作者用它清理测试留言 / 删自己的帖子。
+ * 删失败时抛错（比如文档不是本机创建的）。
+ */
+export async function deleteFeedback(id: string): Promise<void> {
+  const app = await ensureCloudbaseAuth()
+  const db = app.database()
+  try {
+    await db.collection('feedback').doc(id).remove()
+  } catch (e) {
+    throw new Error(
+      `删除失败：${cloudbaseErrorMessage(e, '只能删除本机发布的留言')}`,
+    )
   }
 }
 

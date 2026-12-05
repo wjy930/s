@@ -7,7 +7,8 @@
 import './dex.css'
 import { fetchTeams } from '../lib/api'
 import { loadSeedNames } from '../lib/names'
-import { getDexState, setDexState } from '../lib/store'
+import { setDexState } from '../lib/store'
+import { navigateTo } from '../lib/router'
 import { TYPE_CHART, TYPE_COLORS, TYPE_ZH, TYPES } from '../lib/reference-data'
 import { bestNameTier } from '../lib/search'
 import type { Team } from '../lib/types'
@@ -84,12 +85,14 @@ function getTeamsForCount(): Promise<Team[]> {
 let outsideClickBound = false
 
 export function mountDex(el: HTMLElement): void {
-  const saved = getDexState()
+  // 切走再回来时回到图鉴初始状态：不恢复上次的搜索词 / 世代 / 属性筛选，
+  // 搜索框清空、联想收起、回到世代目录，不停在上次那只宝可梦。
+  setDexState({})
   let generations: GenerationInfo[] = []
-  let genId: number | null = saved.generation ?? null
+  let genId: number | null = null
   let species: SpeciesListItem[] = []
-  let query = saved.query ?? ''
-  let typeFilter: string | null = saved.typeFilter ?? null
+  let query = ''
+  let typeFilter: string | null = null
   let detail: DexDetail | null = null
   let formKey = ''
   let shiny = false
@@ -388,7 +391,7 @@ export function mountDex(el: HTMLElement): void {
       } catch {
         /* ignore */
       }
-      window.location.hash = '#/teams'
+      navigateTo('#/teams')
     })
     body.querySelectorAll<HTMLButtonElement>('[data-move]').forEach((btn) => {
       btn.addEventListener('click', () => void showMoveDetail(btn.dataset.move ?? ''))
@@ -610,15 +613,10 @@ export function mountDex(el: HTMLElement): void {
     })
   }
 
-  // 恢复上次浏览的世代
+  // 每次挂载都从世代目录开始（不恢复上次浏览的世代）。
   void (async () => {
     await loadSeedNames().catch(() => undefined)
     await getAllSpecies().catch(() => undefined)
-    if (genId !== null) {
-      generations = await getGenerations().catch(() => [])
-      await renderGeneration(genId)
-    } else {
-      await renderGenerations()
-    }
+    await renderGenerations()
   })()
 }

@@ -1490,6 +1490,25 @@ const status = {
 await writeFile(join(seedDir, '_sync-status.json'), JSON.stringify(status, null, 2) + '\n', 'utf8')
 await saveNameCache()
 
+// 队伍标题汉化映射也跟着刷新（新队伍可能带新宝可梦名）；
+// 失败不影响同步本身（映射缺失时标题里新名字暂留英文）。
+try {
+  const { execFile } = await import('node:child_process')
+  await new Promise((resolve) => {
+    execFile(
+      process.execPath,
+      [join(root, 'scripts', 'gen-title-names.mjs')],
+      { timeout: 60_000 },
+      (err) => {
+        if (err) console.log(`[sync-data] 标题汉化映射刷新失败（不影响同步）：${err.message}`)
+        resolve(undefined)
+      },
+    )
+  })
+} catch (e) {
+  console.log(`[sync-data] 标题汉化映射刷新失败（不影响同步）：${e instanceof Error ? e.message : String(e)}`)
+}
+
 console.log(`[sync-data] 完成：共 ${allTeams.length} 支队伍 → src/data/seed/teams.json`)
 console.log(`[sync-data] 未找到中文译名：${zhUnmapped.length} 个（见 _sync-status.json）`)
 console.log(

@@ -12,6 +12,15 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.0.9',
+    notes: [
+      '队伍标题汉化（宝可梦名、超级进化、打法名都显示中文）',
+      '图鉴搜索框切走再回来自动清空',
+      '修留言板路由：直接打开 #/feedback 就能进留言板',
+      '留言板加作者标识：作者验证后发的留言带“作者”徽标',
+    ],
+  },
+  {
     version: '1.0.8',
     notes: [
       '图鉴详情页形态名全部汉化（米立龙等）',

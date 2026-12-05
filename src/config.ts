@@ -5,7 +5,7 @@
  * 环境 ID 不是密钥，可写进代码；App 内绝不放 SecretId / SecretKey。
  */
 
-export const APP_VERSION = '1.0.8'
+export const APP_VERSION = '1.0.9'
 
 /** 腾讯云开发 CloudBase 环境 ID（免费环境，控制台 → 环境总览可查）。 */
 export const CLOUDBASE_ENV_ID = 'liberal-jay-d1gzr6ef1638e7107'
@@ -13,6 +13,17 @@ export const CLOUDBASE_ENV_ID = 'liberal-jay-d1gzr6ef1638e7107'
 export const AUTHOR_GITHUB = 'https://github.com/wjy930'
 export const AUTHOR_WECHAT_ID = '' // 用户提供微信号后填入
 export const AUTHOR_DOUYIN_ID = '' // 用户提供抖音号后填入
+
+/**
+ * 作者验证口令的 SHA-256（只存哈希，不存明文口令）。
+ * 口令本身不写进代码，由助理另行转告作者；作者在 App 内“更多 → 作者验证”
+ * 输一次即解锁本机作者身份（存 localStorage），之后发的留言自动带“作者”标识。
+ * 注意：这是客户端校验，只能挡住随手冒充——懂行的人直接调数据库接口仍可伪造，
+ * 真要彻底防伪造得靠服务端校验；本应用这个量级用口令门槛已够用。
+ * 换口令：算新口令的 SHA-256 替换这里，重新发版。
+ */
+export const AUTHOR_PASSWORD_HASH =
+  '169faabc3887a7653cb3e9269464e6ed8711e898fb554b5843e143e772c541ec'
 
 /** 收款码图片：把图片放进 public/donate/，填相对路径（如 'donate/wechat.png'）；留空表示待提供。 */
 export const DONATE_WECHAT_QR = 'donate/wechat.png'
