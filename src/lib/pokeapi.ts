@@ -10,7 +10,7 @@
  *   绝不能说成“可在宝冠军学会”——调用方必须在界面标注。
  */
 
-import { CHAMPIONS_CORE_MOVE_ZH } from './reference-data'
+import { CHAMPIONS_CORE_MOVE_ZH, TYPE_ZH } from './reference-data'
 import { bestNameTier } from './search'
 import dexSpritesUrl from '../data/seed/dex-sprites.json?url'
 
@@ -179,6 +179,26 @@ export function importZhNames(map: Record<string, string | null>): void {
       /* 静默失败 */
     }
   }
+}
+
+/** 中文名拼音映射（slug -> 全拼，如 米立龙 -> mililong），仅内存，不持久化。 */
+let pinyinMap: Record<string, string> | null = null
+
+function getPinyinMap(): Record<string, string> {
+  if (!pinyinMap) pinyinMap = {}
+  return pinyinMap
+}
+
+/** 把种子拼音表并入内存映射（只补缺失项）。 */
+export function importPinyin(map: Record<string, string>): void {
+  const m = getPinyinMap()
+  for (const [k, v] of Object.entries(map)) {
+    if (typeof v === 'string' && v && !m[k]) m[k] = v
+  }
+}
+
+export function knownPinyin(slug: string): string | undefined {
+  return getPinyinMap()[slug]
 }
 
 /** 从 names[] 取中文名（优先 zh-hans，其次 zh-hant）。 */
@@ -452,7 +472,7 @@ export async function searchSpeciesCandidates(
   const subseq: SpeciesListItem[] = []
   for (const item of all) {
     const zh = map[item.nameEn]
-    const tier = bestNameTier(q, zh, item.nameEn)
+    const tier = bestNameTier(q, zh, item.nameEn, knownPinyin(item.nameEn))
     if (tier < 0) continue
     const entry = { ...item, nameZh: zh }
     if (tier === 0) starts.push(entry)
@@ -645,7 +665,145 @@ function formLabelZh(varietyName: string, baseName: string): { labelZh: string; 
   if (suffix === '-mega-y') return { labelZh: '超级进化 Y', isMega: true }
   if (suffix === '-mega-z') return { labelZh: '超级进化 Z', isMega: true }
   if (suffix === '-gmax') return { labelZh: '极巨化', isMega: false }
-  return { labelZh: suffix.replace(/^-/, '').replace(/-/g, ' '), isMega: false }
+  const key = suffix.replace(/^-/, '')
+  // 超级进化组合：curly-mega -> 卷缩的样子（超级进化）
+  if (key.endsWith('-mega')) {
+    const base = key.slice(0, -'-mega'.length)
+    const baseZh = translateFormSuffix(base, baseName)
+    if (baseZh) return { labelZh: `${baseZh}（超级进化）`, isMega: true }
+    return { labelZh: `${base.replace(/-/g, ' ')}（超级进化）`, isMega: true }
+  }
+  const zh = translateFormSuffix(key, baseName)
+  if (zh) return { labelZh: zh, isMega: false }
+  return { labelZh: key.replace(/-/g, ' '), isMega: false }
+}
+
+/**
+ * 形态后缀 → 中文（官方译名）。PokeAPI 的形态名只有英文，中文须按官方译名手填；
+ * 未覆盖到的后缀回落成英文 slug（与旧行为一致），不要编造。
+ * 注：谜拟丘 busted = 现形的样子、disguised = 化形的样子（神奇宝贝百科 / PokéPC 核实）。
+ */
+const FORM_SUFFIX_ZH: Record<string, string> = {
+  // 米立龙
+  curly: '卷缩的样子',
+  droopy: '低垂的样子',
+  stretchy: '挺直的样子',
+  // 虫宝包蓑衣
+  plant: '草木蓑衣',
+  sandy: '砂土蓑衣',
+  trash: '垃圾蓑衣',
+  // 飘浮泡泡
+  sunny: '太阳的样子',
+  rainy: '雨水的样子',
+  snowy: '雪云的样子',
+  // 代欧奇希斯
+  attack: '攻击形态',
+  defense: '防御形态',
+  speed: '速度形态',
+  // 灵兽 / 化身
+  therian: '灵兽形态',
+  incarnate: '化身形态',
+  // 凯路迪欧
+  ordinary: '平时样子',
+  resolute: '觉悟的样子',
+  // 美洛耶塔
+  aria: '声乐形态',
+  pirouette: '舞步形态',
+  // 坚盾剑怪
+  shield: '盾形态',
+  blade: '剑形态',
+  // 花舞鸟
+  baile: '热辣热辣风格',
+  'pom-pom': '啪滋啪滋风格',
+  pau: '呼拉呼拉风格',
+  sensu: '呣呣风格',
+  // 鬃岩狼人
+  midday: '白昼的样子',
+  midnight: '黑夜的样子',
+  dusk: '黄昏的样子',
+  // 弱丁鱼
+  school: '鱼群的样子',
+  solo: '单独的样子',
+  // 谜拟丘
+  disguised: '化形的样子',
+  busted: '现形的样子',
+  // 莫鲁贝可
+  hangry: '空腹花纹',
+  'full-belly': '满腹花纹',
+  // 颤弦蝾螈
+  amped: '高调的样子',
+  'low-key': '低调的样子',
+  // 起源 / 别种
+  origin: '起源形态',
+  altered: '别种形态',
+  // 谢米
+  land: '陆上形态',
+  sky: '天空形态',
+  // 花叶蒂 / 无极汰那
+  eternal: '永恒之花',
+  eternamax: '无极巨那',
+  // 胡帕
+  unbound: '解放胡帕',
+  // 武道熊师
+  'single-strike': '一击流',
+  'rapid-strike': '连击流',
+  // 土龙节节
+  'two-segment': '二节形态',
+  'three-segment': '三节形态',
+  // 一家鼠
+  'family-of-three': '三只家庭',
+  'family-of-four': '四只家庭',
+  // 怒鹦哥
+  'green-plumage': '绿羽',
+  'blue-plumage': '蓝羽',
+  'yellow-plumage': '黄羽',
+  'white-plumage': '白羽',
+  // 南瓜怪人 / 南瓜精
+  small: '小尺寸',
+  large: '大尺寸',
+  super: '特大尺寸',
+  // 地区形态
+  galar: '伽勒尔的样子',
+  alola: '阿罗拉的样子',
+  hisui: '洗翠的样子',
+  paldea: '帕底亚的样子',
+  'paldea-combat': '帕底亚的样子（格斗种）',
+  'paldea-blaze': '帕底亚的样子（火种）',
+  'paldea-aqua': '帕底亚的样子（水种）',
+  // 雌雄
+  male: '雄性',
+  female: '雌性',
+  // 羁绊变身
+  bond: '羁绊变身',
+  // 皮卡丘帽子
+  'original-cap': '初始帽子',
+  'hoenn-cap': '丰缘帽子',
+  'sinnoh-cap': '神奥帽子',
+  'unova-cap': '合众帽子',
+  'kalos-cap': '卡洛斯帽子',
+  'alola-cap': '阿罗拉帽子',
+  'partner-cap': '搭档帽子',
+  'world-cap': '世界帽子',
+  // 兜底：百战勇者（苍响 / 藏玛然特默认形态无后缀，此处仅作非常用兜底）
+  hero: '百战勇者',
+}
+
+/** 同名后缀在不同宝可梦上意思不同时，按物种覆盖（优先于通用表与属性回落）。 */
+const FORM_LABEL_BY_SPECIES: Record<string, Record<string, string>> = {
+  palafin: { zero: '平时形态', hero: '全能形态' },
+  zacian: { crowned: '剑之王' },
+  zamazenta: { crowned: '盾之王' },
+  deoxys: { normal: '普通形态' },
+  calyrex: { ice: '骑白马的样子', shadow: '骑黑马的样子' },
+}
+
+function translateFormSuffix(key: string, species: string): string | undefined {
+  const bySpecies = FORM_LABEL_BY_SPECIES[species]?.[key]
+  if (bySpecies) return bySpecies
+  if (FORM_SUFFIX_ZH[key]) return FORM_SUFFIX_ZH[key]
+  // 属性后缀（阿尔宙斯 / 银伴战兽等按属性分形态）：fire -> 火
+  if (TYPE_ZH[key]) return TYPE_ZH[key]
+  return undefined
 }
 
 async function fetchAbilityZh(nameEn: string): Promise<string | undefined> {
@@ -667,9 +825,11 @@ export async function getPokemonDetail(
   const species = await fetchJson<ApiSpecies>(`${BASE}/pokemon-species/${key}/`)
   const nameZh = pickZhName(species.names)
   if (nameZh) rememberZhName(species.name, nameZh)
-  const genusZh = species.genera?.find(
-    (g) => g.language.name === 'zh-hans' || g.language.name === 'zh-hant',
-  )?.genus
+  // 属：优先简体中文（zh-hans），没有再回落繁体（zh-hant）。
+  // PokeAPI 的 genera 数组里 zh-hant 常排在 zh-hans 前面，直接 find 会取到繁体。
+  const genusZh =
+    species.genera?.find((g) => g.language.name === 'zh-hans')?.genus ??
+    species.genera?.find((g) => g.language.name === 'zh-hant')?.genus
 
   const forms: DexFormData[] = await Promise.all(
     species.varieties.map(async (variety) => {

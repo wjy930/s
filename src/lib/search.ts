@@ -32,14 +32,37 @@ export function matchTier(query: string, text: string): number {
   return -1
 }
 
-/** 对中/英文名取最好档位（任一命中即命中；-1 为都不命中）。 */
+/** 拼音匹配档位（按音节边界加权）：0 音节对齐的前缀 / 1 普通前缀或连续包含 / 2 跳字子序列 / -1 不匹配。 */
+export function matchPinyinTier(query: string, pinyin: string): number {
+  const q = query.replace(/\s+/g, '').toLowerCase()
+  if (!q) return -1
+  // pinyin 是按音节分开的字符串（如 "xi duo lan en"）；拼合后即全拼。
+  const syllables = pinyin.split(/\s+/).filter(Boolean)
+  const flat = syllables.join('').toLowerCase()
+  if (!flat) return -1
+  if (!flat.startsWith(q) && !flat.includes(q) && !isSubsequence(q, flat)) return -1
+  // 音节边界：前缀长度恰好是前 k 个音节之和（或整串）。
+  const boundaries = new Set<number>()
+  let acc = 0
+  for (const s of syllables) {
+    acc += s.length
+    boundaries.add(acc)
+  }
+  if (flat.startsWith(q) && boundaries.has(q.length)) return 0
+  if (flat.startsWith(q) || flat.includes(q)) return 1
+  return 2
+}
+
+/** 对中/英文名/拼音取最好档位（任一命中即命中；-1 为都不命中）。 */
 export function bestNameTier(
   query: string,
   nameZh: string | undefined,
   nameEn: string,
+  pinyin?: string | undefined,
 ): number {
   const tiers = [matchTier(query, nameEn)]
   if (nameZh) tiers.push(matchTier(query, nameZh))
+  if (pinyin) tiers.push(matchPinyinTier(query, pinyin))
   const hit = tiers.filter((t) => t >= 0)
   return hit.length ? Math.min(...hit) : -1
 }

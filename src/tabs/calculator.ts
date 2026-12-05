@@ -15,8 +15,10 @@ import {
   pointsToOutspeed,
   pointsTotal,
   teamCoverage,
+  teamOffense,
   validatePoints,
   type CoverageMember,
+  type OffenseMember,
   type ShowdownMember,
 } from '../lib/calc'
 import {
@@ -24,6 +26,7 @@ import {
   HELD_ITEMS,
   NATURES,
   STAT_STAGE_MULT,
+  TYPE_COLORS,
   TYPE_ZH,
   typeEffectiveness,
 } from '../lib/reference-data'
@@ -39,6 +42,7 @@ import {
   type MoveDetail,
 } from '../lib/pokeapi'
 import { FALLBACK_CURRENT_SEASON, getCurrentSeason } from '../lib/season'
+import { loadSeedNames } from '../lib/names'
 import type { EffortPoints } from '../lib/types'
 
 function esc(s: string): string {
@@ -51,6 +55,13 @@ function esc(s: string): string {
 
 function typeIcon(typeEn: string): string {
   return `https://s-stats-platform-cdn.op.gg/pokemon/images/type/${typeEn}.svg`
+}
+
+/** 属性图标：OP.GG 白字形贴在宝冠军色底盘上（方块圆角 18%，与相克表一致）。 */
+function typeIconDisc(typeEn: string, size = 22): string {
+  const bg = TYPE_COLORS[typeEn] ?? '#888888'
+  const glyph = Math.round(size * 0.68)
+  return `<span class="calc-type-disc" style="width:${size}px;height:${size}px;background:${bg}"><img src="${typeIcon(typeEn)}" width="${glyph}" height="${glyph}" alt="" loading="lazy" onerror="this.style.display='none'"></span>`
 }
 
 const STAT_LABELS: Array<[keyof EffortPoints, string]> = [
@@ -355,6 +366,8 @@ function createPicker(host: HTMLElement, opts: PickerOptions): {
 
   async function fetchSuggest(q: string): Promise<void> {
     try {
+      // 先等种子中文名就绪再搜，否则全量名表还没并入、联想会漏中文名。
+      await loadSeedNames()
       const results = await searchSpeciesCandidates(q, 8)
       if (searchInput.value.trim() !== q) return
       if (results.length === 0) {
@@ -852,28 +865,81 @@ export function mountCalculator(el: HTMLElement): void {
         showPoints: false,
         showItem: false,
         showAbility: false,
-        moveSlots: 0,
+        moveSlots: 4,
         onChange: renderCoverage,
       }),
     )
   }
 
-  function renderCoverage(): void {
+  let covGen = 0
+  async function renderCoverage(): Promise<void> {
+    const gen = ++covGen
     const members: CoverageMember[] = []
+    // 每只成员已选招式的英文展示名（按成员下标记，防重名成员串位）
+    const pickedMoves: Array<{ memberIdx: number; moveEn: string }> = []
     for (const p of covPickers) {
       const form = currentForm(p.state.detail, p.state.formKey)
       if (p.state.detail && form) {
+        const memberIdx = members.length
         members.push({ nameZh: p.state.detail.nameZh ?? p.state.detail.nameEn, types: form.types })
+        for (const mv of p.state.moves) {
+          if (mv) pickedMoves.push({ memberIdx, moveEn: mv })
+        }
       }
     }
     if (members.length === 0) {
       covResultEl.innerHTML = '<p class="calc-note">先在上方加入至少一只宝可梦。</p>'
       return
     }
+    // 防守端（联防）：同步算，不依赖招式
     const rows = teamCoverage(members).sort((x, y) => y.maxMult - x.maxMult)
     const quad = rows.filter((r) => r.maxMult >= 4)
     const allWeak = rows.filter((r) => r.allWeak)
+    // 进攻端（打击面）：招式属性要查招式详情（带缓存），失败的招式跳过
+    const offenseMembers: OffenseMember[] = members.map((m) => ({ nameZh: m.nameZh, moves: [] }))
+    if (pickedMoves.length > 0) {
+      const resolved = await Promise.all(
+        pickedMoves.map(async (pm) => {
+          try {
+            const d = await getMoveDetail(pm.moveEn)
+            return { memberIdx: pm.memberIdx, type: d.type, label: d.nameZh ?? d.nameEn }
+          } catch {
+            return null
+          }
+        }),
+      )
+      for (const r of resolved) {
+        if (r) offenseMembers[r.memberIdx]?.moves.push({ type: r.type, label: r.label })
+      }
+    }
+    if (gen !== covGen) return // 已有更新的渲染，丢弃本次结果
+    const offRows = teamOffense(offenseMembers).sort((x, y) => y.maxMult - x.maxMult)
+    const holes = offRows.filter((r) => r.maxMult <= 1)
+    const hasMoves = pickedMoves.length > 0
     covResultEl.innerHTML = `
+      <h3 class="calc-cov-title">打击面（进攻端）</h3>
+      ${
+        !hasMoves
+          ? '<p class="calc-note">先给队伍成员选招式，才能算打击面。</p>'
+          : `
+      ${holes.length > 0 ? `<div class="calc-result"><strong>打击漏洞：</strong>以下属性队伍打不出克制（最高只有 ×1 及以下）：${holes.map((r) => TYPE_ZH[r.defType] ?? r.defType).join('、')}。请补相应属性的招式。</div>` : '<div class="calc-result">全属性都能打出克制，打击面没有漏洞。</div>'}
+      <table class="calc-coverage-table">
+        <thead><tr><th>防守属性</th><th style="text-align:center">最高倍率</th><th>打出该倍率的招式</th></tr></thead>
+        <tbody>
+          ${offRows
+            .map(
+              (r) => `
+            <tr class="${r.maxMult <= 1 ? 'hole' : ''}">
+              <td>${typeIconDisc(r.defType)} ${esc(TYPE_ZH[r.defType] ?? r.defType)}</td>
+              <td class="mult">×${r.maxMult}</td>
+              <td>${r.bestMoves.length ? esc(r.bestMoves.join('、')) : '—'}</td>
+            </tr>`,
+            )
+            .join('')}
+        </tbody>
+      </table>`
+      }
+      <h3 class="calc-cov-title">联防（防守端）</h3>
       ${quad.length > 0 ? `<div class="calc-result"><strong>最高 ×4！</strong> 以下攻击属性能对队内某只造成 4 倍伤害：${quad.map((r) => `${TYPE_ZH[r.attackType] ?? r.attackType}（${esc(r.worstMembers.join('、'))}）`).join('、')}。请优先补联防。</div>` : '<div class="calc-result">没有 ×4 弱点，联防底子不错。</div>'}
       ${allWeak.length > 0 ? `<p class="calc-note" style="margin-top:8px">全队弱点（全员都被 ≥2 倍克制）：${allWeak.map((r) => TYPE_ZH[r.attackType] ?? r.attackType).join('、')}。</p>` : ''}
       <table class="calc-coverage-table">
@@ -883,7 +949,7 @@ export function mountCalculator(el: HTMLElement): void {
             .map(
               (r) => `
             <tr class="${r.maxMult >= 4 ? 'quad' : ''}">
-              <td><img class="calc-type-icon" src="${typeIcon(r.attackType)}" alt="${esc(TYPE_ZH[r.attackType] ?? r.attackType)}" loading="lazy" onerror="this.style.display='none'"> ${esc(TYPE_ZH[r.attackType] ?? r.attackType)}</td>
+              <td>${typeIconDisc(r.attackType)} ${esc(TYPE_ZH[r.attackType] ?? r.attackType)}</td>
               <td class="mult">×${r.maxMult}</td>
               <td>${esc(r.worstMembers.join('、'))}</td>
             </tr>`,

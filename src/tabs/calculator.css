@@ -387,10 +387,42 @@
   color: var(--danger);
 }
 
-.calc-type-icon {
-  width: 22px;
-  height: 22px;
+/* 属性图标底盘：宝冠军色底 + 白字形（方块圆角 18%，与相克表一致）。 */
+.calc-type-disc {
+  display: inline-flex;
+  flex: none;
+  border-radius: 18%;
+  align-items: center;
+  justify-content: center;
   vertical-align: middle;
+  box-shadow: inset 0 -2px 4px rgb(0 0 0 / 0.15);
+}
+
+.calc-type-disc img {
+  display: block;
+  object-fit: contain;
+}
+
+/* 盲点工具两块的标题（打击面 / 联防）。 */
+.calc-cov-title {
+  font-size: 15px;
+  font-weight: 800;
+  margin: 16px 0 8px;
+}
+
+.calc-cov-title:first-child {
+  margin-top: 4px;
+}
+
+/* 打击漏洞行：防守属性最高倍率 ≤1（打不出克制）。 */
+.calc-coverage-table tr.hole {
+  outline: 2px solid var(--danger);
+  outline-offset: -2px;
+  background: var(--brand-soft);
+}
+
+.calc-coverage-table tr.hole td.mult {
+  color: var(--danger);
 }
 
 .calc-team-grid {

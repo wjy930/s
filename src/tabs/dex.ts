@@ -44,11 +44,11 @@ function typeChip(typeEn: string): string {
   return `<span class="dex-type-chip"><img src="${typeIcon(typeEn)}" alt="${esc(zh)}" loading="lazy" onerror="this.style.display='none'">${esc(zh)}</span>`
 }
 
-/** 空间式属性徽标：常驻官方属性色底 + 深色字，中文名 + 倍率，无图标。 */
+/** 属性徽标：宝冠军色底 + 官方属性图标（OP.GG 白字形贴在色底盘上）+ 中文名 + 倍率。 */
 function typeBadge(typeEn: string, mult?: number): string {
   const zh = TYPE_ZH[typeEn] ?? typeEn
   const bg = TYPE_COLORS[typeEn] ?? '#888888'
-  return `<span class="dex-type-badge" style="background:${bg}">${esc(zh)}${mult !== undefined ? ` ×${mult}` : ''}</span>`
+  return `<span class="dex-type-badge" style="background:${bg}"><span class="dex-type-badge-icon" style="background:${bg}"><img src="${typeIcon(typeEn)}" width="11" height="11" alt="" loading="lazy" onerror="this.style.display='none'"></span>${esc(zh)}${mult !== undefined ? ` ×${mult}` : ''}</span>`
 }
 
 /** 世代图鉴号范围（PokeAPI 世代数据不直接给范围，按全国图鉴号固定值）。 */

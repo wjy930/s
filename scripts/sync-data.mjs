@@ -1332,6 +1332,32 @@ function hasCompletePoints(team) {
   )
 }
 
+/**
+ * 道具条款 + 物种条款（宝冠军规则，M-A 到 M-D 各规则都写明 Species + Item 条款）：
+ * 同一队伍里不能有两只宝可梦带相同道具，也不能有两只相同宝可梦。
+ * MetaPulse 有些队是按“每只最热门道具”拼出来的合成队（如三只带生命宝珠），
+ * 不是真有人这么打的，照原样展示会误导人（抄了去排位根本进不了战斗），直接剔除。
+ * 不同超级石是不同道具名，不会误伤；没带道具的成员不计入。
+ */
+function hasLegalItemsAndSpecies(team) {
+  if (!Array.isArray(team.members) || team.members.length !== 6) return false
+  const items = new Map()
+  const species = new Map()
+  for (const m of team.members) {
+    const item = (m.itemEn ?? '').trim()
+    if (item) {
+      items.set(item, (items.get(item) ?? 0) + 1)
+      if (items.get(item) >= 2) return false
+    }
+    const sp = (m.speciesEn ?? '').trim()
+    if (sp) {
+      species.set(sp, (species.get(sp) ?? 0) + 1)
+      if (species.get(sp) >= 2) return false
+    }
+  }
+  return true
+}
+
 // ---------------------------------------------------------------------------
 // 主流程
 // ---------------------------------------------------------------------------
@@ -1376,7 +1402,18 @@ console.log(
     .map(([s, n]) => `${s} ${n}`)
     .join(' / ')}），剩余 ${withPoints.length} 支`,
 )
-const allTeams = sortTeamsNewestFirst(withPoints)
+// 道具条款 + 物种条款：同一队伍里相同道具（或相同宝可梦）出现 2 次及以上就整支剔除。
+const droppedIllegal = {}
+for (const t of withPoints) {
+  if (!hasLegalItemsAndSpecies(t)) droppedIllegal[t.source] = (droppedIllegal[t.source] ?? 0) + 1
+}
+const legalTeams = withPoints.filter(hasLegalItemsAndSpecies)
+console.log(
+  `[sync-data] 剔除违反道具/物种条款的队伍 ${withPoints.length - legalTeams.length} 支（${Object.entries(droppedIllegal)
+    .map(([s, n]) => `${s} ${n}`)
+    .join(' / ')}），剩余 ${legalTeams.length} 支`,
+)
+const allTeams = sortTeamsNewestFirst(legalTeams)
 console.log(`[sync-data] 已按新规则/新赛季在前排好序（M-D 最先）`)
 
 // 汇总未找到中文译名的英文名（去重，供复核）。

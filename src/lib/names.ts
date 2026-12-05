@@ -5,13 +5,17 @@
  *  - src/data/seed/names.json（同步脚本生成）：上榜宝可梦 {slug, nameEn, nameZh, id}
  *  - src/data/seed/_zh-name-cache.json（同步脚本生成）：物种/道具/特性/性格/招式
  *    的中文名映射（slug → 中文名或 null），构建时已查过 PokeAPI。
- * 两者都以 ?url 方式打包为静态资源，离线可用。
+ *  - src/data/seed/all-species-names.json（scripts/gen-all-species-names.mjs 生成）：
+ *    全量宝可梦中文名 + 拼音（1025 个物种及全部形态 slug -> {zh, pinyin}），
+ *    联想搜索的中文名与拼音都以它为准；日常同步脚本不写这个文件。
+ * 三者都以 ?url 方式打包为静态资源，离线可用。
  * 种子里没有的名字才走 PokeAPI 实时查询，结果缓存在 localStorage。
  */
 
 import namesUrl from '../data/seed/names.json?url'
 import zhCacheUrl from '../data/seed/_zh-name-cache.json?url'
-import { importZhNames } from './pokeapi'
+import allSpeciesNamesUrl from '../data/seed/all-species-names.json?url'
+import { importPinyin, importZhNames } from './pokeapi'
 
 export interface RankedName {
   slug: string
@@ -79,6 +83,26 @@ export async function loadSeedNames(): Promise<void> {
     if (entry.nameZh) rankedZh[slug] = entry.nameZh
   }
   importZhNames(rankedZh)
+  // 全量中文名 + 拼音表（all-species-names.json）：覆盖全部 1025 个物种及形态，
+  // 联想搜索从此不再有只剩英文的宝可梦。只补缺失项，不覆盖已有值。
+  try {
+    const res = await fetch(allSpeciesNamesUrl)
+    if (res.ok) {
+      const data = (await res.json()) as {
+        names?: Record<string, { zh?: string; pinyin?: string }>
+      }
+      const zhPart: Record<string, string | null> = {}
+      const pyPart: Record<string, string> = {}
+      for (const [slug, v] of Object.entries(data.names ?? {})) {
+        if (v?.zh) zhPart[slug] = v.zh
+        if (v?.pinyin) pyPart[slug] = v.pinyin
+      }
+      importZhNames(zhPart)
+      importPinyin(pyPart)
+    }
+  } catch {
+    // 种子不可用时联想回落到原有映射
+  }
 }
 
 async function loadDict(): Promise<Record<NameKind, Record<string, string | null>>> {

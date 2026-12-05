@@ -254,6 +254,48 @@ export function teamCoverage(members: CoverageMember[]): CoverageRow[] {
 }
 
 /* ------------------------------------------------------------------ */
+/* 打击面（进攻端）：队伍招式对各防守属性的最高倍率                        */
+/* ------------------------------------------------------------------ */
+
+export interface OffenseMember {
+  nameZh: string
+  /** 已选招式：{ type（属性英文 slug）, label（展示名，中文优先） }。 */
+  moves: Array<{ type: string; label: string }>
+}
+
+export interface OffenseRow {
+  defType: string
+  /** 队伍招式对该防守属性能打出的最高倍率（0 = 全队招式都被免疫）。 */
+  maxMult: number
+  /** 打出该最高倍率的招式展示名（去重，最多列 3 个）。 */
+  bestMoves: string[]
+}
+
+/**
+ * 进攻端打击面：对 18 个防守属性，算队伍已选招式能打出的最高倍率。
+ * 最高只有 ×1 及以下的属性，就是整体队伍的打击漏洞（打不出克制）。
+ */
+export function teamOffense(members: OffenseMember[]): OffenseRow[] {
+  return TYPE_EN_LIST.map((def) => {
+    let max = 0
+    const best: string[] = []
+    for (const m of members) {
+      for (const mv of m.moves) {
+        const mult = typeEffectiveness(mv.type, [def])
+        if (mult > max) {
+          max = mult
+          best.length = 0
+          best.push(mv.label)
+        } else if (mult === max && mult > 0 && !best.includes(mv.label)) {
+          best.push(mv.label)
+        }
+      }
+    }
+    return { defType: def, maxMult: max, bestMoves: best.slice(0, 3) }
+  })
+}
+
+/* ------------------------------------------------------------------ */
 /* 招式合法性标注                                                         */
 /* ------------------------------------------------------------------ */
 

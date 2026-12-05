@@ -364,12 +364,31 @@
 .dex-type-badge {
   display: inline-flex;
   align-items: center;
+  gap: 4px;
   padding: 2px 8px;
   margin: 0 8px 6px 0;
   border-radius: 6px;
   font-size: 12px;
   font-weight: 700;
   color: #10131a;
+}
+
+/* 徽标里的属性图标：宝冠军方块底盘（与相克表一致，圆角 18%），白字形贴在上面。 */
+.dex-type-badge-icon {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  width: 16px;
+  height: 16px;
+  border-radius: 18%;
+  align-items: center;
+  justify-content: center;
+  box-shadow: inset 0 -2px 4px rgb(0 0 0 / 0.15);
+}
+
+.dex-type-badge-icon img {
+  display: block;
+  object-fit: contain;
 }
 
 .dex-teams-line {

@@ -12,6 +12,18 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.0.8',
+    notes: [
+      '图鉴详情页形态名全部汉化（米立龙等）',
+      '图鉴分类改成简体中文',
+      '弱点 / 抗性 / 免疫加上属性图标',
+      '宝可梦名联想补全中文名（再搜不到只剩英文的）',
+      '搜索支持拼音（输 mililong、xi 都能找到）',
+      '盲点计算拆成打击面和联防两块，属性图标带颜色',
+      '清掉 8 支违反道具条款的队伍（同一队不能带重复道具）',
+    ],
+  },
+  {
     version: '1.0.6',
     notes: [
       '留言板回来了（腾讯云开发）',

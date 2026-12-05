@@ -1,0 +1,5558 @@
+{
+  "generatedAt": "2026-12-05T01:24:59.431Z",
+  "speciesCount": 1025,
+  "names": {
+    "bulbasaur": {
+      "zh": "妙蛙种子",
+      "pinyin": "miao wa zhong zi"
+    },
+    "weedle": {
+      "zh": "独角虫",
+      "pinyin": "du jiao chong"
+    },
+    "kakuna": {
+      "zh": "铁壳蛹",
+      "pinyin": "tie ke yong"
+    },
+    "beedrill": {
+      "zh": "大针蜂",
+      "pinyin": "da zhen feng"
+    },
+    "beedrill-mega": {
+      "zh": "大针蜂",
+      "pinyin": "da zhen feng"
+    },
+    "pidgey": {
+      "zh": "波波",
+      "pinyin": "bo bo"
+    },
+    "pidgeotto": {
+      "zh": "比比鸟",
+      "pinyin": "bi bi niao"
+    },
+    "pidgeot": {
+      "zh": "大比鸟",
+      "pinyin": "da bi niao"
+    },
+    "pidgeot-mega": {
+      "zh": "大比鸟",
+      "pinyin": "da bi niao"
+    },
+    "rattata": {
+      "zh": "小拉达",
+      "pinyin": "xiao la da"
+    },
+    "rattata-alola": {
+      "zh": "小拉达",
+      "pinyin": "xiao la da"
+    },
+    "raticate": {
+      "zh": "拉达",
+      "pinyin": "la da"
+    },
+    "raticate-alola": {
+      "zh": "拉达",
+      "pinyin": "la da"
+    },
+    "raticate-totem-alola": {
+      "zh": "拉达",
+      "pinyin": "la da"
+    },
+    "spearow": {
+      "zh": "烈雀",
+      "pinyin": "lie que"
+    },
+    "charmander": {
+      "zh": "小火龙",
+      "pinyin": "xiao huo long"
+    },
+    "fearow": {
+      "zh": "大嘴雀",
+      "pinyin": "da zui que"
+    },
+    "charizard": {
+      "zh": "喷火龙",
+      "pinyin": "pen huo long"
+    },
+    "charizard-mega-x": {
+      "zh": "喷火龙",
+      "pinyin": "pen huo long"
+    },
+    "charizard-mega-y": {
+      "zh": "喷火龙",
+      "pinyin": "pen huo long"
+    },
+    "charizard-gmax": {
+      "zh": "喷火龙",
+      "pinyin": "pen huo long"
+    },
+    "ekans": {
+      "zh": "阿柏蛇",
+      "pinyin": "a bai she"
+    },
+    "arbok": {
+      "zh": "阿柏怪",
+      "pinyin": "a bai guai"
+    },
+    "squirtle": {
+      "zh": "杰尼龟",
+      "pinyin": "jie ni gui"
+    },
+    "venusaur": {
+      "zh": "妙蛙花",
+      "pinyin": "miao wa hua"
+    },
+    "venusaur-mega": {
+      "zh": "妙蛙花",
+      "pinyin": "miao wa hua"
+    },
+    "venusaur-gmax": {
+      "zh": "妙蛙花",
+      "pinyin": "miao wa hua"
+    },
+    "pikachu": {
+      "zh": "皮卡丘",
+      "pinyin": "pi ka qiu"
+    },
+    "pikachu-rock-star": {
+      "zh": "皮卡丘",
+      "pinyin": "pi ka qiu"
+    },
+    "pikachu-belle": {
+      "zh": "皮卡丘",
+      "pinyin": "pi ka qiu"
+    },
+    "pikachu-pop-star": {
+      "zh": "皮卡丘",
+      "pinyin": "pi ka qiu"
+    },
+    "pikachu-phd": {
+      "zh": "皮卡丘",
+      "pinyin": "pi ka qiu"
+    },
+    "pikachu-libre": {
+      "zh": "皮卡丘",
+      "pinyin": "pi ka qiu"
+    },
+    "pikachu-cosplay": {
+      "zh": "皮卡丘",
+      "pinyin": "pi ka qiu"
+    },
+    "pikachu-original-cap": {
+      "zh": "皮卡丘",
+      "pinyin": "pi ka qiu"
+    },
+    "pikachu-hoenn-cap": {
+      "zh": "皮卡丘",
+      "pinyin": "pi ka qiu"
+    },
+    "pikachu-sinnoh-cap": {
+      "zh": "皮卡丘",
+      "pinyin": "pi ka qiu"
+    },
+    "pikachu-unova-cap": {
+      "zh": "皮卡丘",
+      "pinyin": "pi ka qiu"
+    },
+    "pikachu-kalos-cap": {
+      "zh": "皮卡丘",
+      "pinyin": "pi ka qiu"
+    },
+    "pikachu-alola-cap": {
+      "zh": "皮卡丘",
+      "pinyin": "pi ka qiu"
+    },
+    "pikachu-partner-cap": {
+      "zh": "皮卡丘",
+      "pinyin": "pi ka qiu"
+    },
+    "pikachu-starter": {
+      "zh": "皮卡丘",
+      "pinyin": "pi ka qiu"
+    },
+    "pikachu-world-cap": {
+      "zh": "皮卡丘",
+      "pinyin": "pi ka qiu"
+    },
+    "pikachu-gmax": {
+      "zh": "皮卡丘",
+      "pinyin": "pi ka qiu"
+    },
+    "charmeleon": {
+      "zh": "火恐龙",
+      "pinyin": "huo kong long"
+    },
+    "raichu": {
+      "zh": "雷丘",
+      "pinyin": "lei qiu"
+    },
+    "raichu-alola": {
+      "zh": "雷丘",
+      "pinyin": "lei qiu"
+    },
+    "raichu-mega-x": {
+      "zh": "雷丘",
+      "pinyin": "lei qiu"
+    },
+    "raichu-mega-y": {
+      "zh": "雷丘",
+      "pinyin": "lei qiu"
+    },
+    "wartortle": {
+      "zh": "卡咪龟",
+      "pinyin": "ka mi gui"
+    },
+    "sandslash": {
+      "zh": "穿山王",
+      "pinyin": "chuan shan wang"
+    },
+    "sandslash-alola": {
+      "zh": "穿山王",
+      "pinyin": "chuan shan wang"
+    },
+    "nidoran-f": {
+      "zh": "尼多兰",
+      "pinyin": "ni duo lan"
+    },
+    "nidorina": {
+      "zh": "尼多娜",
+      "pinyin": "ni duo na"
+    },
+    "caterpie": {
+      "zh": "绿毛虫",
+      "pinyin": "lü mao chong"
+    },
+    "metapod": {
+      "zh": "铁甲蛹",
+      "pinyin": "tie jia yong"
+    },
+    "nidoran-m": {
+      "zh": "尼多朗",
+      "pinyin": "ni duo lang"
+    },
+    "nidoqueen": {
+      "zh": "尼多后",
+      "pinyin": "ni duo hou"
+    },
+    "nidorino": {
+      "zh": "尼多力诺",
+      "pinyin": "ni duo li nuo"
+    },
+    "clefairy": {
+      "zh": "皮皮",
+      "pinyin": "pi pi"
+    },
+    "sandshrew": {
+      "zh": "穿山鼠",
+      "pinyin": "chuan shan shu"
+    },
+    "sandshrew-alola": {
+      "zh": "穿山鼠",
+      "pinyin": "chuan shan shu"
+    },
+    "butterfree": {
+      "zh": "巴大蝶",
+      "pinyin": "ba da die"
+    },
+    "butterfree-gmax": {
+      "zh": "巴大蝶",
+      "pinyin": "ba da die"
+    },
+    "jigglypuff": {
+      "zh": "胖丁",
+      "pinyin": "pang ding"
+    },
+    "ninetales": {
+      "zh": "九尾",
+      "pinyin": "jiu wei"
+    },
+    "ninetales-alola": {
+      "zh": "九尾",
+      "pinyin": "jiu wei"
+    },
+    "clefable": {
+      "zh": "皮可西",
+      "pinyin": "pi ke xi"
+    },
+    "clefable-mega": {
+      "zh": "皮可西",
+      "pinyin": "pi ke xi"
+    },
+    "nidoking": {
+      "zh": "尼多王",
+      "pinyin": "ni duo wang"
+    },
+    "zubat": {
+      "zh": "超音蝠",
+      "pinyin": "chao yin fu"
+    },
+    "golbat": {
+      "zh": "大嘴蝠",
+      "pinyin": "da zui fu"
+    },
+    "wigglytuff": {
+      "zh": "胖可丁",
+      "pinyin": "pang ke ding"
+    },
+    "vulpix": {
+      "zh": "六尾",
+      "pinyin": "liu wei"
+    },
+    "vulpix-alola": {
+      "zh": "六尾",
+      "pinyin": "liu wei"
+    },
+    "vileplume": {
+      "zh": "霸王花",
+      "pinyin": "ba wang hua"
+    },
+    "oddish": {
+      "zh": "走路草",
+      "pinyin": "zou lu cao"
+    },
+    "ivysaur": {
+      "zh": "妙蛙草",
+      "pinyin": "miao wa cao"
+    },
+    "diglett": {
+      "zh": "地鼠",
+      "pinyin": "di shu"
+    },
+    "diglett-alola": {
+      "zh": "地鼠",
+      "pinyin": "di shu"
+    },
+    "parasect": {
+      "zh": "派拉斯特",
+      "pinyin": "pai la si te"
+    },
+    "paras": {
+      "zh": "派拉斯",
+      "pinyin": "pai la si"
+    },
+    "blastoise": {
+      "zh": "水箭龟",
+      "pinyin": "shui jian gui"
+    },
+    "blastoise-mega": {
+      "zh": "水箭龟",
+      "pinyin": "shui jian gui"
+    },
+    "blastoise-gmax": {
+      "zh": "水箭龟",
+      "pinyin": "shui jian gui"
+    },
+    "persian": {
+      "zh": "猫老大",
+      "pinyin": "mao lao da"
+    },
+    "persian-alola": {
+      "zh": "猫老大",
+      "pinyin": "mao lao da"
+    },
+    "dugtrio": {
+      "zh": "三地鼠",
+      "pinyin": "san di shu"
+    },
+    "dugtrio-alola": {
+      "zh": "三地鼠",
+      "pinyin": "san di shu"
+    },
+    "venonat": {
+      "zh": "毛球",
+      "pinyin": "mao qiu"
+    },
+    "gloom": {
+      "zh": "臭臭花",
+      "pinyin": "chou chou hua"
+    },
+    "venomoth": {
+      "zh": "摩鲁蛾",
+      "pinyin": "mo lu e"
+    },
+    "mankey": {
+      "zh": "猴怪",
+      "pinyin": "hou guai"
+    },
+    "psyduck": {
+      "zh": "可达鸭",
+      "pinyin": "ke da ya"
+    },
+    "poliwag": {
+      "zh": "蚊香蝌蚪",
+      "pinyin": "wen xiang ke dou"
+    },
+    "meowth": {
+      "zh": "喵喵",
+      "pinyin": "miao miao"
+    },
+    "meowth-alola": {
+      "zh": "喵喵",
+      "pinyin": "miao miao"
+    },
+    "meowth-galar": {
+      "zh": "喵喵",
+      "pinyin": "miao miao"
+    },
+    "meowth-gmax": {
+      "zh": "喵喵",
+      "pinyin": "miao miao"
+    },
+    "primeape": {
+      "zh": "火暴猴",
+      "pinyin": "huo bao hou"
+    },
+    "growlithe": {
+      "zh": "卡蒂狗",
+      "pinyin": "ka di gou"
+    },
+    "growlithe-hisui": {
+      "zh": "卡蒂狗",
+      "pinyin": "ka di gou"
+    },
+    "poliwrath": {
+      "zh": "蚊香泳士",
+      "pinyin": "wen xiang yong shi"
+    },
+    "kadabra": {
+      "zh": "勇基拉",
+      "pinyin": "yong ji la"
+    },
+    "machoke": {
+      "zh": "豪力",
+      "pinyin": "hao li"
+    },
+    "alakazam": {
+      "zh": "胡地",
+      "pinyin": "hu di"
+    },
+    "alakazam-mega": {
+      "zh": "胡地",
+      "pinyin": "hu di"
+    },
+    "poliwhirl": {
+      "zh": "蚊香君",
+      "pinyin": "wen xiang jun"
+    },
+    "golduck": {
+      "zh": "哥达鸭",
+      "pinyin": "ge da ya"
+    },
+    "arcanine": {
+      "zh": "风速狗",
+      "pinyin": "feng su gou"
+    },
+    "arcanine-hisui": {
+      "zh": "风速狗",
+      "pinyin": "feng su gou"
+    },
+    "machop": {
+      "zh": "腕力",
+      "pinyin": "wan li"
+    },
+    "tentacruel": {
+      "zh": "毒刺水母",
+      "pinyin": "du ci shui mu"
+    },
+    "victreebel": {
+      "zh": "大食花",
+      "pinyin": "da shi hua"
+    },
+    "victreebel-mega": {
+      "zh": "大食花",
+      "pinyin": "da shi hua"
+    },
+    "abra": {
+      "zh": "凯西",
+      "pinyin": "kai xi"
+    },
+    "geodude": {
+      "zh": "小拳石",
+      "pinyin": "xiao quan shi"
+    },
+    "geodude-alola": {
+      "zh": "小拳石",
+      "pinyin": "xiao quan shi"
+    },
+    "tentacool": {
+      "zh": "玛瑙水母",
+      "pinyin": "ma nao shui mu"
+    },
+    "weepinbell": {
+      "zh": "口呆花",
+      "pinyin": "kou dai hua"
+    },
+    "bellsprout": {
+      "zh": "喇叭芽",
+      "pinyin": "la ba ya"
+    },
+    "machamp": {
+      "zh": "怪力",
+      "pinyin": "guai li"
+    },
+    "machamp-gmax": {
+      "zh": "怪力",
+      "pinyin": "guai li"
+    },
+    "slowpoke": {
+      "zh": "呆呆兽",
+      "pinyin": "dai dai shou"
+    },
+    "slowpoke-galar": {
+      "zh": "呆呆兽",
+      "pinyin": "dai dai shou"
+    },
+    "graveler": {
+      "zh": "隆隆石",
+      "pinyin": "long long shi"
+    },
+    "graveler-alola": {
+      "zh": "隆隆石",
+      "pinyin": "long long shi"
+    },
+    "slowbro": {
+      "zh": "呆壳兽",
+      "pinyin": "dai ke shou"
+    },
+    "slowbro-mega": {
+      "zh": "呆壳兽",
+      "pinyin": "dai ke shou"
+    },
+    "slowbro-galar": {
+      "zh": "呆壳兽",
+      "pinyin": "dai ke shou"
+    },
+    "rapidash": {
+      "zh": "烈焰马",
+      "pinyin": "lie yan ma"
+    },
+    "rapidash-galar": {
+      "zh": "烈焰马",
+      "pinyin": "lie yan ma"
+    },
+    "ponyta": {
+      "zh": "小火马",
+      "pinyin": "xiao huo ma"
+    },
+    "ponyta-galar": {
+      "zh": "小火马",
+      "pinyin": "xiao huo ma"
+    },
+    "magneton": {
+      "zh": "三合一磁怪",
+      "pinyin": "san he yi ci guai"
+    },
+    "golem": {
+      "zh": "隆隆岩",
+      "pinyin": "long long yan"
+    },
+    "golem-alola": {
+      "zh": "隆隆岩",
+      "pinyin": "long long yan"
+    },
+    "doduo": {
+      "zh": "嘟嘟",
+      "pinyin": "du du"
+    },
+    "seel": {
+      "zh": "小海狮",
+      "pinyin": "xiao hai shi"
+    },
+    "farfetchd": {
+      "zh": "大葱鸭",
+      "pinyin": "da cong ya"
+    },
+    "farfetchd-galar": {
+      "zh": "大葱鸭",
+      "pinyin": "da cong ya"
+    },
+    "muk": {
+      "zh": "臭臭泥",
+      "pinyin": "chou chou ni"
+    },
+    "muk-alola": {
+      "zh": "臭臭泥",
+      "pinyin": "chou chou ni"
+    },
+    "dodrio": {
+      "zh": "嘟嘟利",
+      "pinyin": "du du li"
+    },
+    "grimer": {
+      "zh": "臭泥",
+      "pinyin": "chou ni"
+    },
+    "grimer-alola": {
+      "zh": "臭泥",
+      "pinyin": "chou ni"
+    },
+    "onix": {
+      "zh": "大岩蛇",
+      "pinyin": "da yan she"
+    },
+    "dewgong": {
+      "zh": "白海狮",
+      "pinyin": "bai hai shi"
+    },
+    "haunter": {
+      "zh": "鬼斯通",
+      "pinyin": "gui si tong"
+    },
+    "gengar": {
+      "zh": "耿鬼",
+      "pinyin": "geng gui"
+    },
+    "gengar-mega": {
+      "zh": "耿鬼",
+      "pinyin": "geng gui"
+    },
+    "gengar-gmax": {
+      "zh": "耿鬼",
+      "pinyin": "geng gui"
+    },
+    "hypno": {
+      "zh": "引梦貘人",
+      "pinyin": "yin meng mo ren"
+    },
+    "shellder": {
+      "zh": "大舌贝",
+      "pinyin": "da she bei"
+    },
+    "magnemite": {
+      "zh": "小磁怪",
+      "pinyin": "xiao ci guai"
+    },
+    "voltorb": {
+      "zh": "霹雳电球",
+      "pinyin": "pi li dian qiu"
+    },
+    "voltorb-hisui": {
+      "zh": "霹雳电球",
+      "pinyin": "pi li dian qiu"
+    },
+    "krabby": {
+      "zh": "大钳蟹",
+      "pinyin": "da qian xie"
+    },
+    "exeggutor": {
+      "zh": "椰蛋树",
+      "pinyin": "ye dan shu"
+    },
+    "exeggutor-alola": {
+      "zh": "椰蛋树",
+      "pinyin": "ye dan shu"
+    },
+    "exeggcute": {
+      "zh": "蛋蛋",
+      "pinyin": "dan dan"
+    },
+    "cloyster": {
+      "zh": "刺甲贝",
+      "pinyin": "ci jia bei"
+    },
+    "hitmonchan": {
+      "zh": "快拳郎",
+      "pinyin": "kuai quan lang"
+    },
+    "drowzee": {
+      "zh": "催眠貘",
+      "pinyin": "cui mian mo"
+    },
+    "electrode": {
+      "zh": "顽皮雷弹",
+      "pinyin": "wan pi lei tan"
+    },
+    "electrode-hisui": {
+      "zh": "顽皮雷弹",
+      "pinyin": "wan pi lei tan"
+    },
+    "gastly": {
+      "zh": "鬼斯",
+      "pinyin": "gui si"
+    },
+    "cubone": {
+      "zh": "卡拉卡拉",
+      "pinyin": "ka la ka la"
+    },
+    "kingler": {
+      "zh": "巨钳蟹",
+      "pinyin": "ju qian xie"
+    },
+    "kingler-gmax": {
+      "zh": "巨钳蟹",
+      "pinyin": "ju qian xie"
+    },
+    "rhyhorn": {
+      "zh": "独角犀牛",
+      "pinyin": "du jiao xi niu"
+    },
+    "lickitung": {
+      "zh": "大舌头",
+      "pinyin": "da she tou"
+    },
+    "weezing": {
+      "zh": "双弹瓦斯",
+      "pinyin": "shuang tan wa si"
+    },
+    "weezing-galar": {
+      "zh": "双弹瓦斯",
+      "pinyin": "shuang tan wa si"
+    },
+    "koffing": {
+      "zh": "瓦斯弹",
+      "pinyin": "wa si tan"
+    },
+    "marowak": {
+      "zh": "嘎啦嘎啦",
+      "pinyin": "ga la ga la"
+    },
+    "marowak-alola": {
+      "zh": "嘎啦嘎啦",
+      "pinyin": "ga la ga la"
+    },
+    "marowak-totem": {
+      "zh": "嘎啦嘎啦",
+      "pinyin": "ga la ga la"
+    },
+    "hitmonlee": {
+      "zh": "飞腿郎",
+      "pinyin": "fei tui lang"
+    },
+    "horsea": {
+      "zh": "墨海马",
+      "pinyin": "mo hai ma"
+    },
+    "goldeen": {
+      "zh": "角金鱼",
+      "pinyin": "jiao jin yu"
+    },
+    "kangaskhan": {
+      "zh": "袋兽",
+      "pinyin": "dai shou"
+    },
+    "kangaskhan-mega": {
+      "zh": "袋兽",
+      "pinyin": "dai shou"
+    },
+    "seadra": {
+      "zh": "海刺龙",
+      "pinyin": "hai ci long"
+    },
+    "chansey": {
+      "zh": "吉利蛋",
+      "pinyin": "ji li dan"
+    },
+    "staryu": {
+      "zh": "海星星",
+      "pinyin": "hai xing xing"
+    },
+    "tangela": {
+      "zh": "蔓藤怪",
+      "pinyin": "man teng guai"
+    },
+    "rhydon": {
+      "zh": "钻角犀兽",
+      "pinyin": "zuan jiao xi shou"
+    },
+    "starmie": {
+      "zh": "宝石海星",
+      "pinyin": "bao shi hai xing"
+    },
+    "starmie-mega": {
+      "zh": "宝石海星",
+      "pinyin": "bao shi hai xing"
+    },
+    "seaking": {
+      "zh": "金鱼王",
+      "pinyin": "jin yu wang"
+    },
+    "electabuzz": {
+      "zh": "电击兽",
+      "pinyin": "dian ji shou"
+    },
+    "jynx": {
+      "zh": "迷唇姐",
+      "pinyin": "mi chun jie"
+    },
+    "mr-mime": {
+      "zh": "魔墙人偶",
+      "pinyin": "mo qiang ren ou"
+    },
+    "mr-mime-galar": {
+      "zh": "魔墙人偶",
+      "pinyin": "mo qiang ren ou"
+    },
+    "pinsir": {
+      "zh": "凯罗斯",
+      "pinyin": "kai luo si"
+    },
+    "pinsir-mega": {
+      "zh": "凯罗斯",
+      "pinyin": "kai luo si"
+    },
+    "vaporeon": {
+      "zh": "水伊布",
+      "pinyin": "shui yi bu"
+    },
+    "ditto": {
+      "zh": "百变怪",
+      "pinyin": "bai bian guai"
+    },
+    "magmar": {
+      "zh": "鸭嘴火兽",
+      "pinyin": "ya zui huo shou"
+    },
+    "jolteon": {
+      "zh": "雷伊布",
+      "pinyin": "lei yi bu"
+    },
+    "eevee": {
+      "zh": "伊布",
+      "pinyin": "yi bu"
+    },
+    "eevee-starter": {
+      "zh": "伊布",
+      "pinyin": "yi bu"
+    },
+    "eevee-gmax": {
+      "zh": "伊布",
+      "pinyin": "yi bu"
+    },
+    "magikarp": {
+      "zh": "鲤鱼王",
+      "pinyin": "li yu wang"
+    },
+    "scyther": {
+      "zh": "飞天螳螂",
+      "pinyin": "fei tian tang lang"
+    },
+    "tauros": {
+      "zh": "肯泰罗",
+      "pinyin": "ken tai luo"
+    },
+    "tauros-paldea-combat-breed": {
+      "zh": "肯泰罗",
+      "pinyin": "ken tai luo"
+    },
+    "tauros-paldea-blaze-breed": {
+      "zh": "肯泰罗",
+      "pinyin": "ken tai luo"
+    },
+    "tauros-paldea-aqua-breed": {
+      "zh": "肯泰罗",
+      "pinyin": "ken tai luo"
+    },
+    "lapras": {
+      "zh": "拉普拉斯",
+      "pinyin": "la pu la si"
+    },
+    "lapras-gmax": {
+      "zh": "拉普拉斯",
+      "pinyin": "la pu la si"
+    },
+    "omanyte": {
+      "zh": "菊石兽",
+      "pinyin": "ju shi shou"
+    },
+    "gyarados": {
+      "zh": "暴鲤龙",
+      "pinyin": "bao li long"
+    },
+    "gyarados-mega": {
+      "zh": "暴鲤龙",
+      "pinyin": "bao li long"
+    },
+    "aerodactyl": {
+      "zh": "化石翼龙",
+      "pinyin": "hua shi yi long"
+    },
+    "aerodactyl-mega": {
+      "zh": "化石翼龙",
+      "pinyin": "hua shi yi long"
+    },
+    "omastar": {
+      "zh": "多刺菊石兽",
+      "pinyin": "duo ci ju shi shou"
+    },
+    "porygon": {
+      "zh": "多边兽",
+      "pinyin": "duo bian shou"
+    },
+    "kabutops": {
+      "zh": "镰刀盔",
+      "pinyin": "lian dao kui"
+    },
+    "flareon": {
+      "zh": "火伊布",
+      "pinyin": "huo yi bu"
+    },
+    "dratini": {
+      "zh": "迷你龙",
+      "pinyin": "mi ni long"
+    },
+    "kabuto": {
+      "zh": "化石盔",
+      "pinyin": "hua shi kui"
+    },
+    "snorlax": {
+      "zh": "卡比兽",
+      "pinyin": "ka bi shou"
+    },
+    "snorlax-gmax": {
+      "zh": "卡比兽",
+      "pinyin": "ka bi shou"
+    },
+    "zapdos": {
+      "zh": "闪电鸟",
+      "pinyin": "shan dian niao"
+    },
+    "zapdos-galar": {
+      "zh": "闪电鸟",
+      "pinyin": "shan dian niao"
+    },
+    "dragonite": {
+      "zh": "快龙",
+      "pinyin": "kuai long"
+    },
+    "dragonite-mega": {
+      "zh": "快龙",
+      "pinyin": "kuai long"
+    },
+    "chikorita": {
+      "zh": "菊草叶",
+      "pinyin": "ju cao ye"
+    },
+    "mewtwo": {
+      "zh": "超梦",
+      "pinyin": "chao meng"
+    },
+    "mewtwo-mega-x": {
+      "zh": "超梦",
+      "pinyin": "chao meng"
+    },
+    "mewtwo-mega-y": {
+      "zh": "超梦",
+      "pinyin": "chao meng"
+    },
+    "meganium": {
+      "zh": "大竺葵",
+      "pinyin": "da zhu kui"
+    },
+    "meganium-mega": {
+      "zh": "大竺葵",
+      "pinyin": "da zhu kui"
+    },
+    "mew": {
+      "zh": "梦幻",
+      "pinyin": "meng huan"
+    },
+    "moltres": {
+      "zh": "火焰鸟",
+      "pinyin": "huo yan niao"
+    },
+    "moltres-galar": {
+      "zh": "火焰鸟",
+      "pinyin": "huo yan niao"
+    },
+    "quilava": {
+      "zh": "火岩鼠",
+      "pinyin": "huo yan shu"
+    },
+    "dragonair": {
+      "zh": "哈克龙",
+      "pinyin": "ha ke long"
+    },
+    "typhlosion": {
+      "zh": "火暴兽",
+      "pinyin": "huo bao shou"
+    },
+    "typhlosion-hisui": {
+      "zh": "火暴兽",
+      "pinyin": "huo bao shou"
+    },
+    "articuno": {
+      "zh": "急冻鸟",
+      "pinyin": "ji dong niao"
+    },
+    "articuno-galar": {
+      "zh": "急冻鸟",
+      "pinyin": "ji dong niao"
+    },
+    "sentret": {
+      "zh": "尾立",
+      "pinyin": "wei li"
+    },
+    "bayleef": {
+      "zh": "月桂叶",
+      "pinyin": "yue gui ye"
+    },
+    "croconaw": {
+      "zh": "蓝鳄",
+      "pinyin": "lan e"
+    },
+    "feraligatr": {
+      "zh": "大力鳄",
+      "pinyin": "da li e"
+    },
+    "feraligatr-mega": {
+      "zh": "大力鳄",
+      "pinyin": "da li e"
+    },
+    "furret": {
+      "zh": "大尾立",
+      "pinyin": "da wei li"
+    },
+    "ariados": {
+      "zh": "阿利多斯",
+      "pinyin": "a li duo si"
+    },
+    "totodile": {
+      "zh": "小锯鳄",
+      "pinyin": "xiao ju e"
+    },
+    "cyndaquil": {
+      "zh": "火球鼠",
+      "pinyin": "huo qiu shu"
+    },
+    "ledyba": {
+      "zh": "芭瓢虫",
+      "pinyin": "ba piao chong"
+    },
+    "ledian": {
+      "zh": "安瓢虫",
+      "pinyin": "an piao chong"
+    },
+    "chinchou": {
+      "zh": "灯笼鱼",
+      "pinyin": "deng long yu"
+    },
+    "cleffa": {
+      "zh": "皮宝宝",
+      "pinyin": "pi bao bao"
+    },
+    "lanturn": {
+      "zh": "电灯怪",
+      "pinyin": "dian deng guai"
+    },
+    "hoothoot": {
+      "zh": "咕咕",
+      "pinyin": "gu gu"
+    },
+    "noctowl": {
+      "zh": "猫头夜鹰",
+      "pinyin": "mao tou ye ying"
+    },
+    "igglybuff": {
+      "zh": "宝宝丁",
+      "pinyin": "bao bao ding"
+    },
+    "spinarak": {
+      "zh": "圆丝蛛",
+      "pinyin": "yuan si zhu"
+    },
+    "togepi": {
+      "zh": "波克比",
+      "pinyin": "bo ke bi"
+    },
+    "pichu": {
+      "zh": "皮丘",
+      "pinyin": "pi qiu"
+    },
+    "togetic": {
+      "zh": "波克基古",
+      "pinyin": "bo ke ji gu"
+    },
+    "mareep": {
+      "zh": "咩利羊",
+      "pinyin": "mie li yang"
+    },
+    "crobat": {
+      "zh": "叉字蝠",
+      "pinyin": "cha zi fu"
+    },
+    "natu": {
+      "zh": "天然雀",
+      "pinyin": "tian ran que"
+    },
+    "marill": {
+      "zh": "玛力露",
+      "pinyin": "ma li lu"
+    },
+    "xatu": {
+      "zh": "天然鸟",
+      "pinyin": "tian ran niao"
+    },
+    "skiploom": {
+      "zh": "毽子花",
+      "pinyin": "jian zi hua"
+    },
+    "flaaffy": {
+      "zh": "茸茸羊",
+      "pinyin": "rong rong yang"
+    },
+    "sudowoodo": {
+      "zh": "树才怪",
+      "pinyin": "shu cai guai"
+    },
+    "ampharos": {
+      "zh": "电龙",
+      "pinyin": "dian long"
+    },
+    "ampharos-mega": {
+      "zh": "电龙",
+      "pinyin": "dian long"
+    },
+    "politoed": {
+      "zh": "蚊香蛙皇",
+      "pinyin": "wen xiang wa huang"
+    },
+    "sunkern": {
+      "zh": "向日种子",
+      "pinyin": "xiang ri zhong zi"
+    },
+    "bellossom": {
+      "zh": "美丽花",
+      "pinyin": "mei li hua"
+    },
+    "yanma": {
+      "zh": "蜻蜻蜓",
+      "pinyin": "qing qing ting"
+    },
+    "sunflora": {
+      "zh": "向日花怪",
+      "pinyin": "xiang ri hua guai"
+    },
+    "aipom": {
+      "zh": "长尾怪手",
+      "pinyin": "chang wei guai shou"
+    },
+    "hoppip": {
+      "zh": "毽子草",
+      "pinyin": "jian zi cao"
+    },
+    "azumarill": {
+      "zh": "玛力露丽",
+      "pinyin": "ma li lu li"
+    },
+    "jumpluff": {
+      "zh": "毽子棉",
+      "pinyin": "jian zi mian"
+    },
+    "misdreavus": {
+      "zh": "梦妖",
+      "pinyin": "meng yao"
+    },
+    "slowking": {
+      "zh": "呆呆王",
+      "pinyin": "dai dai wang"
+    },
+    "slowking-galar": {
+      "zh": "呆呆王",
+      "pinyin": "dai dai wang"
+    },
+    "wooper": {
+      "zh": "乌波",
+      "pinyin": "wu bo"
+    },
+    "wooper-paldea": {
+      "zh": "乌波",
+      "pinyin": "wu bo"
+    },
+    "quagsire": {
+      "zh": "沼王",
+      "pinyin": "zhao wang"
+    },
+    "umbreon": {
+      "zh": "月亮伊布",
+      "pinyin": "yue liang yi bu"
+    },
+    "unown": {
+      "zh": "未知图腾",
+      "pinyin": "wei zhi tu teng"
+    },
+    "dunsparce": {
+      "zh": "土龙弟弟",
+      "pinyin": "tu long di di"
+    },
+    "wobbuffet": {
+      "zh": "果然翁",
+      "pinyin": "guo ran weng"
+    },
+    "espeon": {
+      "zh": "太阳伊布",
+      "pinyin": "tai yang yi bu"
+    },
+    "murkrow": {
+      "zh": "黑暗鸦",
+      "pinyin": "hei an ya"
+    },
+    "steelix": {
+      "zh": "大钢蛇",
+      "pinyin": "da gang she"
+    },
+    "steelix-mega": {
+      "zh": "大钢蛇",
+      "pinyin": "da gang she"
+    },
+    "scizor": {
+      "zh": "巨钳螳螂",
+      "pinyin": "ju qian tang lang"
+    },
+    "scizor-mega": {
+      "zh": "巨钳螳螂",
+      "pinyin": "ju qian tang lang"
+    },
+    "girafarig": {
+      "zh": "麒麟奇",
+      "pinyin": "qi lin qi"
+    },
+    "forretress": {
+      "zh": "佛烈托斯",
+      "pinyin": "fo lie tuo si"
+    },
+    "gligar": {
+      "zh": "天蝎",
+      "pinyin": "tian xie"
+    },
+    "pineco": {
+      "zh": "榛果球",
+      "pinyin": "zhen guo qiu"
+    },
+    "granbull": {
+      "zh": "布鲁皇",
+      "pinyin": "bu lu huang"
+    },
+    "shuckle": {
+      "zh": "壶壶",
+      "pinyin": "hu hu"
+    },
+    "snubbull": {
+      "zh": "布鲁",
+      "pinyin": "bu lu"
+    },
+    "teddiursa": {
+      "zh": "熊宝宝",
+      "pinyin": "xiong bao bao"
+    },
+    "qwilfish": {
+      "zh": "千针鱼",
+      "pinyin": "qian zhen yu"
+    },
+    "qwilfish-hisui": {
+      "zh": "千针鱼",
+      "pinyin": "qian zhen yu"
+    },
+    "ursaring": {
+      "zh": "圈圈熊",
+      "pinyin": "quan quan xiong"
+    },
+    "slugma": {
+      "zh": "熔岩虫",
+      "pinyin": "rong yan chong"
+    },
+    "heracross": {
+      "zh": "赫拉克罗斯",
+      "pinyin": "he la ke luo si"
+    },
+    "heracross-mega": {
+      "zh": "赫拉克罗斯",
+      "pinyin": "he la ke luo si"
+    },
+    "sneasel": {
+      "zh": "狃拉",
+      "pinyin": "niu la"
+    },
+    "sneasel-hisui": {
+      "zh": "狃拉",
+      "pinyin": "niu la"
+    },
+    "delibird": {
+      "zh": "信使鸟",
+      "pinyin": "xin shi niao"
+    },
+    "swinub": {
+      "zh": "小山猪",
+      "pinyin": "xiao shan zhu"
+    },
+    "corsola": {
+      "zh": "太阳珊瑚",
+      "pinyin": "tai yang shan hu"
+    },
+    "corsola-galar": {
+      "zh": "太阳珊瑚",
+      "pinyin": "tai yang shan hu"
+    },
+    "remoraid": {
+      "zh": "铁炮鱼",
+      "pinyin": "tie pao yu"
+    },
+    "magcargo": {
+      "zh": "熔岩蜗牛",
+      "pinyin": "rong yan wo niu"
+    },
+    "octillery": {
+      "zh": "章鱼桶",
+      "pinyin": "zhang yu tong"
+    },
+    "piloswine": {
+      "zh": "长毛猪",
+      "pinyin": "chang mao zhu"
+    },
+    "mantine": {
+      "zh": "巨翅飞鱼",
+      "pinyin": "ju chi fei yu"
+    },
+    "phanpy": {
+      "zh": "小小象",
+      "pinyin": "xiao xiao xiang"
+    },
+    "houndour": {
+      "zh": "戴鲁比",
+      "pinyin": "dai lu bi"
+    },
+    "skarmory": {
+      "zh": "盔甲鸟",
+      "pinyin": "kui jia niao"
+    },
+    "skarmory-mega": {
+      "zh": "盔甲鸟",
+      "pinyin": "kui jia niao"
+    },
+    "smoochum": {
+      "zh": "迷唇娃",
+      "pinyin": "mi chun wa"
+    },
+    "houndoom": {
+      "zh": "黑鲁加",
+      "pinyin": "hei lu jia"
+    },
+    "houndoom-mega": {
+      "zh": "黑鲁加",
+      "pinyin": "hei lu jia"
+    },
+    "kingdra": {
+      "zh": "刺龙王",
+      "pinyin": "ci long wang"
+    },
+    "stantler": {
+      "zh": "惊角鹿",
+      "pinyin": "jing jiao lu"
+    },
+    "donphan": {
+      "zh": "顿甲",
+      "pinyin": "dun jia"
+    },
+    "porygon2": {
+      "zh": "多边兽２型",
+      "pinyin": "duo bian shou ２ xing"
+    },
+    "elekid": {
+      "zh": "电击怪",
+      "pinyin": "dian ji guai"
+    },
+    "tyrogue": {
+      "zh": "无畏小子",
+      "pinyin": "wu wei xiao zi"
+    },
+    "blissey": {
+      "zh": "幸福蛋",
+      "pinyin": "xing fu dan"
+    },
+    "smeargle": {
+      "zh": "图图犬",
+      "pinyin": "tu tu quan"
+    },
+    "miltank": {
+      "zh": "大奶罐",
+      "pinyin": "da nai guan"
+    },
+    "suicune": {
+      "zh": "水君",
+      "pinyin": "shui jun"
+    },
+    "pupitar": {
+      "zh": "沙基拉斯",
+      "pinyin": "sha ji la si"
+    },
+    "magby": {
+      "zh": "鸭嘴宝宝",
+      "pinyin": "ya zui bao bao"
+    },
+    "hitmontop": {
+      "zh": "战舞郎",
+      "pinyin": "zhan wu lang"
+    },
+    "lugia": {
+      "zh": "洛奇亚",
+      "pinyin": "luo qi ya"
+    },
+    "ho-oh": {
+      "zh": "凤王",
+      "pinyin": "feng wang"
+    },
+    "raikou": {
+      "zh": "雷公",
+      "pinyin": "lei gong"
+    },
+    "larvitar": {
+      "zh": "幼基拉斯",
+      "pinyin": "you ji la si"
+    },
+    "entei": {
+      "zh": "炎帝",
+      "pinyin": "yan di"
+    },
+    "treecko": {
+      "zh": "木守宫",
+      "pinyin": "mu shou gong"
+    },
+    "grovyle": {
+      "zh": "森林蜥蜴",
+      "pinyin": "sen lin xi yi"
+    },
+    "tyranitar": {
+      "zh": "班基拉斯",
+      "pinyin": "ban ji la si"
+    },
+    "tyranitar-mega": {
+      "zh": "班基拉斯",
+      "pinyin": "ban ji la si"
+    },
+    "mudkip": {
+      "zh": "水跃鱼",
+      "pinyin": "shui yue yu"
+    },
+    "celebi": {
+      "zh": "时拉比",
+      "pinyin": "shi la bi"
+    },
+    "blaziken": {
+      "zh": "火焰鸡",
+      "pinyin": "huo yan ji"
+    },
+    "blaziken-mega": {
+      "zh": "火焰鸡",
+      "pinyin": "huo yan ji"
+    },
+    "sceptile": {
+      "zh": "蜥蜴王",
+      "pinyin": "xi yi wang"
+    },
+    "sceptile-mega": {
+      "zh": "蜥蜴王",
+      "pinyin": "xi yi wang"
+    },
+    "torchic": {
+      "zh": "火稚鸡",
+      "pinyin": "huo zhi ji"
+    },
+    "zigzagoon": {
+      "zh": "蛇纹熊",
+      "pinyin": "she wen xiong"
+    },
+    "zigzagoon-galar": {
+      "zh": "蛇纹熊",
+      "pinyin": "she wen xiong"
+    },
+    "swampert": {
+      "zh": "巨沼怪",
+      "pinyin": "ju zhao guai"
+    },
+    "swampert-mega": {
+      "zh": "巨沼怪",
+      "pinyin": "ju zhao guai"
+    },
+    "wurmple": {
+      "zh": "刺尾虫",
+      "pinyin": "ci wei chong"
+    },
+    "mightyena": {
+      "zh": "大狼犬",
+      "pinyin": "da lang quan"
+    },
+    "linoone": {
+      "zh": "直冲熊",
+      "pinyin": "zhi chong xiong"
+    },
+    "linoone-galar": {
+      "zh": "直冲熊",
+      "pinyin": "zhi chong xiong"
+    },
+    "combusken": {
+      "zh": "力壮鸡",
+      "pinyin": "li zhuang ji"
+    },
+    "ludicolo": {
+      "zh": "乐天河童",
+      "pinyin": "le tian he tong"
+    },
+    "marshtomp": {
+      "zh": "沼跃鱼",
+      "pinyin": "zhao yue yu"
+    },
+    "dustox": {
+      "zh": "毒粉蛾",
+      "pinyin": "du fen e"
+    },
+    "poochyena": {
+      "zh": "土狼犬",
+      "pinyin": "tu lang quan"
+    },
+    "silcoon": {
+      "zh": "甲壳茧",
+      "pinyin": "jia qiao jian"
+    },
+    "cascoon": {
+      "zh": "盾甲茧",
+      "pinyin": "dun jia jian"
+    },
+    "lombre": {
+      "zh": "莲帽小童",
+      "pinyin": "lian mao xiao tong"
+    },
+    "taillow": {
+      "zh": "傲骨燕",
+      "pinyin": "ao gu yan"
+    },
+    "seedot": {
+      "zh": "橡实果",
+      "pinyin": "xiang shi guo"
+    },
+    "pelipper": {
+      "zh": "大嘴鸥",
+      "pinyin": "da zui ou"
+    },
+    "nuzleaf": {
+      "zh": "长鼻叶",
+      "pinyin": "chang bi ye"
+    },
+    "lotad": {
+      "zh": "莲叶童子",
+      "pinyin": "lian ye tong zi"
+    },
+    "surskit": {
+      "zh": "溜溜糖球",
+      "pinyin": "liu liu tang qiu"
+    },
+    "ralts": {
+      "zh": "拉鲁拉丝",
+      "pinyin": "la lu la si"
+    },
+    "kirlia": {
+      "zh": "奇鲁莉安",
+      "pinyin": "qi lu li an"
+    },
+    "beautifly": {
+      "zh": "狩猎凤蝶",
+      "pinyin": "shou lie feng die"
+    },
+    "swellow": {
+      "zh": "大王燕",
+      "pinyin": "da wang yan"
+    },
+    "wingull": {
+      "zh": "长翅鸥",
+      "pinyin": "chang chi ou"
+    },
+    "shroomish": {
+      "zh": "蘑蘑菇",
+      "pinyin": "mo mo gu"
+    },
+    "vigoroth": {
+      "zh": "过动猿",
+      "pinyin": "guo dong yuan"
+    },
+    "masquerain": {
+      "zh": "雨翅蛾",
+      "pinyin": "yu chi e"
+    },
+    "slaking": {
+      "zh": "请假王",
+      "pinyin": "qing jia wang"
+    },
+    "shiftry": {
+      "zh": "狡猾天狗",
+      "pinyin": "jiao hua tian gou"
+    },
+    "slakoth": {
+      "zh": "懒人獭",
+      "pinyin": "lan ren ta"
+    },
+    "nincada": {
+      "zh": "土居忍士",
+      "pinyin": "tu ju ren shi"
+    },
+    "gardevoir": {
+      "zh": "沙奈朵",
+      "pinyin": "sha nai duo"
+    },
+    "gardevoir-mega": {
+      "zh": "沙奈朵",
+      "pinyin": "sha nai duo"
+    },
+    "breloom": {
+      "zh": "斗笠菇",
+      "pinyin": "dou li gu"
+    },
+    "exploud": {
+      "zh": "爆音怪",
+      "pinyin": "bao yin guai"
+    },
+    "loudred": {
+      "zh": "吼爆弹",
+      "pinyin": "hou bao tan"
+    },
+    "ninjask": {
+      "zh": "铁面忍者",
+      "pinyin": "tie mian ren zhe"
+    },
+    "makuhita": {
+      "zh": "幕下力士",
+      "pinyin": "mu xia li shi"
+    },
+    "mawile": {
+      "zh": "大嘴娃",
+      "pinyin": "da zui wa"
+    },
+    "mawile-mega": {
+      "zh": "大嘴娃",
+      "pinyin": "da zui wa"
+    },
+    "hariyama": {
+      "zh": "铁掌力士",
+      "pinyin": "tie zhang li shi"
+    },
+    "shedinja": {
+      "zh": "脱壳忍者",
+      "pinyin": "tuo ke ren zhe"
+    },
+    "whismur": {
+      "zh": "咕妞妞",
+      "pinyin": "gu niu niu"
+    },
+    "skitty": {
+      "zh": "向尾喵",
+      "pinyin": "xiang wei miao"
+    },
+    "delcatty": {
+      "zh": "优雅猫",
+      "pinyin": "you ya mao"
+    },
+    "nosepass": {
+      "zh": "朝北鼻",
+      "pinyin": "chao bei bi"
+    },
+    "aggron": {
+      "zh": "波士可多拉",
+      "pinyin": "bo shi ke duo la"
+    },
+    "aggron-mega": {
+      "zh": "波士可多拉",
+      "pinyin": "bo shi ke duo la"
+    },
+    "azurill": {
+      "zh": "露力丽",
+      "pinyin": "lu li li"
+    },
+    "sableye": {
+      "zh": "勾魂眼",
+      "pinyin": "gou hun yan"
+    },
+    "sableye-mega": {
+      "zh": "勾魂眼",
+      "pinyin": "gou hun yan"
+    },
+    "medicham": {
+      "zh": "恰雷姆",
+      "pinyin": "qia lei mu"
+    },
+    "medicham-mega": {
+      "zh": "恰雷姆",
+      "pinyin": "qia lei mu"
+    },
+    "meditite": {
+      "zh": "玛沙那",
+      "pinyin": "ma sha na"
+    },
+    "aron": {
+      "zh": "可可多拉",
+      "pinyin": "ke ke duo la"
+    },
+    "manectric": {
+      "zh": "雷电兽",
+      "pinyin": "lei dian shou"
+    },
+    "manectric-mega": {
+      "zh": "雷电兽",
+      "pinyin": "lei dian shou"
+    },
+    "plusle": {
+      "zh": "正电拍拍",
+      "pinyin": "zheng dian pai pai"
+    },
+    "volbeat": {
+      "zh": "电萤虫",
+      "pinyin": "dian ying chong"
+    },
+    "lairon": {
+      "zh": "可多拉",
+      "pinyin": "ke duo la"
+    },
+    "illumise": {
+      "zh": "甜甜萤",
+      "pinyin": "tian tian ying"
+    },
+    "swalot": {
+      "zh": "吞食兽",
+      "pinyin": "tun shi shou"
+    },
+    "minun": {
+      "zh": "负电拍拍",
+      "pinyin": "fu dian pai pai"
+    },
+    "torkoal": {
+      "zh": "煤炭龟",
+      "pinyin": "mei tan gui"
+    },
+    "carvanha": {
+      "zh": "利牙鱼",
+      "pinyin": "li ya yu"
+    },
+    "wailmer": {
+      "zh": "吼吼鲸",
+      "pinyin": "hou hou jing"
+    },
+    "gulpin": {
+      "zh": "溶食兽",
+      "pinyin": "rong shi shou"
+    },
+    "electrike": {
+      "zh": "落雷兽",
+      "pinyin": "luo lei shou"
+    },
+    "sharpedo": {
+      "zh": "巨牙鲨",
+      "pinyin": "ju ya sha"
+    },
+    "sharpedo-mega": {
+      "zh": "巨牙鲨",
+      "pinyin": "ju ya sha"
+    },
+    "camerupt": {
+      "zh": "喷火驼",
+      "pinyin": "pen huo tuo"
+    },
+    "camerupt-mega": {
+      "zh": "喷火驼",
+      "pinyin": "pen huo tuo"
+    },
+    "spoink": {
+      "zh": "跳跳猪",
+      "pinyin": "tiao tiao zhu"
+    },
+    "wailord": {
+      "zh": "吼鲸王",
+      "pinyin": "hou jing wang"
+    },
+    "spinda": {
+      "zh": "晃晃斑",
+      "pinyin": "huang huang ban"
+    },
+    "roselia": {
+      "zh": "毒蔷薇",
+      "pinyin": "du qiang wei"
+    },
+    "vibrava": {
+      "zh": "超音波幼虫",
+      "pinyin": "chao yin bo you chong"
+    },
+    "numel": {
+      "zh": "呆火驼",
+      "pinyin": "dai huo tuo"
+    },
+    "trapinch": {
+      "zh": "大颚蚁",
+      "pinyin": "da e yi"
+    },
+    "cacturne": {
+      "zh": "梦歌仙人掌",
+      "pinyin": "meng ge xian ren zhang"
+    },
+    "grumpig": {
+      "zh": "噗噗猪",
+      "pinyin": "pu pu zhu"
+    },
+    "altaria": {
+      "zh": "七夕青鸟",
+      "pinyin": "qi xi qing niao"
+    },
+    "altaria-mega": {
+      "zh": "七夕青鸟",
+      "pinyin": "qi xi qing niao"
+    },
+    "flygon": {
+      "zh": "沙漠蜻蜓",
+      "pinyin": "sha mo qing ting"
+    },
+    "seviper": {
+      "zh": "饭匙蛇",
+      "pinyin": "fan chi she"
+    },
+    "cacnea": {
+      "zh": "刺球仙人掌",
+      "pinyin": "ci qiu xian ren zhang"
+    },
+    "zangoose": {
+      "zh": "猫鼬斩",
+      "pinyin": "mao you zhan"
+    },
+    "swablu": {
+      "zh": "青绵鸟",
+      "pinyin": "qing mian niao"
+    },
+    "solrock": {
+      "zh": "太阳岩",
+      "pinyin": "tai yang yan"
+    },
+    "barboach": {
+      "zh": "泥泥鳅",
+      "pinyin": "ni ni qiu"
+    },
+    "corphish": {
+      "zh": "龙虾小兵",
+      "pinyin": "long xia xiao bing"
+    },
+    "claydol": {
+      "zh": "念力土偶",
+      "pinyin": "nian li tu ou"
+    },
+    "lunatone": {
+      "zh": "月石",
+      "pinyin": "yue shi"
+    },
+    "kecleon": {
+      "zh": "变隐龙",
+      "pinyin": "bian yin long"
+    },
+    "castform": {
+      "zh": "飘浮泡泡",
+      "pinyin": "piao fu pao pao"
+    },
+    "castform-sunny": {
+      "zh": "飘浮泡泡",
+      "pinyin": "piao fu pao pao"
+    },
+    "castform-rainy": {
+      "zh": "飘浮泡泡",
+      "pinyin": "piao fu pao pao"
+    },
+    "castform-snowy": {
+      "zh": "飘浮泡泡",
+      "pinyin": "piao fu pao pao"
+    },
+    "whiscash": {
+      "zh": "鲶鱼王",
+      "pinyin": "nian yu wang"
+    },
+    "baltoy": {
+      "zh": "天秤偶",
+      "pinyin": "tian cheng ou"
+    },
+    "crawdaunt": {
+      "zh": "铁螯龙虾",
+      "pinyin": "tie ao long xia"
+    },
+    "armaldo": {
+      "zh": "太古盔甲",
+      "pinyin": "tai gu kui jia"
+    },
+    "milotic": {
+      "zh": "美纳斯",
+      "pinyin": "mei na si"
+    },
+    "cradily": {
+      "zh": "摇篮百合",
+      "pinyin": "yao lan bai he"
+    },
+    "feebas": {
+      "zh": "丑丑鱼",
+      "pinyin": "chou chou yu"
+    },
+    "anorith": {
+      "zh": "太古羽虫",
+      "pinyin": "tai gu yu chong"
+    },
+    "lileep": {
+      "zh": "触手百合",
+      "pinyin": "chu shou bai he"
+    },
+    "banette": {
+      "zh": "诅咒娃娃",
+      "pinyin": "zu zhou wa wa"
+    },
+    "banette-mega": {
+      "zh": "诅咒娃娃",
+      "pinyin": "zu zhou wa wa"
+    },
+    "wynaut": {
+      "zh": "小果然",
+      "pinyin": "xiao guo ran"
+    },
+    "dusclops": {
+      "zh": "彷徨夜灵",
+      "pinyin": "pang huang ye ling"
+    },
+    "duskull": {
+      "zh": "夜巡灵",
+      "pinyin": "ye xun ling"
+    },
+    "shuppet": {
+      "zh": "怨影娃娃",
+      "pinyin": "yuan ying wa wa"
+    },
+    "absol": {
+      "zh": "阿勃梭鲁",
+      "pinyin": "a bo suo lu"
+    },
+    "absol-mega": {
+      "zh": "阿勃梭鲁",
+      "pinyin": "a bo suo lu"
+    },
+    "absol-mega-z": {
+      "zh": "阿勃梭鲁",
+      "pinyin": "a bo suo lu"
+    },
+    "walrein": {
+      "zh": "帝牙海狮",
+      "pinyin": "di ya hai shi"
+    },
+    "sealeo": {
+      "zh": "海魔狮",
+      "pinyin": "hai mo shi"
+    },
+    "tropius": {
+      "zh": "热带龙",
+      "pinyin": "re dai long"
+    },
+    "clamperl": {
+      "zh": "珍珠贝",
+      "pinyin": "zhen zhu bei"
+    },
+    "glalie": {
+      "zh": "冰鬼护",
+      "pinyin": "bing gui hu"
+    },
+    "glalie-mega": {
+      "zh": "冰鬼护",
+      "pinyin": "bing gui hu"
+    },
+    "chimecho": {
+      "zh": "风铃铃",
+      "pinyin": "feng ling ling"
+    },
+    "chimecho-mega": {
+      "zh": "风铃铃",
+      "pinyin": "feng ling ling"
+    },
+    "huntail": {
+      "zh": "猎斑鱼",
+      "pinyin": "lie ban yu"
+    },
+    "gorebyss": {
+      "zh": "樱花鱼",
+      "pinyin": "ying hua yu"
+    },
+    "bagon": {
+      "zh": "宝贝龙",
+      "pinyin": "bao bei long"
+    },
+    "snorunt": {
+      "zh": "雪童子",
+      "pinyin": "xue tong zi"
+    },
+    "spheal": {
+      "zh": "海豹球",
+      "pinyin": "hai bao qiu"
+    },
+    "luvdisc": {
+      "zh": "爱心鱼",
+      "pinyin": "ai xin yu"
+    },
+    "shelgon": {
+      "zh": "甲壳龙",
+      "pinyin": "jia qiao long"
+    },
+    "beldum": {
+      "zh": "铁哑铃",
+      "pinyin": "tie ya ling"
+    },
+    "regice": {
+      "zh": "雷吉艾斯",
+      "pinyin": "lei ji ai si"
+    },
+    "metagross": {
+      "zh": "巨金怪",
+      "pinyin": "ju jin guai"
+    },
+    "metagross-mega": {
+      "zh": "巨金怪",
+      "pinyin": "ju jin guai"
+    },
+    "registeel": {
+      "zh": "雷吉斯奇鲁",
+      "pinyin": "lei ji si qi lu"
+    },
+    "relicanth": {
+      "zh": "古空棘鱼",
+      "pinyin": "gu kong ji yu"
+    },
+    "metang": {
+      "zh": "金属怪",
+      "pinyin": "jin shu guai"
+    },
+    "latios": {
+      "zh": "拉帝欧斯",
+      "pinyin": "la di ou si"
+    },
+    "latios-mega": {
+      "zh": "拉帝欧斯",
+      "pinyin": "la di ou si"
+    },
+    "salamence": {
+      "zh": "暴飞龙",
+      "pinyin": "bao fei long"
+    },
+    "salamence-mega": {
+      "zh": "暴飞龙",
+      "pinyin": "bao fei long"
+    },
+    "groudon": {
+      "zh": "固拉多",
+      "pinyin": "gu la duo"
+    },
+    "groudon-primal": {
+      "zh": "固拉多",
+      "pinyin": "gu la duo"
+    },
+    "latias": {
+      "zh": "拉帝亚斯",
+      "pinyin": "la di ya si"
+    },
+    "latias-mega": {
+      "zh": "拉帝亚斯",
+      "pinyin": "la di ya si"
+    },
+    "jirachi": {
+      "zh": "基拉祈",
+      "pinyin": "ji la qi"
+    },
+    "kyogre": {
+      "zh": "盖欧卡",
+      "pinyin": "gai ou ka"
+    },
+    "kyogre-primal": {
+      "zh": "盖欧卡",
+      "pinyin": "gai ou ka"
+    },
+    "turtwig": {
+      "zh": "草苗龟",
+      "pinyin": "cao miao gui"
+    },
+    "rayquaza": {
+      "zh": "烈空坐",
+      "pinyin": "lie kong zuo"
+    },
+    "rayquaza-mega": {
+      "zh": "烈空坐",
+      "pinyin": "lie kong zuo"
+    },
+    "deoxys": {
+      "zh": "代欧奇希斯",
+      "pinyin": "dai ou qi xi si"
+    },
+    "deoxys-normal": {
+      "zh": "代欧奇希斯",
+      "pinyin": "dai ou qi xi si"
+    },
+    "deoxys-attack": {
+      "zh": "代欧奇希斯",
+      "pinyin": "dai ou qi xi si"
+    },
+    "deoxys-defense": {
+      "zh": "代欧奇希斯",
+      "pinyin": "dai ou qi xi si"
+    },
+    "deoxys-speed": {
+      "zh": "代欧奇希斯",
+      "pinyin": "dai ou qi xi si"
+    },
+    "regirock": {
+      "zh": "雷吉洛克",
+      "pinyin": "lei ji luo ke"
+    },
+    "infernape": {
+      "zh": "烈焰猴",
+      "pinyin": "lie yan hou"
+    },
+    "starly": {
+      "zh": "姆克儿",
+      "pinyin": "mu ke er"
+    },
+    "torterra": {
+      "zh": "土台龟",
+      "pinyin": "tu tai gui"
+    },
+    "chimchar": {
+      "zh": "小火焰猴",
+      "pinyin": "xiao huo yan hou"
+    },
+    "prinplup": {
+      "zh": "波皇子",
+      "pinyin": "bo huang zi"
+    },
+    "bibarel": {
+      "zh": "大尾狸",
+      "pinyin": "da wei li"
+    },
+    "staraptor": {
+      "zh": "姆克鹰",
+      "pinyin": "mu ke ying"
+    },
+    "staraptor-mega": {
+      "zh": "姆克鹰",
+      "pinyin": "mu ke ying"
+    },
+    "monferno": {
+      "zh": "猛火猴",
+      "pinyin": "meng huo hou"
+    },
+    "empoleon": {
+      "zh": "帝王拿波",
+      "pinyin": "di wang na bo"
+    },
+    "staravia": {
+      "zh": "姆克鸟",
+      "pinyin": "mu ke niao"
+    },
+    "kricketot": {
+      "zh": "圆法师",
+      "pinyin": "yuan fa shi"
+    },
+    "piplup": {
+      "zh": "波加曼",
+      "pinyin": "bo jia man"
+    },
+    "luxray": {
+      "zh": "伦琴猫",
+      "pinyin": "lun qin mao"
+    },
+    "bidoof": {
+      "zh": "大牙狸",
+      "pinyin": "da ya li"
+    },
+    "luxio": {
+      "zh": "勒克猫",
+      "pinyin": "le ke mao"
+    },
+    "grotle": {
+      "zh": "树林龟",
+      "pinyin": "shu lin gui"
+    },
+    "shieldon": {
+      "zh": "盾甲龙",
+      "pinyin": "dun jia long"
+    },
+    "kricketune": {
+      "zh": "音箱蟀",
+      "pinyin": "yin xiang shuai"
+    },
+    "shinx": {
+      "zh": "小猫怪",
+      "pinyin": "xiao mao guai"
+    },
+    "budew": {
+      "zh": "含羞苞",
+      "pinyin": "han xiu bao"
+    },
+    "burmy": {
+      "zh": "结草儿",
+      "pinyin": "jie cao er"
+    },
+    "rampardos": {
+      "zh": "战槌龙",
+      "pinyin": "zhan chui long"
+    },
+    "mothim": {
+      "zh": "绅士蛾",
+      "pinyin": "shen shi e"
+    },
+    "roserade": {
+      "zh": "罗丝雷朵",
+      "pinyin": "luo si lei duo"
+    },
+    "combee": {
+      "zh": "三蜜蜂",
+      "pinyin": "san mi feng"
+    },
+    "cherubi": {
+      "zh": "樱花宝",
+      "pinyin": "ying hua bao"
+    },
+    "floatzel": {
+      "zh": "浮潜鼬",
+      "pinyin": "fu qian you"
+    },
+    "pachirisu": {
+      "zh": "帕奇利兹",
+      "pinyin": "pa qi li zi"
+    },
+    "wormadam": {
+      "zh": "结草贵妇",
+      "pinyin": "jie cao gui fu"
+    },
+    "wormadam-plant": {
+      "zh": "结草贵妇",
+      "pinyin": "jie cao gui fu"
+    },
+    "wormadam-sandy": {
+      "zh": "结草贵妇",
+      "pinyin": "jie cao gui fu"
+    },
+    "wormadam-trash": {
+      "zh": "结草贵妇",
+      "pinyin": "jie cao gui fu"
+    },
+    "bastiodon": {
+      "zh": "护城龙",
+      "pinyin": "hu cheng long"
+    },
+    "buizel": {
+      "zh": "泳圈鼬",
+      "pinyin": "yong quan you"
+    },
+    "cranidos": {
+      "zh": "头盖龙",
+      "pinyin": "tou gai long"
+    },
+    "vespiquen": {
+      "zh": "蜂女王",
+      "pinyin": "feng nü wang"
+    },
+    "drifloon": {
+      "zh": "飘飘球",
+      "pinyin": "piao piao qiu"
+    },
+    "gastrodon": {
+      "zh": "海兔兽",
+      "pinyin": "hai tu shou"
+    },
+    "cherrim": {
+      "zh": "樱花儿",
+      "pinyin": "ying hua er"
+    },
+    "shellos": {
+      "zh": "无壳海兔",
+      "pinyin": "wu ke hai tu"
+    },
+    "ambipom": {
+      "zh": "双尾怪手",
+      "pinyin": "shuang wei guai shou"
+    },
+    "drifblim": {
+      "zh": "随风球",
+      "pinyin": "sui feng qiu"
+    },
+    "buneary": {
+      "zh": "卷卷耳",
+      "pinyin": "juan juan er"
+    },
+    "chingling": {
+      "zh": "铃铛响",
+      "pinyin": "ling dang xiang"
+    },
+    "bronzong": {
+      "zh": "青铜钟",
+      "pinyin": "qing tong zhong"
+    },
+    "honchkrow": {
+      "zh": "乌鸦头头",
+      "pinyin": "wu ya tou tou"
+    },
+    "stunky": {
+      "zh": "臭鼬噗",
+      "pinyin": "chou you pu"
+    },
+    "skuntank": {
+      "zh": "坦克臭鼬",
+      "pinyin": "tan ke chou you"
+    },
+    "glameow": {
+      "zh": "魅力喵",
+      "pinyin": "mei li miao"
+    },
+    "bronzor": {
+      "zh": "铜镜怪",
+      "pinyin": "tong jing guai"
+    },
+    "lopunny": {
+      "zh": "长耳兔",
+      "pinyin": "chang er tu"
+    },
+    "lopunny-mega": {
+      "zh": "长耳兔",
+      "pinyin": "chang er tu"
+    },
+    "mismagius": {
+      "zh": "梦妖魔",
+      "pinyin": "meng yao mo"
+    },
+    "purugly": {
+      "zh": "东施喵",
+      "pinyin": "dong shi miao"
+    },
+    "chatot": {
+      "zh": "聒噪鸟",
+      "pinyin": "guo zao niao"
+    },
+    "bonsly": {
+      "zh": "盆才怪",
+      "pinyin": "pen cai guai"
+    },
+    "happiny": {
+      "zh": "小福蛋",
+      "pinyin": "xiao fu dan"
+    },
+    "hippowdon": {
+      "zh": "河马兽",
+      "pinyin": "he ma shou"
+    },
+    "spiritomb": {
+      "zh": "花岩怪",
+      "pinyin": "hua yan guai"
+    },
+    "gible": {
+      "zh": "圆陆鲨",
+      "pinyin": "yuan lu sha"
+    },
+    "mime-jr": {
+      "zh": "魔尼尼",
+      "pinyin": "mo ni ni"
+    },
+    "gabite": {
+      "zh": "尖牙陆鲨",
+      "pinyin": "jian ya lu sha"
+    },
+    "riolu": {
+      "zh": "利欧路",
+      "pinyin": "li ou lu"
+    },
+    "skorupi": {
+      "zh": "钳尾蝎",
+      "pinyin": "qian wei xie"
+    },
+    "garchomp": {
+      "zh": "烈咬陆鲨",
+      "pinyin": "lie yao lu sha"
+    },
+    "garchomp-mega": {
+      "zh": "烈咬陆鲨",
+      "pinyin": "lie yao lu sha"
+    },
+    "garchomp-mega-z": {
+      "zh": "烈咬陆鲨",
+      "pinyin": "lie yao lu sha"
+    },
+    "croagunk": {
+      "zh": "不良蛙",
+      "pinyin": "bu liang wa"
+    },
+    "munchlax": {
+      "zh": "小卡比兽",
+      "pinyin": "xiao ka bi shou"
+    },
+    "hippopotas": {
+      "zh": "沙河马",
+      "pinyin": "sha he ma"
+    },
+    "carnivine": {
+      "zh": "尖牙笼",
+      "pinyin": "jian ya long"
+    },
+    "lucario": {
+      "zh": "路卡利欧",
+      "pinyin": "lu ka li ou"
+    },
+    "lucario-mega": {
+      "zh": "路卡利欧",
+      "pinyin": "lu ka li ou"
+    },
+    "lucario-mega-z": {
+      "zh": "路卡利欧",
+      "pinyin": "lu ka li ou"
+    },
+    "drapion": {
+      "zh": "龙王蝎",
+      "pinyin": "long wang xie"
+    },
+    "lumineon": {
+      "zh": "霓虹鱼",
+      "pinyin": "ni hong yu"
+    },
+    "abomasnow": {
+      "zh": "暴雪王",
+      "pinyin": "bao xue wang"
+    },
+    "abomasnow-mega": {
+      "zh": "暴雪王",
+      "pinyin": "bao xue wang"
+    },
+    "snover": {
+      "zh": "雪笠怪",
+      "pinyin": "xue li guai"
+    },
+    "finneon": {
+      "zh": "荧光鱼",
+      "pinyin": "ying guang yu"
+    },
+    "mantyke": {
+      "zh": "小球飞鱼",
+      "pinyin": "xiao qiu fei yu"
+    },
+    "toxicroak": {
+      "zh": "毒骷蛙",
+      "pinyin": "du ku wa"
+    },
+    "tangrowth": {
+      "zh": "巨蔓藤",
+      "pinyin": "ju man teng"
+    },
+    "electivire": {
+      "zh": "电击魔兽",
+      "pinyin": "dian ji mo shou"
+    },
+    "togekiss": {
+      "zh": "波克基斯",
+      "pinyin": "bo ke ji si"
+    },
+    "magmortar": {
+      "zh": "鸭嘴炎兽",
+      "pinyin": "ya zui yan shou"
+    },
+    "yanmega": {
+      "zh": "远古巨蜓",
+      "pinyin": "yuan gu ju ting"
+    },
+    "weavile": {
+      "zh": "玛狃拉",
+      "pinyin": "ma niu la"
+    },
+    "magnezone": {
+      "zh": "自爆磁怪",
+      "pinyin": "zi bao ci guai"
+    },
+    "gallade": {
+      "zh": "艾路雷朵",
+      "pinyin": "ai lu lei duo"
+    },
+    "gallade-mega": {
+      "zh": "艾路雷朵",
+      "pinyin": "ai lu lei duo"
+    },
+    "rhyperior": {
+      "zh": "超甲狂犀",
+      "pinyin": "chao jia kuang xi"
+    },
+    "leafeon": {
+      "zh": "叶伊布",
+      "pinyin": "ye yi bu"
+    },
+    "gliscor": {
+      "zh": "天蝎王",
+      "pinyin": "tian xie wang"
+    },
+    "glaceon": {
+      "zh": "冰伊布",
+      "pinyin": "bing yi bu"
+    },
+    "porygon-z": {
+      "zh": "多边兽乙型",
+      "pinyin": "duo bian shou yi xing"
+    },
+    "probopass": {
+      "zh": "大朝北鼻",
+      "pinyin": "da chao bei bi"
+    },
+    "mamoswine": {
+      "zh": "象牙猪",
+      "pinyin": "xiang ya zhu"
+    },
+    "lickilicky": {
+      "zh": "大舌舔",
+      "pinyin": "da she tian"
+    },
+    "uxie": {
+      "zh": "由克希",
+      "pinyin": "you ke xi"
+    },
+    "dusknoir": {
+      "zh": "黑夜魔灵",
+      "pinyin": "hei ye mo ling"
+    },
+    "phione": {
+      "zh": "霏欧纳",
+      "pinyin": "fei ou na"
+    },
+    "azelf": {
+      "zh": "亚克诺姆",
+      "pinyin": "ya ke nuo mu"
+    },
+    "heatran": {
+      "zh": "席多蓝恩",
+      "pinyin": "xi duo lan en"
+    },
+    "heatran-mega": {
+      "zh": "席多蓝恩",
+      "pinyin": "xi duo lan en"
+    },
+    "giratina": {
+      "zh": "骑拉帝纳",
+      "pinyin": "qi la di na"
+    },
+    "giratina-altered": {
+      "zh": "骑拉帝纳",
+      "pinyin": "qi la di na"
+    },
+    "giratina-origin": {
+      "zh": "骑拉帝纳",
+      "pinyin": "qi la di na"
+    },
+    "mesprit": {
+      "zh": "艾姆利多",
+      "pinyin": "ai mu li duo"
+    },
+    "palkia": {
+      "zh": "帕路奇亚",
+      "pinyin": "pa lu qi ya"
+    },
+    "palkia-origin": {
+      "zh": "帕路奇亚",
+      "pinyin": "pa lu qi ya"
+    },
+    "dialga": {
+      "zh": "帝牙卢卡",
+      "pinyin": "di ya lu ka"
+    },
+    "dialga-origin": {
+      "zh": "帝牙卢卡",
+      "pinyin": "di ya lu ka"
+    },
+    "regigigas": {
+      "zh": "雷吉奇卡斯",
+      "pinyin": "lei ji qi ka si"
+    },
+    "froslass": {
+      "zh": "雪妖女",
+      "pinyin": "xue yao nü"
+    },
+    "froslass-mega": {
+      "zh": "雪妖女",
+      "pinyin": "xue yao nü"
+    },
+    "darkrai": {
+      "zh": "达克莱伊",
+      "pinyin": "da ke lai yi"
+    },
+    "darkrai-mega": {
+      "zh": "达克莱伊",
+      "pinyin": "da ke lai yi"
+    },
+    "rotom": {
+      "zh": "洛托姆",
+      "pinyin": "luo tuo mu"
+    },
+    "rotom-heat": {
+      "zh": "洛托姆",
+      "pinyin": "luo tuo mu"
+    },
+    "rotom-wash": {
+      "zh": "洛托姆",
+      "pinyin": "luo tuo mu"
+    },
+    "rotom-frost": {
+      "zh": "洛托姆",
+      "pinyin": "luo tuo mu"
+    },
+    "rotom-fan": {
+      "zh": "洛托姆",
+      "pinyin": "luo tuo mu"
+    },
+    "rotom-mow": {
+      "zh": "洛托姆",
+      "pinyin": "luo tuo mu"
+    },
+    "arceus": {
+      "zh": "阿尔宙斯",
+      "pinyin": "a er zhou si"
+    },
+    "manaphy": {
+      "zh": "玛纳霏",
+      "pinyin": "ma na fei"
+    },
+    "servine": {
+      "zh": "青藤蛇",
+      "pinyin": "qing teng she"
+    },
+    "cresselia": {
+      "zh": "克雷色利亚",
+      "pinyin": "ke lei se li ya"
+    },
+    "emboar": {
+      "zh": "炎武王",
+      "pinyin": "yan wu wang"
+    },
+    "emboar-mega": {
+      "zh": "炎武王",
+      "pinyin": "yan wu wang"
+    },
+    "shaymin": {
+      "zh": "谢米",
+      "pinyin": "xie mi"
+    },
+    "shaymin-land": {
+      "zh": "谢米",
+      "pinyin": "xie mi"
+    },
+    "shaymin-sky": {
+      "zh": "谢米",
+      "pinyin": "xie mi"
+    },
+    "tepig": {
+      "zh": "暖暖猪",
+      "pinyin": "nuan nuan zhu"
+    },
+    "serperior": {
+      "zh": "君主蛇",
+      "pinyin": "jun zhu she"
+    },
+    "dewott": {
+      "zh": "双刃丸",
+      "pinyin": "shuang ren wan"
+    },
+    "snivy": {
+      "zh": "藤藤蛇",
+      "pinyin": "teng teng she"
+    },
+    "victini": {
+      "zh": "比克提尼",
+      "pinyin": "bi ke ti ni"
+    },
+    "lillipup": {
+      "zh": "小约克",
+      "pinyin": "xiao yue ke"
+    },
+    "patrat": {
+      "zh": "探探鼠",
+      "pinyin": "tan tan shu"
+    },
+    "samurott": {
+      "zh": "大剑鬼",
+      "pinyin": "da jian gui"
+    },
+    "samurott-hisui": {
+      "zh": "大剑鬼",
+      "pinyin": "da jian gui"
+    },
+    "pignite": {
+      "zh": "炒炒猪",
+      "pinyin": "chao chao zhu"
+    },
+    "liepard": {
+      "zh": "酷豹",
+      "pinyin": "ku bao"
+    },
+    "oshawott": {
+      "zh": "水水獭",
+      "pinyin": "shui shui ta"
+    },
+    "purrloin": {
+      "zh": "扒手猫",
+      "pinyin": "pa shou mao"
+    },
+    "herdier": {
+      "zh": "哈约克",
+      "pinyin": "ha yue ke"
+    },
+    "stoutland": {
+      "zh": "长毛狗",
+      "pinyin": "chang mao gou"
+    },
+    "pansage": {
+      "zh": "花椰猴",
+      "pinyin": "hua ye hou"
+    },
+    "simisear": {
+      "zh": "爆香猿",
+      "pinyin": "bao xiang yuan"
+    },
+    "pansear": {
+      "zh": "爆香猴",
+      "pinyin": "bao xiang hou"
+    },
+    "panpour": {
+      "zh": "冷水猴",
+      "pinyin": "leng shui hou"
+    },
+    "watchog": {
+      "zh": "步哨鼠",
+      "pinyin": "bu shao shu"
+    },
+    "munna": {
+      "zh": "食梦梦",
+      "pinyin": "shi meng meng"
+    },
+    "simisage": {
+      "zh": "花椰猿",
+      "pinyin": "hua ye yuan"
+    },
+    "roggenrola": {
+      "zh": "石丸子",
+      "pinyin": "shi wan zi"
+    },
+    "pidove": {
+      "zh": "豆豆鸽",
+      "pinyin": "dou dou ge"
+    },
+    "simipour": {
+      "zh": "冷水猿",
+      "pinyin": "leng shui yuan"
+    },
+    "tranquill": {
+      "zh": "咕咕鸽",
+      "pinyin": "gu gu ge"
+    },
+    "unfezant": {
+      "zh": "高傲雉鸡",
+      "pinyin": "gao ao zhi ji"
+    },
+    "woobat": {
+      "zh": "滚滚蝙蝠",
+      "pinyin": "gun gun bian fu"
+    },
+    "blitzle": {
+      "zh": "斑斑马",
+      "pinyin": "ban ban ma"
+    },
+    "boldore": {
+      "zh": "地幔岩",
+      "pinyin": "di man yan"
+    },
+    "drilbur": {
+      "zh": "螺钉地鼠",
+      "pinyin": "luo ding di shu"
+    },
+    "zebstrika": {
+      "zh": "雷电斑马",
+      "pinyin": "lei dian ban ma"
+    },
+    "musharna": {
+      "zh": "梦梦蚀",
+      "pinyin": "meng meng shi"
+    },
+    "gurdurr": {
+      "zh": "铁骨土人",
+      "pinyin": "tie gu tu ren"
+    },
+    "seismitoad": {
+      "zh": "蟾蜍王",
+      "pinyin": "chan chu wang"
+    },
+    "swoobat": {
+      "zh": "心蝙蝠",
+      "pinyin": "xin bian fu"
+    },
+    "palpitoad": {
+      "zh": "蓝蟾蜍",
+      "pinyin": "lan chan chu"
+    },
+    "excadrill": {
+      "zh": "龙头地鼠",
+      "pinyin": "long tou di shu"
+    },
+    "excadrill-mega": {
+      "zh": "龙头地鼠",
+      "pinyin": "long tou di shu"
+    },
+    "timburr": {
+      "zh": "搬运小匠",
+      "pinyin": "ban yun xiao jiang"
+    },
+    "conkeldurr": {
+      "zh": "修建老匠",
+      "pinyin": "xiu jian lao jiang"
+    },
+    "throh": {
+      "zh": "投摔鬼",
+      "pinyin": "tou shuai gui"
+    },
+    "gigalith": {
+      "zh": "庞岩怪",
+      "pinyin": "pang yan guai"
+    },
+    "swadloon": {
+      "zh": "宝包茧",
+      "pinyin": "bao bao jian"
+    },
+    "sewaddle": {
+      "zh": "虫宝包",
+      "pinyin": "chong bao bao"
+    },
+    "tympole": {
+      "zh": "圆蝌蚪",
+      "pinyin": "yuan ke dou"
+    },
+    "audino": {
+      "zh": "差不多娃娃",
+      "pinyin": "cha bu duo wa wa"
+    },
+    "audino-mega": {
+      "zh": "差不多娃娃",
+      "pinyin": "cha bu duo wa wa"
+    },
+    "venipede": {
+      "zh": "百足蜈蚣",
+      "pinyin": "bai zu wu gong"
+    },
+    "sawk": {
+      "zh": "打击鬼",
+      "pinyin": "da ji gui"
+    },
+    "lilligant": {
+      "zh": "裙儿小姐",
+      "pinyin": "qun er xiao jie"
+    },
+    "lilligant-hisui": {
+      "zh": "裙儿小姐",
+      "pinyin": "qun er xiao jie"
+    },
+    "whirlipede": {
+      "zh": "车轮球",
+      "pinyin": "che lun qiu"
+    },
+    "whimsicott": {
+      "zh": "风妖精",
+      "pinyin": "feng yao jing"
+    },
+    "scolipede": {
+      "zh": "蜈蚣王",
+      "pinyin": "wu gong wang"
+    },
+    "scolipede-mega": {
+      "zh": "蜈蚣王",
+      "pinyin": "wu gong wang"
+    },
+    "leavanny": {
+      "zh": "保姆虫",
+      "pinyin": "bao mu chong"
+    },
+    "dwebble": {
+      "zh": "石居蟹",
+      "pinyin": "shi ju xie"
+    },
+    "basculin": {
+      "zh": "野蛮鲈鱼",
+      "pinyin": "ye man lu yu"
+    },
+    "basculin-red-striped": {
+      "zh": "野蛮鲈鱼",
+      "pinyin": "ye man lu yu"
+    },
+    "basculin-blue-striped": {
+      "zh": "野蛮鲈鱼",
+      "pinyin": "ye man lu yu"
+    },
+    "basculin-white-striped": {
+      "zh": "野蛮鲈鱼",
+      "pinyin": "ye man lu yu"
+    },
+    "darmanitan": {
+      "zh": "达摩狒狒",
+      "pinyin": "da mo fei fei"
+    },
+    "darmanitan-standard": {
+      "zh": "达摩狒狒",
+      "pinyin": "da mo fei fei"
+    },
+    "darmanitan-zen": {
+      "zh": "达摩狒狒",
+      "pinyin": "da mo fei fei"
+    },
+    "darmanitan-galar-standard": {
+      "zh": "达摩狒狒",
+      "pinyin": "da mo fei fei"
+    },
+    "darmanitan-galar-zen": {
+      "zh": "达摩狒狒",
+      "pinyin": "da mo fei fei"
+    },
+    "maractus": {
+      "zh": "沙铃仙人掌",
+      "pinyin": "sha ling xian ren zhang"
+    },
+    "cottonee": {
+      "zh": "木棉球",
+      "pinyin": "mu mian qiu"
+    },
+    "crustle": {
+      "zh": "岩殿居蟹",
+      "pinyin": "yan dian ju xie"
+    },
+    "darumaka": {
+      "zh": "火红不倒翁",
+      "pinyin": "huo hong bu dao weng"
+    },
+    "darumaka-galar": {
+      "zh": "火红不倒翁",
+      "pinyin": "huo hong bu dao weng"
+    },
+    "sandile": {
+      "zh": "黑眼鳄",
+      "pinyin": "hei yan e"
+    },
+    "krookodile": {
+      "zh": "流氓鳄",
+      "pinyin": "liu mang e"
+    },
+    "sigilyph": {
+      "zh": "象征鸟",
+      "pinyin": "xiang zheng niao"
+    },
+    "yamask": {
+      "zh": "哭哭面具",
+      "pinyin": "ku ku mian ju"
+    },
+    "yamask-galar": {
+      "zh": "哭哭面具",
+      "pinyin": "ku ku mian ju"
+    },
+    "krokorok": {
+      "zh": "混混鳄",
+      "pinyin": "hun hun e"
+    },
+    "petilil": {
+      "zh": "百合根娃娃",
+      "pinyin": "bai he gen wa wa"
+    },
+    "scrafty": {
+      "zh": "头巾混混",
+      "pinyin": "tou jin hun hun"
+    },
+    "scrafty-mega": {
+      "zh": "头巾混混",
+      "pinyin": "tou jin hun hun"
+    },
+    "tirtouga": {
+      "zh": "原盖海龟",
+      "pinyin": "yuan gai hai gui"
+    },
+    "cofagrigus": {
+      "zh": "迭失棺",
+      "pinyin": "die shi guan"
+    },
+    "carracosta": {
+      "zh": "肋骨海龟",
+      "pinyin": "lei gu hai gui"
+    },
+    "zorua": {
+      "zh": "索罗亚",
+      "pinyin": "suo luo ya"
+    },
+    "zorua-hisui": {
+      "zh": "索罗亚",
+      "pinyin": "suo luo ya"
+    },
+    "garbodor": {
+      "zh": "灰尘山",
+      "pinyin": "hui chen shan"
+    },
+    "garbodor-gmax": {
+      "zh": "灰尘山",
+      "pinyin": "hui chen shan"
+    },
+    "scraggy": {
+      "zh": "滑滑小子",
+      "pinyin": "hua hua xiao zi"
+    },
+    "archeops": {
+      "zh": "始祖大鸟",
+      "pinyin": "shi zu da niao"
+    },
+    "cinccino": {
+      "zh": "奇诺栗鼠",
+      "pinyin": "qi nuo li shu"
+    },
+    "archen": {
+      "zh": "始祖小鸟",
+      "pinyin": "shi zu xiao niao"
+    },
+    "solosis": {
+      "zh": "单卵细胞球",
+      "pinyin": "dan luan xi bao qiu"
+    },
+    "trubbish": {
+      "zh": "破破袋",
+      "pinyin": "po po dai"
+    },
+    "gothita": {
+      "zh": "哥德宝宝",
+      "pinyin": "ge de bao bao"
+    },
+    "gothorita": {
+      "zh": "哥德小童",
+      "pinyin": "ge de xiao tong"
+    },
+    "gothitelle": {
+      "zh": "哥德小姐",
+      "pinyin": "ge de xiao jie"
+    },
+    "duosion": {
+      "zh": "双卵细胞球",
+      "pinyin": "shuang luan xi bao qiu"
+    },
+    "vanillish": {
+      "zh": "多多冰",
+      "pinyin": "duo duo bing"
+    },
+    "zoroark": {
+      "zh": "索罗亚克",
+      "pinyin": "suo luo ya ke"
+    },
+    "zoroark-hisui": {
+      "zh": "索罗亚克",
+      "pinyin": "suo luo ya ke"
+    },
+    "minccino": {
+      "zh": "泡沫栗鼠",
+      "pinyin": "pao mo li shu"
+    },
+    "swanna": {
+      "zh": "舞天鹅",
+      "pinyin": "wu tian e"
+    },
+    "ducklett": {
+      "zh": "鸭宝宝",
+      "pinyin": "ya bao bao"
+    },
+    "deerling": {
+      "zh": "四季鹿",
+      "pinyin": "si ji lu"
+    },
+    "reuniclus": {
+      "zh": "人造细胞卵",
+      "pinyin": "ren zao xi bao luan"
+    },
+    "escavalier": {
+      "zh": "骑士蜗牛",
+      "pinyin": "qi shi wo niu"
+    },
+    "sawsbuck": {
+      "zh": "萌芽鹿",
+      "pinyin": "meng ya lu"
+    },
+    "emolga": {
+      "zh": "电飞鼠",
+      "pinyin": "dian fei shu"
+    },
+    "karrablast": {
+      "zh": "盖盖虫",
+      "pinyin": "gai gai chong"
+    },
+    "frillish": {
+      "zh": "轻飘飘",
+      "pinyin": "qing piao piao"
+    },
+    "frillish-male": {
+      "zh": "轻飘飘",
+      "pinyin": "qing piao piao"
+    },
+    "vanilluxe": {
+      "zh": "双倍多多冰",
+      "pinyin": "shuang bei duo duo bing"
+    },
+    "galvantula": {
+      "zh": "电蜘蛛",
+      "pinyin": "dian zhi zhu"
+    },
+    "vanillite": {
+      "zh": "迷你冰",
+      "pinyin": "mi ni bing"
+    },
+    "jellicent": {
+      "zh": "胖嘟嘟",
+      "pinyin": "pang du du"
+    },
+    "jellicent-male": {
+      "zh": "胖嘟嘟",
+      "pinyin": "pang du du"
+    },
+    "foongus": {
+      "zh": "哎呀球菇",
+      "pinyin": "ai ya qiu gu"
+    },
+    "alomomola": {
+      "zh": "保姆曼波",
+      "pinyin": "bao mu man bo"
+    },
+    "ferroseed": {
+      "zh": "种子铁球",
+      "pinyin": "zhong zi tie qiu"
+    },
+    "ferrothorn": {
+      "zh": "坚果哑铃",
+      "pinyin": "jian guo ya ling"
+    },
+    "tynamo": {
+      "zh": "麻麻小鱼",
+      "pinyin": "ma ma xiao yu"
+    },
+    "amoonguss": {
+      "zh": "败露球菇",
+      "pinyin": "bai lu qiu gu"
+    },
+    "klang": {
+      "zh": "齿轮组",
+      "pinyin": "chi lun zu"
+    },
+    "joltik": {
+      "zh": "电电虫",
+      "pinyin": "dian dian chong"
+    },
+    "klinklang": {
+      "zh": "齿轮怪",
+      "pinyin": "chi lun guai"
+    },
+    "klink": {
+      "zh": "齿轮儿",
+      "pinyin": "chi lun er"
+    },
+    "chandelure": {
+      "zh": "水晶灯火灵",
+      "pinyin": "shui jing deng huo ling"
+    },
+    "chandelure-mega": {
+      "zh": "水晶灯火灵",
+      "pinyin": "shui jing deng huo ling"
+    },
+    "eelektross": {
+      "zh": "麻麻鳗鱼王",
+      "pinyin": "ma ma man yu wang"
+    },
+    "eelektross-mega": {
+      "zh": "麻麻鳗鱼王",
+      "pinyin": "ma ma man yu wang"
+    },
+    "beheeyem": {
+      "zh": "大宇怪",
+      "pinyin": "da yu guai"
+    },
+    "fraxure": {
+      "zh": "斧牙龙",
+      "pinyin": "fu ya long"
+    },
+    "litwick": {
+      "zh": "烛光灵",
+      "pinyin": "zhu guang ling"
+    },
+    "beartic": {
+      "zh": "冻原熊",
+      "pinyin": "dong yuan xiong"
+    },
+    "lampent": {
+      "zh": "灯火幽灵",
+      "pinyin": "deng huo you ling"
+    },
+    "cubchoo": {
+      "zh": "喷嚏熊",
+      "pinyin": "pen ti xiong"
+    },
+    "eelektrik": {
+      "zh": "麻麻鳗",
+      "pinyin": "ma ma man"
+    },
+    "cryogonal": {
+      "zh": "几何雪花",
+      "pinyin": "ji he xue hua"
+    },
+    "elgyem": {
+      "zh": "小灰怪",
+      "pinyin": "xiao hui guai"
+    },
+    "mienshao": {
+      "zh": "师父鼬",
+      "pinyin": "shi fu you"
+    },
+    "stunfisk": {
+      "zh": "泥巴鱼",
+      "pinyin": "ni ba yu"
+    },
+    "stunfisk-galar": {
+      "zh": "泥巴鱼",
+      "pinyin": "ni ba yu"
+    },
+    "pawniard": {
+      "zh": "驹刀小兵",
+      "pinyin": "ju dao xiao bing"
+    },
+    "shelmet": {
+      "zh": "小嘴蜗",
+      "pinyin": "xiao zui wo"
+    },
+    "haxorus": {
+      "zh": "双斧战龙",
+      "pinyin": "shuang fu zhan long"
+    },
+    "axew": {
+      "zh": "牙牙",
+      "pinyin": "ya ya"
+    },
+    "accelgor": {
+      "zh": "敏捷虫",
+      "pinyin": "min jie chong"
+    },
+    "golett": {
+      "zh": "泥偶小人",
+      "pinyin": "ni ou xiao ren"
+    },
+    "mienfoo": {
+      "zh": "功夫鼬",
+      "pinyin": "gong fu you"
+    },
+    "druddigon": {
+      "zh": "赤面龙",
+      "pinyin": "chi mian long"
+    },
+    "bouffalant": {
+      "zh": "爆炸头水牛",
+      "pinyin": "bao zha tou shui niu"
+    },
+    "braviary": {
+      "zh": "勇士雄鹰",
+      "pinyin": "yong shi xiong ying"
+    },
+    "braviary-hisui": {
+      "zh": "勇士雄鹰",
+      "pinyin": "yong shi xiong ying"
+    },
+    "durant": {
+      "zh": "铁蚁",
+      "pinyin": "tie yi"
+    },
+    "deino": {
+      "zh": "单首龙",
+      "pinyin": "dan shou long"
+    },
+    "rufflet": {
+      "zh": "毛头小鹰",
+      "pinyin": "mao tou xiao ying"
+    },
+    "golurk": {
+      "zh": "泥偶巨人",
+      "pinyin": "ni ou ju ren"
+    },
+    "golurk-mega": {
+      "zh": "泥偶巨人",
+      "pinyin": "ni ou ju ren"
+    },
+    "zweilous": {
+      "zh": "双首暴龙",
+      "pinyin": "shuang shou bao long"
+    },
+    "larvesta": {
+      "zh": "燃烧虫",
+      "pinyin": "ran shao chong"
+    },
+    "hydreigon": {
+      "zh": "三首恶龙",
+      "pinyin": "san shou e long"
+    },
+    "volcarona": {
+      "zh": "火神蛾",
+      "pinyin": "huo shen e"
+    },
+    "heatmor": {
+      "zh": "熔蚁兽",
+      "pinyin": "rong yi shou"
+    },
+    "terrakion": {
+      "zh": "代拉基翁",
+      "pinyin": "dai la ji weng"
+    },
+    "virizion": {
+      "zh": "毕力吉翁",
+      "pinyin": "bi li ji weng"
+    },
+    "cobalion": {
+      "zh": "勾帕路翁",
+      "pinyin": "gou pa lu weng"
+    },
+    "bisharp": {
+      "zh": "劈斩司令",
+      "pinyin": "pi zhan si ling"
+    },
+    "mandibuzz": {
+      "zh": "秃鹰娜",
+      "pinyin": "tu ying na"
+    },
+    "reshiram": {
+      "zh": "莱希拉姆",
+      "pinyin": "lai xi la mu"
+    },
+    "thundurus": {
+      "zh": "雷电云",
+      "pinyin": "lei dian yun"
+    },
+    "thundurus-incarnate": {
+      "zh": "雷电云",
+      "pinyin": "lei dian yun"
+    },
+    "thundurus-therian": {
+      "zh": "雷电云",
+      "pinyin": "lei dian yun"
+    },
+    "landorus": {
+      "zh": "土地云",
+      "pinyin": "tu di yun"
+    },
+    "landorus-incarnate": {
+      "zh": "土地云",
+      "pinyin": "tu di yun"
+    },
+    "landorus-therian": {
+      "zh": "土地云",
+      "pinyin": "tu di yun"
+    },
+    "vullaby": {
+      "zh": "秃鹰丫头",
+      "pinyin": "tu ying ya tou"
+    },
+    "zekrom": {
+      "zh": "捷克罗姆",
+      "pinyin": "jie ke luo mu"
+    },
+    "meloetta": {
+      "zh": "美洛耶塔",
+      "pinyin": "mei luo ye ta"
+    },
+    "meloetta-aria": {
+      "zh": "美洛耶塔",
+      "pinyin": "mei luo ye ta"
+    },
+    "meloetta-pirouette": {
+      "zh": "美洛耶塔",
+      "pinyin": "mei luo ye ta"
+    },
+    "tornadus": {
+      "zh": "龙卷云",
+      "pinyin": "long juan yun"
+    },
+    "tornadus-incarnate": {
+      "zh": "龙卷云",
+      "pinyin": "long juan yun"
+    },
+    "tornadus-therian": {
+      "zh": "龙卷云",
+      "pinyin": "long juan yun"
+    },
+    "keldeo": {
+      "zh": "凯路迪欧",
+      "pinyin": "kai lu di ou"
+    },
+    "keldeo-ordinary": {
+      "zh": "凯路迪欧",
+      "pinyin": "kai lu di ou"
+    },
+    "keldeo-resolute": {
+      "zh": "凯路迪欧",
+      "pinyin": "kai lu di ou"
+    },
+    "chesnaught": {
+      "zh": "布里卡隆",
+      "pinyin": "bu li ka long"
+    },
+    "chesnaught-mega": {
+      "zh": "布里卡隆",
+      "pinyin": "bu li ka long"
+    },
+    "fennekin": {
+      "zh": "火狐狸",
+      "pinyin": "huo hu li"
+    },
+    "genesect": {
+      "zh": "盖诺赛克特",
+      "pinyin": "gai nuo sai ke te"
+    },
+    "quilladin": {
+      "zh": "胖胖哈力",
+      "pinyin": "pang pang ha li"
+    },
+    "frogadier": {
+      "zh": "呱头蛙",
+      "pinyin": "gua tou wa"
+    },
+    "bunnelby": {
+      "zh": "掘掘兔",
+      "pinyin": "jue jue tu"
+    },
+    "fletchling": {
+      "zh": "小箭雀",
+      "pinyin": "xiao jian que"
+    },
+    "braixen": {
+      "zh": "长尾火狐",
+      "pinyin": "chang wei huo hu"
+    },
+    "chespin": {
+      "zh": "哈力栗",
+      "pinyin": "ha li li"
+    },
+    "froakie": {
+      "zh": "呱呱泡蛙",
+      "pinyin": "gua gua pao wa"
+    },
+    "kyurem": {
+      "zh": "酋雷姆",
+      "pinyin": "qiu lei mu"
+    },
+    "kyurem-black": {
+      "zh": "酋雷姆",
+      "pinyin": "qiu lei mu"
+    },
+    "kyurem-white": {
+      "zh": "酋雷姆",
+      "pinyin": "qiu lei mu"
+    },
+    "diggersby": {
+      "zh": "掘地兔",
+      "pinyin": "jue di tu"
+    },
+    "delphox": {
+      "zh": "妖火红狐",
+      "pinyin": "yao huo hong hu"
+    },
+    "delphox-mega": {
+      "zh": "妖火红狐",
+      "pinyin": "yao huo hong hu"
+    },
+    "scatterbug": {
+      "zh": "粉蝶虫",
+      "pinyin": "fen die chong"
+    },
+    "spewpa": {
+      "zh": "粉蝶蛹",
+      "pinyin": "fen die yong"
+    },
+    "greninja": {
+      "zh": "甲贺忍蛙",
+      "pinyin": "jia he ren wa"
+    },
+    "greninja-battle-bond": {
+      "zh": "甲贺忍蛙",
+      "pinyin": "jia he ren wa"
+    },
+    "greninja-ash": {
+      "zh": "甲贺忍蛙",
+      "pinyin": "jia he ren wa"
+    },
+    "greninja-mega": {
+      "zh": "甲贺忍蛙",
+      "pinyin": "jia he ren wa"
+    },
+    "vivillon": {
+      "zh": "彩粉蝶",
+      "pinyin": "cai fen die"
+    },
+    "fletchinder": {
+      "zh": "火箭雀",
+      "pinyin": "huo jian que"
+    },
+    "florges": {
+      "zh": "花洁夫人",
+      "pinyin": "hua jie fu ren"
+    },
+    "flabebe": {
+      "zh": "花蓓蓓",
+      "pinyin": "hua bei bei"
+    },
+    "litleo": {
+      "zh": "小狮狮",
+      "pinyin": "xiao shi shi"
+    },
+    "gogoat": {
+      "zh": "坐骑山羊",
+      "pinyin": "zuo qi shan yang"
+    },
+    "furfrou": {
+      "zh": "多丽米亚",
+      "pinyin": "duo li mi ya"
+    },
+    "talonflame": {
+      "zh": "烈箭鹰",
+      "pinyin": "lie jian ying"
+    },
+    "pancham": {
+      "zh": "顽皮熊猫",
+      "pinyin": "wan pi xiong mao"
+    },
+    "skiddo": {
+      "zh": "坐骑小羊",
+      "pinyin": "zuo qi xiao yang"
+    },
+    "spritzee": {
+      "zh": "粉香香",
+      "pinyin": "fen xiang xiang"
+    },
+    "floette": {
+      "zh": "花叶蒂",
+      "pinyin": "hua ye di"
+    },
+    "floette-eternal": {
+      "zh": "花叶蒂",
+      "pinyin": "hua ye di"
+    },
+    "floette-mega": {
+      "zh": "花叶蒂",
+      "pinyin": "hua ye di"
+    },
+    "meowstic": {
+      "zh": "超能妙喵",
+      "pinyin": "chao neng miao miao"
+    },
+    "meowstic-male": {
+      "zh": "超能妙喵",
+      "pinyin": "chao neng miao miao"
+    },
+    "meowstic-female": {
+      "zh": "超能妙喵",
+      "pinyin": "chao neng miao miao"
+    },
+    "meowstic-male-mega": {
+      "zh": "超能妙喵",
+      "pinyin": "chao neng miao miao"
+    },
+    "meowstic-female-mega": {
+      "zh": "超能妙喵",
+      "pinyin": "chao neng miao miao"
+    },
+    "espurr": {
+      "zh": "妙喵",
+      "pinyin": "miao miao"
+    },
+    "aegislash": {
+      "zh": "坚盾剑怪",
+      "pinyin": "jian dun jian guai"
+    },
+    "aegislash-shield": {
+      "zh": "坚盾剑怪",
+      "pinyin": "jian dun jian guai"
+    },
+    "aegislash-blade": {
+      "zh": "坚盾剑怪",
+      "pinyin": "jian dun jian guai"
+    },
+    "honedge": {
+      "zh": "独剑鞘",
+      "pinyin": "du jian qiao"
+    },
+    "doublade": {
+      "zh": "双剑鞘",
+      "pinyin": "shuang jian qiao"
+    },
+    "inkay": {
+      "zh": "好啦鱿",
+      "pinyin": "hao la you"
+    },
+    "pyroar": {
+      "zh": "火炎狮",
+      "pinyin": "huo yan shi"
+    },
+    "pyroar-male": {
+      "zh": "火炎狮",
+      "pinyin": "huo yan shi"
+    },
+    "pyroar-mega": {
+      "zh": "火炎狮",
+      "pinyin": "huo yan shi"
+    },
+    "pangoro": {
+      "zh": "霸道熊猫",
+      "pinyin": "ba dao xiong mao"
+    },
+    "slurpuff": {
+      "zh": "胖甜妮",
+      "pinyin": "pang tian ni"
+    },
+    "malamar": {
+      "zh": "乌贼王",
+      "pinyin": "wu zei wang"
+    },
+    "malamar-mega": {
+      "zh": "乌贼王",
+      "pinyin": "wu zei wang"
+    },
+    "barbaracle": {
+      "zh": "龟足巨铠",
+      "pinyin": "gui zu ju kai"
+    },
+    "barbaracle-mega": {
+      "zh": "龟足巨铠",
+      "pinyin": "gui zu ju kai"
+    },
+    "aromatisse": {
+      "zh": "芳香精",
+      "pinyin": "fang xiang jing"
+    },
+    "clawitzer": {
+      "zh": "钢炮臂虾",
+      "pinyin": "gang pao bi xia"
+    },
+    "swirlix": {
+      "zh": "绵绵泡芙",
+      "pinyin": "mian mian pao fu"
+    },
+    "skrelp": {
+      "zh": "垃垃藻",
+      "pinyin": "la la zao"
+    },
+    "clauncher": {
+      "zh": "铁臂枪虾",
+      "pinyin": "tie bi qiang xia"
+    },
+    "dragalge": {
+      "zh": "毒藻龙",
+      "pinyin": "du zao long"
+    },
+    "dragalge-mega": {
+      "zh": "毒藻龙",
+      "pinyin": "du zao long"
+    },
+    "tyrunt": {
+      "zh": "宝宝暴龙",
+      "pinyin": "bao bao bao long"
+    },
+    "tyrantrum": {
+      "zh": "怪颚龙",
+      "pinyin": "guai e long"
+    },
+    "binacle": {
+      "zh": "龟脚脚",
+      "pinyin": "gui jiao jiao"
+    },
+    "sylveon": {
+      "zh": "仙子伊布",
+      "pinyin": "xian zi yi bu"
+    },
+    "helioptile": {
+      "zh": "伞电蜥",
+      "pinyin": "san dian xi"
+    },
+    "heliolisk": {
+      "zh": "光电伞蜥",
+      "pinyin": "guang dian san xi"
+    },
+    "aurorus": {
+      "zh": "冰雪巨龙",
+      "pinyin": "bing xue ju long"
+    },
+    "dedenne": {
+      "zh": "咚咚鼠",
+      "pinyin": "dong dong shu"
+    },
+    "carbink": {
+      "zh": "小碎钻",
+      "pinyin": "xiao sui zuan"
+    },
+    "goodra": {
+      "zh": "黏美龙",
+      "pinyin": "nian mei long"
+    },
+    "goodra-hisui": {
+      "zh": "黏美龙",
+      "pinyin": "nian mei long"
+    },
+    "phantump": {
+      "zh": "小木灵",
+      "pinyin": "xiao mu ling"
+    },
+    "sliggoo": {
+      "zh": "黏美儿",
+      "pinyin": "nian mei er"
+    },
+    "sliggoo-hisui": {
+      "zh": "黏美儿",
+      "pinyin": "nian mei er"
+    },
+    "amaura": {
+      "zh": "冰雪龙",
+      "pinyin": "bing xue long"
+    },
+    "goomy": {
+      "zh": "黏黏宝",
+      "pinyin": "nian nian bao"
+    },
+    "noibat": {
+      "zh": "嗡蝠",
+      "pinyin": "weng fu"
+    },
+    "hawlucha": {
+      "zh": "摔角鹰人",
+      "pinyin": "shuai jiao ying ren"
+    },
+    "hawlucha-mega": {
+      "zh": "摔角鹰人",
+      "pinyin": "shuai jiao ying ren"
+    },
+    "gourgeist": {
+      "zh": "南瓜怪人",
+      "pinyin": "nan gua guai ren"
+    },
+    "gourgeist-average": {
+      "zh": "南瓜怪人",
+      "pinyin": "nan gua guai ren"
+    },
+    "gourgeist-small": {
+      "zh": "南瓜怪人",
+      "pinyin": "nan gua guai ren"
+    },
+    "gourgeist-large": {
+      "zh": "南瓜怪人",
+      "pinyin": "nan gua guai ren"
+    },
+    "gourgeist-super": {
+      "zh": "南瓜怪人",
+      "pinyin": "nan gua guai ren"
+    },
+    "bergmite": {
+      "zh": "冰宝",
+      "pinyin": "bing bao"
+    },
+    "noivern": {
+      "zh": "音波龙",
+      "pinyin": "yin bo long"
+    },
+    "avalugg": {
+      "zh": "冰岩怪",
+      "pinyin": "bing yan guai"
+    },
+    "avalugg-hisui": {
+      "zh": "冰岩怪",
+      "pinyin": "bing yan guai"
+    },
+    "pumpkaboo": {
+      "zh": "南瓜精",
+      "pinyin": "nan gua jing"
+    },
+    "pumpkaboo-average": {
+      "zh": "南瓜精",
+      "pinyin": "nan gua jing"
+    },
+    "pumpkaboo-small": {
+      "zh": "南瓜精",
+      "pinyin": "nan gua jing"
+    },
+    "pumpkaboo-large": {
+      "zh": "南瓜精",
+      "pinyin": "nan gua jing"
+    },
+    "pumpkaboo-super": {
+      "zh": "南瓜精",
+      "pinyin": "nan gua jing"
+    },
+    "diancie": {
+      "zh": "蒂安希",
+      "pinyin": "di an xi"
+    },
+    "diancie-mega": {
+      "zh": "蒂安希",
+      "pinyin": "di an xi"
+    },
+    "klefki": {
+      "zh": "钥圈儿",
+      "pinyin": "yao quan er"
+    },
+    "yveltal": {
+      "zh": "伊裴尔塔尔",
+      "pinyin": "yi pei er ta er"
+    },
+    "trevenant": {
+      "zh": "朽木妖",
+      "pinyin": "xiu mu yao"
+    },
+    "zygarde": {
+      "zh": "基格尔德",
+      "pinyin": "ji ge er de"
+    },
+    "zygarde-50": {
+      "zh": "基格尔德",
+      "pinyin": "ji ge er de"
+    },
+    "zygarde-10-power-construct": {
+      "zh": "基格尔德",
+      "pinyin": "ji ge er de"
+    },
+    "zygarde-50-power-construct": {
+      "zh": "基格尔德",
+      "pinyin": "ji ge er de"
+    },
+    "zygarde-complete": {
+      "zh": "基格尔德",
+      "pinyin": "ji ge er de"
+    },
+    "zygarde-10": {
+      "zh": "基格尔德",
+      "pinyin": "ji ge er de"
+    },
+    "zygarde-mega": {
+      "zh": "基格尔德",
+      "pinyin": "ji ge er de"
+    },
+    "dartrix": {
+      "zh": "投羽枭",
+      "pinyin": "tou yu xiao"
+    },
+    "rowlet": {
+      "zh": "木木枭",
+      "pinyin": "mu mu xiao"
+    },
+    "volcanion": {
+      "zh": "波尔凯尼恩",
+      "pinyin": "bo er kai ni en"
+    },
+    "torracat": {
+      "zh": "炎热喵",
+      "pinyin": "yan re miao"
+    },
+    "xerneas": {
+      "zh": "哲尔尼亚斯",
+      "pinyin": "zhe er ni ya si"
+    },
+    "decidueye": {
+      "zh": "狙射树枭",
+      "pinyin": "ju she shu xiao"
+    },
+    "decidueye-hisui": {
+      "zh": "狙射树枭",
+      "pinyin": "ju she shu xiao"
+    },
+    "hoopa": {
+      "zh": "胡帕",
+      "pinyin": "hu pa"
+    },
+    "hoopa-unbound": {
+      "zh": "胡帕",
+      "pinyin": "hu pa"
+    },
+    "pikipek": {
+      "zh": "小笃儿",
+      "pinyin": "xiao du er"
+    },
+    "popplio": {
+      "zh": "球球海狮",
+      "pinyin": "qiu qiu hai shi"
+    },
+    "yungoos": {
+      "zh": "猫鼬少",
+      "pinyin": "mao you shao"
+    },
+    "primarina": {
+      "zh": "西狮海壬",
+      "pinyin": "xi shi hai ren"
+    },
+    "trumbeak": {
+      "zh": "喇叭啄鸟",
+      "pinyin": "la ba zhuo niao"
+    },
+    "litten": {
+      "zh": "火斑喵",
+      "pinyin": "huo ban miao"
+    },
+    "gumshoos": {
+      "zh": "猫鼬探长",
+      "pinyin": "mao you tan chang"
+    },
+    "gumshoos-totem": {
+      "zh": "猫鼬探长",
+      "pinyin": "mao you tan chang"
+    },
+    "brionne": {
+      "zh": "花漾海狮",
+      "pinyin": "hua yang hai shi"
+    },
+    "vikavolt": {
+      "zh": "锹农炮虫",
+      "pinyin": "qiao nong pao chong"
+    },
+    "vikavolt-totem": {
+      "zh": "锹农炮虫",
+      "pinyin": "qiao nong pao chong"
+    },
+    "toucannon": {
+      "zh": "铳嘴大鸟",
+      "pinyin": "chong zui da niao"
+    },
+    "incineroar": {
+      "zh": "炽焰咆哮虎",
+      "pinyin": "chi yan pao xiao hu"
+    },
+    "grubbin": {
+      "zh": "强颚鸡母虫",
+      "pinyin": "qiang e ji mu chong"
+    },
+    "crabominable": {
+      "zh": "好胜毛蟹",
+      "pinyin": "hao sheng mao xie"
+    },
+    "crabominable-mega": {
+      "zh": "好胜毛蟹",
+      "pinyin": "hao sheng mao xie"
+    },
+    "cutiefly": {
+      "zh": "萌虻",
+      "pinyin": "meng meng"
+    },
+    "wishiwashi": {
+      "zh": "弱丁鱼",
+      "pinyin": "ruo ding yu"
+    },
+    "wishiwashi-solo": {
+      "zh": "弱丁鱼",
+      "pinyin": "ruo ding yu"
+    },
+    "wishiwashi-school": {
+      "zh": "弱丁鱼",
+      "pinyin": "ruo ding yu"
+    },
+    "oricorio": {
+      "zh": "花舞鸟",
+      "pinyin": "hua wu niao"
+    },
+    "oricorio-baile": {
+      "zh": "花舞鸟",
+      "pinyin": "hua wu niao"
+    },
+    "oricorio-pom-pom": {
+      "zh": "花舞鸟",
+      "pinyin": "hua wu niao"
+    },
+    "oricorio-pau": {
+      "zh": "花舞鸟",
+      "pinyin": "hua wu niao"
+    },
+    "oricorio-sensu": {
+      "zh": "花舞鸟",
+      "pinyin": "hua wu niao"
+    },
+    "crabrawler": {
+      "zh": "好胜蟹",
+      "pinyin": "hao sheng xie"
+    },
+    "charjabug": {
+      "zh": "虫电宝",
+      "pinyin": "chong dian bao"
+    },
+    "rockruff": {
+      "zh": "岩狗狗",
+      "pinyin": "yan gou gou"
+    },
+    "rockruff-own-tempo": {
+      "zh": "岩狗狗",
+      "pinyin": "yan gou gou"
+    },
+    "mudsdale": {
+      "zh": "重泥挽马",
+      "pinyin": "zhong ni wan ma"
+    },
+    "mudbray": {
+      "zh": "泥驴仔",
+      "pinyin": "ni lü zai"
+    },
+    "araquanid": {
+      "zh": "滴蛛霸",
+      "pinyin": "di zhu ba"
+    },
+    "araquanid-totem": {
+      "zh": "滴蛛霸",
+      "pinyin": "di zhu ba"
+    },
+    "dewpider": {
+      "zh": "滴蛛",
+      "pinyin": "di zhu"
+    },
+    "mareanie": {
+      "zh": "好坏星",
+      "pinyin": "hao huai xing"
+    },
+    "shiinotic": {
+      "zh": "灯罩夜菇",
+      "pinyin": "deng zhao ye gu"
+    },
+    "lycanroc": {
+      "zh": "鬃岩狼人",
+      "pinyin": "zong yan lang ren"
+    },
+    "lycanroc-midday": {
+      "zh": "鬃岩狼人",
+      "pinyin": "zong yan lang ren"
+    },
+    "lycanroc-midnight": {
+      "zh": "鬃岩狼人",
+      "pinyin": "zong yan lang ren"
+    },
+    "lycanroc-dusk": {
+      "zh": "鬃岩狼人",
+      "pinyin": "zong yan lang ren"
+    },
+    "salandit": {
+      "zh": "夜盗火蜥",
+      "pinyin": "ye dao huo xi"
+    },
+    "ribombee": {
+      "zh": "蝶结萌虻",
+      "pinyin": "die jie meng meng"
+    },
+    "ribombee-totem": {
+      "zh": "蝶结萌虻",
+      "pinyin": "die jie meng meng"
+    },
+    "lurantis": {
+      "zh": "兰螳花",
+      "pinyin": "lan tang hua"
+    },
+    "lurantis-totem": {
+      "zh": "兰螳花",
+      "pinyin": "lan tang hua"
+    },
+    "salazzle": {
+      "zh": "焰后蜥",
+      "pinyin": "yan hou xi"
+    },
+    "salazzle-totem": {
+      "zh": "焰后蜥",
+      "pinyin": "yan hou xi"
+    },
+    "fomantis": {
+      "zh": "伪螳草",
+      "pinyin": "wei tang cao"
+    },
+    "toxapex": {
+      "zh": "超坏星",
+      "pinyin": "chao huai xing"
+    },
+    "stufful": {
+      "zh": "童偶熊",
+      "pinyin": "tong ou xiong"
+    },
+    "morelull": {
+      "zh": "睡睡菇",
+      "pinyin": "shui shui gu"
+    },
+    "bewear": {
+      "zh": "穿着熊",
+      "pinyin": "chuan zhe xiong"
+    },
+    "tsareena": {
+      "zh": "甜冷美后",
+      "pinyin": "tian leng mei hou"
+    },
+    "wimpod": {
+      "zh": "胆小虫",
+      "pinyin": "dan xiao chong"
+    },
+    "bounsweet": {
+      "zh": "甜竹竹",
+      "pinyin": "tian zhu zhu"
+    },
+    "steenee": {
+      "zh": "甜舞妮",
+      "pinyin": "tian wu ni"
+    },
+    "type-null": {
+      "zh": "属性：空",
+      "pinyin": "shu xing ： kong"
+    },
+    "golisopod": {
+      "zh": "具甲武者",
+      "pinyin": "ju jia wu zhe"
+    },
+    "golisopod-mega": {
+      "zh": "具甲武者",
+      "pinyin": "ju jia wu zhe"
+    },
+    "passimian": {
+      "zh": "投掷猴",
+      "pinyin": "tou zhi hou"
+    },
+    "comfey": {
+      "zh": "花疗环环",
+      "pinyin": "hua liao huan huan"
+    },
+    "pyukumuku": {
+      "zh": "拳海参",
+      "pinyin": "quan hai shen"
+    },
+    "minior": {
+      "zh": "小陨星",
+      "pinyin": "xiao yun xing"
+    },
+    "minior-red-meteor": {
+      "zh": "小陨星",
+      "pinyin": "xiao yun xing"
+    },
+    "minior-orange-meteor": {
+      "zh": "小陨星",
+      "pinyin": "xiao yun xing"
+    },
+    "minior-yellow-meteor": {
+      "zh": "小陨星",
+      "pinyin": "xiao yun xing"
+    },
+    "minior-green-meteor": {
+      "zh": "小陨星",
+      "pinyin": "xiao yun xing"
+    },
+    "minior-blue-meteor": {
+      "zh": "小陨星",
+      "pinyin": "xiao yun xing"
+    },
+    "minior-indigo-meteor": {
+      "zh": "小陨星",
+      "pinyin": "xiao yun xing"
+    },
+    "minior-violet-meteor": {
+      "zh": "小陨星",
+      "pinyin": "xiao yun xing"
+    },
+    "minior-red": {
+      "zh": "小陨星",
+      "pinyin": "xiao yun xing"
+    },
+    "minior-orange": {
+      "zh": "小陨星",
+      "pinyin": "xiao yun xing"
+    },
+    "minior-yellow": {
+      "zh": "小陨星",
+      "pinyin": "xiao yun xing"
+    },
+    "minior-green": {
+      "zh": "小陨星",
+      "pinyin": "xiao yun xing"
+    },
+    "minior-blue": {
+      "zh": "小陨星",
+      "pinyin": "xiao yun xing"
+    },
+    "minior-indigo": {
+      "zh": "小陨星",
+      "pinyin": "xiao yun xing"
+    },
+    "minior-violet": {
+      "zh": "小陨星",
+      "pinyin": "xiao yun xing"
+    },
+    "oranguru": {
+      "zh": "智挥猩",
+      "pinyin": "zhi hui xing"
+    },
+    "silvally": {
+      "zh": "银伴战兽",
+      "pinyin": "yin ban zhan shou"
+    },
+    "turtonator": {
+      "zh": "爆焰龟兽",
+      "pinyin": "bao yan gui shou"
+    },
+    "jangmo-o": {
+      "zh": "心鳞宝",
+      "pinyin": "xin lin bao"
+    },
+    "komala": {
+      "zh": "树枕尾熊",
+      "pinyin": "shu zhen wei xiong"
+    },
+    "togedemaru": {
+      "zh": "托戈德玛尔",
+      "pinyin": "tuo ge de ma er"
+    },
+    "togedemaru-totem": {
+      "zh": "托戈德玛尔",
+      "pinyin": "tuo ge de ma er"
+    },
+    "sandygast": {
+      "zh": "沙丘娃",
+      "pinyin": "sha qiu wa"
+    },
+    "palossand": {
+      "zh": "噬沙堡爷",
+      "pinyin": "shi sha bao ye"
+    },
+    "bruxish": {
+      "zh": "磨牙彩皮鱼",
+      "pinyin": "mo ya cai pi yu"
+    },
+    "tapu-koko": {
+      "zh": "卡璞・鸣鸣",
+      "pinyin": "ka pu ・ ming ming"
+    },
+    "drampa": {
+      "zh": "老翁龙",
+      "pinyin": "lao weng long"
+    },
+    "drampa-mega": {
+      "zh": "老翁龙",
+      "pinyin": "lao weng long"
+    },
+    "tapu-lele": {
+      "zh": "卡璞・蝶蝶",
+      "pinyin": "ka pu ・ die die"
+    },
+    "mimikyu": {
+      "zh": "谜拟丘",
+      "pinyin": "mi ni qiu"
+    },
+    "mimikyu-disguised": {
+      "zh": "谜拟丘",
+      "pinyin": "mi ni qiu"
+    },
+    "mimikyu-busted": {
+      "zh": "谜拟丘",
+      "pinyin": "mi ni qiu"
+    },
+    "mimikyu-totem-disguised": {
+      "zh": "谜拟丘",
+      "pinyin": "mi ni qiu"
+    },
+    "mimikyu-totem-busted": {
+      "zh": "谜拟丘",
+      "pinyin": "mi ni qiu"
+    },
+    "dhelmise": {
+      "zh": "破破舵轮",
+      "pinyin": "po po duo lun"
+    },
+    "tapu-fini": {
+      "zh": "卡璞・鳍鳍",
+      "pinyin": "ka pu ・ qi qi"
+    },
+    "kommo-o": {
+      "zh": "杖尾鳞甲龙",
+      "pinyin": "zhang wei lin jia long"
+    },
+    "kommo-o-totem": {
+      "zh": "杖尾鳞甲龙",
+      "pinyin": "zhang wei lin jia long"
+    },
+    "tapu-bulu": {
+      "zh": "卡璞・哞哞",
+      "pinyin": "ka pu ・ mou mou"
+    },
+    "buzzwole": {
+      "zh": "爆肌蚊",
+      "pinyin": "bao ji wen"
+    },
+    "lunala": {
+      "zh": "露奈雅拉",
+      "pinyin": "lu nai ya la"
+    },
+    "hakamo-o": {
+      "zh": "鳞甲龙",
+      "pinyin": "lin jia long"
+    },
+    "nihilego": {
+      "zh": "虚吾伊德",
+      "pinyin": "xu wu yi de"
+    },
+    "solgaleo": {
+      "zh": "索尔迦雷欧",
+      "pinyin": "suo er jia lei ou"
+    },
+    "necrozma": {
+      "zh": "奈克洛兹玛",
+      "pinyin": "nai ke luo zi ma"
+    },
+    "necrozma-dusk": {
+      "zh": "奈克洛兹玛",
+      "pinyin": "nai ke luo zi ma"
+    },
+    "necrozma-dawn": {
+      "zh": "奈克洛兹玛",
+      "pinyin": "nai ke luo zi ma"
+    },
+    "necrozma-ultra": {
+      "zh": "奈克洛兹玛",
+      "pinyin": "nai ke luo zi ma"
+    },
+    "pheromosa": {
+      "zh": "费洛美螂",
+      "pinyin": "fei luo mei lang"
+    },
+    "cosmoem": {
+      "zh": "科斯莫姆",
+      "pinyin": "ke si mo mu"
+    },
+    "magearna": {
+      "zh": "玛机雅娜",
+      "pinyin": "ma ji ya na"
+    },
+    "magearna-original": {
+      "zh": "玛机雅娜",
+      "pinyin": "ma ji ya na"
+    },
+    "magearna-mega": {
+      "zh": "玛机雅娜",
+      "pinyin": "ma ji ya na"
+    },
+    "magearna-original-mega": {
+      "zh": "玛机雅娜",
+      "pinyin": "ma ji ya na"
+    },
+    "kartana": {
+      "zh": "纸御剑",
+      "pinyin": "zhi yu jian"
+    },
+    "stakataka": {
+      "zh": "垒磊石",
+      "pinyin": "lei lei shi"
+    },
+    "guzzlord": {
+      "zh": "恶食大王",
+      "pinyin": "e shi da wang"
+    },
+    "xurkitree": {
+      "zh": "电束木",
+      "pinyin": "dian shu mu"
+    },
+    "poipole": {
+      "zh": "毒贝比",
+      "pinyin": "du bei bi"
+    },
+    "celesteela": {
+      "zh": "铁火辉夜",
+      "pinyin": "tie huo hui ye"
+    },
+    "meltan": {
+      "zh": "美录坦",
+      "pinyin": "mei lu tan"
+    },
+    "blacephalon": {
+      "zh": "砰头小丑",
+      "pinyin": "peng tou xiao chou"
+    },
+    "grookey": {
+      "zh": "敲音猴",
+      "pinyin": "qiao yin hou"
+    },
+    "melmetal": {
+      "zh": "美录梅塔",
+      "pinyin": "mei lu mei ta"
+    },
+    "melmetal-gmax": {
+      "zh": "美录梅塔",
+      "pinyin": "mei lu mei ta"
+    },
+    "marshadow": {
+      "zh": "玛夏多",
+      "pinyin": "ma xia duo"
+    },
+    "cosmog": {
+      "zh": "科斯莫古",
+      "pinyin": "ke si mo gu"
+    },
+    "naganadel": {
+      "zh": "四颚针龙",
+      "pinyin": "si e zhen long"
+    },
+    "zeraora": {
+      "zh": "捷拉奥拉",
+      "pinyin": "jie la ao la"
+    },
+    "zeraora-mega": {
+      "zh": "捷拉奥拉",
+      "pinyin": "jie la ao la"
+    },
+    "thwackey": {
+      "zh": "啪咚猴",
+      "pinyin": "pa dong hou"
+    },
+    "cinderace": {
+      "zh": "闪焰王牌",
+      "pinyin": "shan yan wang pai"
+    },
+    "cinderace-gmax": {
+      "zh": "闪焰王牌",
+      "pinyin": "shan yan wang pai"
+    },
+    "drizzile": {
+      "zh": "变涩蜥",
+      "pinyin": "bian se xi"
+    },
+    "raboot": {
+      "zh": "腾蹴小将",
+      "pinyin": "teng cu xiao jiang"
+    },
+    "inteleon": {
+      "zh": "千面避役",
+      "pinyin": "qian mian bi yi"
+    },
+    "inteleon-gmax": {
+      "zh": "千面避役",
+      "pinyin": "qian mian bi yi"
+    },
+    "scorbunny": {
+      "zh": "炎兔儿",
+      "pinyin": "yan tu er"
+    },
+    "sobble": {
+      "zh": "泪眼蜥",
+      "pinyin": "lei yan xi"
+    },
+    "rillaboom": {
+      "zh": "轰擂金刚猩",
+      "pinyin": "hong lei jin gang xing"
+    },
+    "rillaboom-gmax": {
+      "zh": "轰擂金刚猩",
+      "pinyin": "hong lei jin gang xing"
+    },
+    "blipbug": {
+      "zh": "索侦虫",
+      "pinyin": "suo zhen chong"
+    },
+    "nickit": {
+      "zh": "狡小狐",
+      "pinyin": "jiao xiao hu"
+    },
+    "orbeetle": {
+      "zh": "以欧路普",
+      "pinyin": "yi ou lu pu"
+    },
+    "orbeetle-gmax": {
+      "zh": "以欧路普",
+      "pinyin": "yi ou lu pu"
+    },
+    "rookidee": {
+      "zh": "稚山雀",
+      "pinyin": "zhi shan que"
+    },
+    "skwovet": {
+      "zh": "贪心栗鼠",
+      "pinyin": "tan xin li shu"
+    },
+    "dubwool": {
+      "zh": "毛毛角羊",
+      "pinyin": "mao mao jiao yang"
+    },
+    "corviknight": {
+      "zh": "钢铠鸦",
+      "pinyin": "gang kai ya"
+    },
+    "corviknight-gmax": {
+      "zh": "钢铠鸦",
+      "pinyin": "gang kai ya"
+    },
+    "thievul": {
+      "zh": "猾大狐",
+      "pinyin": "hua da hu"
+    },
+    "gossifleur": {
+      "zh": "幼棉棉",
+      "pinyin": "you mian mian"
+    },
+    "greedent": {
+      "zh": "藏饱栗鼠",
+      "pinyin": "cang bao li shu"
+    },
+    "corvisquire": {
+      "zh": "蓝鸦",
+      "pinyin": "lan ya"
+    },
+    "chewtle": {
+      "zh": "咬咬龟",
+      "pinyin": "yao yao gui"
+    },
+    "dottler": {
+      "zh": "天罩虫",
+      "pinyin": "tian zhao chong"
+    },
+    "boltund": {
+      "zh": "逐电犬",
+      "pinyin": "zhu dian quan"
+    },
+    "drednaw": {
+      "zh": "暴噬龟",
+      "pinyin": "bao shi gui"
+    },
+    "drednaw-gmax": {
+      "zh": "暴噬龟",
+      "pinyin": "bao shi gui"
+    },
+    "eldegoss": {
+      "zh": "白蓬蓬",
+      "pinyin": "bai peng peng"
+    },
+    "silicobra": {
+      "zh": "沙包蛇",
+      "pinyin": "sha bao she"
+    },
+    "appletun": {
+      "zh": "丰蜜龙",
+      "pinyin": "feng mi long"
+    },
+    "appletun-gmax": {
+      "zh": "丰蜜龙",
+      "pinyin": "feng mi long"
+    },
+    "coalossal": {
+      "zh": "巨炭山",
+      "pinyin": "ju tan shan"
+    },
+    "coalossal-gmax": {
+      "zh": "巨炭山",
+      "pinyin": "ju tan shan"
+    },
+    "wooloo": {
+      "zh": "毛辫羊",
+      "pinyin": "mao bian yang"
+    },
+    "sandaconda": {
+      "zh": "沙螺蟒",
+      "pinyin": "sha luo mang"
+    },
+    "sandaconda-gmax": {
+      "zh": "沙螺蟒",
+      "pinyin": "sha luo mang"
+    },
+    "carkol": {
+      "zh": "大炭车",
+      "pinyin": "da tan che"
+    },
+    "yamper": {
+      "zh": "来电汪",
+      "pinyin": "lai dian wang"
+    },
+    "rolycoly": {
+      "zh": "小炭仔",
+      "pinyin": "xiao tan zai"
+    },
+    "cramorant": {
+      "zh": "古月鸟",
+      "pinyin": "gu yue niao"
+    },
+    "cramorant-gulping": {
+      "zh": "古月鸟",
+      "pinyin": "gu yue niao"
+    },
+    "cramorant-gorging": {
+      "zh": "古月鸟",
+      "pinyin": "gu yue niao"
+    },
+    "barraskewda": {
+      "zh": "戽斗尖梭",
+      "pinyin": "hu dou jian suo"
+    },
+    "sizzlipede": {
+      "zh": "烧火蚣",
+      "pinyin": "shao huo gong"
+    },
+    "flapple": {
+      "zh": "苹裹龙",
+      "pinyin": "ping guo long"
+    },
+    "flapple-gmax": {
+      "zh": "苹裹龙",
+      "pinyin": "ping guo long"
+    },
+    "toxel": {
+      "zh": "电音婴",
+      "pinyin": "dian yin ying"
+    },
+    "applin": {
+      "zh": "啃果虫",
+      "pinyin": "ken guo chong"
+    },
+    "toxtricity": {
+      "zh": "颤弦蝾螈",
+      "pinyin": "chan xian rong yuan"
+    },
+    "toxtricity-amped": {
+      "zh": "颤弦蝾螈",
+      "pinyin": "chan xian rong yuan"
+    },
+    "toxtricity-low-key": {
+      "zh": "颤弦蝾螈",
+      "pinyin": "chan xian rong yuan"
+    },
+    "toxtricity-amped-gmax": {
+      "zh": "颤弦蝾螈",
+      "pinyin": "chan xian rong yuan"
+    },
+    "toxtricity-low-key-gmax": {
+      "zh": "颤弦蝾螈",
+      "pinyin": "chan xian rong yuan"
+    },
+    "hatenna": {
+      "zh": "迷布莉姆",
+      "pinyin": "mi bu li mu"
+    },
+    "clobbopus": {
+      "zh": "拳拳蛸",
+      "pinyin": "quan quan shao"
+    },
+    "centiskorch": {
+      "zh": "焚焰蚣",
+      "pinyin": "fen yan gong"
+    },
+    "centiskorch-gmax": {
+      "zh": "焚焰蚣",
+      "pinyin": "fen yan gong"
+    },
+    "arrokuda": {
+      "zh": "刺梭鱼",
+      "pinyin": "ci suo yu"
+    },
+    "polteageist": {
+      "zh": "怖思壶",
+      "pinyin": "bu si hu"
+    },
+    "impidimp": {
+      "zh": "捣蛋小妖",
+      "pinyin": "dao dan xiao yao"
+    },
+    "sinistea": {
+      "zh": "来悲茶",
+      "pinyin": "lai bei cha"
+    },
+    "hattrem": {
+      "zh": "提布莉姆",
+      "pinyin": "ti bu li mu"
+    },
+    "grapploct": {
+      "zh": "八爪武师",
+      "pinyin": "ba zhua wu shi"
+    },
+    "cursola": {
+      "zh": "魔灵珊瑚",
+      "pinyin": "mo ling shan hu"
+    },
+    "grimmsnarl": {
+      "zh": "长毛巨魔",
+      "pinyin": "chang mao ju mo"
+    },
+    "grimmsnarl-gmax": {
+      "zh": "长毛巨魔",
+      "pinyin": "chang mao ju mo"
+    },
+    "alcremie": {
+      "zh": "霜奶仙",
+      "pinyin": "shuang nai xian"
+    },
+    "alcremie-gmax": {
+      "zh": "霜奶仙",
+      "pinyin": "shuang nai xian"
+    },
+    "runerigus": {
+      "zh": "迭失板",
+      "pinyin": "die shi ban"
+    },
+    "mr-rime": {
+      "zh": "踏冰人偶",
+      "pinyin": "ta bing ren ou"
+    },
+    "hatterene": {
+      "zh": "布莉姆温",
+      "pinyin": "bu li mu wen"
+    },
+    "hatterene-gmax": {
+      "zh": "布莉姆温",
+      "pinyin": "bu li mu wen"
+    },
+    "perrserker": {
+      "zh": "喵头目",
+      "pinyin": "miao tou mu"
+    },
+    "pincurchin": {
+      "zh": "啪嚓海胆",
+      "pinyin": "pa cha hai dan"
+    },
+    "milcery": {
+      "zh": "小仙奶",
+      "pinyin": "xiao xian nai"
+    },
+    "morgrem": {
+      "zh": "诈唬魔",
+      "pinyin": "zha hu mo"
+    },
+    "sirfetchd": {
+      "zh": "葱游兵",
+      "pinyin": "cong you bing"
+    },
+    "obstagoon": {
+      "zh": "堵拦熊",
+      "pinyin": "du lan xiong"
+    },
+    "falinks": {
+      "zh": "列阵兵",
+      "pinyin": "lie zhen bing"
+    },
+    "falinks-mega": {
+      "zh": "列阵兵",
+      "pinyin": "lie zhen bing"
+    },
+    "stonjourner": {
+      "zh": "巨石丁",
+      "pinyin": "ju shi ding"
+    },
+    "frosmoth": {
+      "zh": "雪绒蛾",
+      "pinyin": "xue rong e"
+    },
+    "cufant": {
+      "zh": "铜象",
+      "pinyin": "tong xiang"
+    },
+    "snom": {
+      "zh": "雪吞虫",
+      "pinyin": "xue tun chong"
+    },
+    "eiscue": {
+      "zh": "冰砌鹅",
+      "pinyin": "bing qi e"
+    },
+    "eiscue-ice": {
+      "zh": "冰砌鹅",
+      "pinyin": "bing qi e"
+    },
+    "eiscue-noice": {
+      "zh": "冰砌鹅",
+      "pinyin": "bing qi e"
+    },
+    "morpeko": {
+      "zh": "莫鲁贝可",
+      "pinyin": "mo lu bei ke"
+    },
+    "morpeko-full-belly": {
+      "zh": "莫鲁贝可",
+      "pinyin": "mo lu bei ke"
+    },
+    "morpeko-hangry": {
+      "zh": "莫鲁贝可",
+      "pinyin": "mo lu bei ke"
+    },
+    "dracovish": {
+      "zh": "鳃鱼龙",
+      "pinyin": "sai yu long"
+    },
+    "copperajah": {
+      "zh": "大王铜象",
+      "pinyin": "da wang tong xiang"
+    },
+    "copperajah-gmax": {
+      "zh": "大王铜象",
+      "pinyin": "da wang tong xiang"
+    },
+    "indeedee": {
+      "zh": "爱管侍",
+      "pinyin": "ai guan shi"
+    },
+    "indeedee-male": {
+      "zh": "爱管侍",
+      "pinyin": "ai guan shi"
+    },
+    "indeedee-female": {
+      "zh": "爱管侍",
+      "pinyin": "ai guan shi"
+    },
+    "duraludon": {
+      "zh": "铝钢龙",
+      "pinyin": "lü gang long"
+    },
+    "duraludon-gmax": {
+      "zh": "铝钢龙",
+      "pinyin": "lü gang long"
+    },
+    "dreepy": {
+      "zh": "多龙梅西亚",
+      "pinyin": "duo long mei xi ya"
+    },
+    "dragapult": {
+      "zh": "多龙巴鲁托",
+      "pinyin": "duo long ba lu tuo"
+    },
+    "drakloak": {
+      "zh": "多龙奇",
+      "pinyin": "duo long qi"
+    },
+    "eternatus": {
+      "zh": "无极汰那",
+      "pinyin": "wu ji tai na"
+    },
+    "eternatus-eternamax": {
+      "zh": "无极汰那",
+      "pinyin": "wu ji tai na"
+    },
+    "zacian": {
+      "zh": "苍响",
+      "pinyin": "cang xiang"
+    },
+    "zacian-crowned": {
+      "zh": "苍响",
+      "pinyin": "cang xiang"
+    },
+    "arctozolt": {
+      "zh": "雷鸟海兽",
+      "pinyin": "lei niao hai shou"
+    },
+    "regidrago": {
+      "zh": "雷吉铎拉戈",
+      "pinyin": "lei ji duo la ge"
+    },
+    "dracozolt": {
+      "zh": "雷鸟龙",
+      "pinyin": "lei niao long"
+    },
+    "arctovish": {
+      "zh": "鳃鱼海兽",
+      "pinyin": "sai yu hai shou"
+    },
+    "zarude": {
+      "zh": "萨戮德",
+      "pinyin": "sa lu de"
+    },
+    "zarude-dada": {
+      "zh": "萨戮德",
+      "pinyin": "sa lu de"
+    },
+    "regieleki": {
+      "zh": "雷吉艾勒奇",
+      "pinyin": "lei ji ai le qi"
+    },
+    "zamazenta": {
+      "zh": "藏玛然特",
+      "pinyin": "cang ma ran te"
+    },
+    "zamazenta-crowned": {
+      "zh": "藏玛然特",
+      "pinyin": "cang ma ran te"
+    },
+    "spectrier": {
+      "zh": "灵幽马",
+      "pinyin": "ling you ma"
+    },
+    "urshifu": {
+      "zh": "武道熊师",
+      "pinyin": "wu dao xiong shi"
+    },
+    "urshifu-single-strike": {
+      "zh": "武道熊师",
+      "pinyin": "wu dao xiong shi"
+    },
+    "urshifu-rapid-strike": {
+      "zh": "武道熊师",
+      "pinyin": "wu dao xiong shi"
+    },
+    "urshifu-single-strike-gmax": {
+      "zh": "武道熊师",
+      "pinyin": "wu dao xiong shi"
+    },
+    "urshifu-rapid-strike-gmax": {
+      "zh": "武道熊师",
+      "pinyin": "wu dao xiong shi"
+    },
+    "glastrier": {
+      "zh": "雪暴马",
+      "pinyin": "xue bao ma"
+    },
+    "kleavor": {
+      "zh": "劈斧螳螂",
+      "pinyin": "pi fu tang lang"
+    },
+    "kubfu": {
+      "zh": "熊徒弟",
+      "pinyin": "xiong tu di"
+    },
+    "sneasler": {
+      "zh": "大狃拉",
+      "pinyin": "da niu la"
+    },
+    "calyrex": {
+      "zh": "蕾冠王",
+      "pinyin": "lei guan wang"
+    },
+    "calyrex-ice": {
+      "zh": "蕾冠王",
+      "pinyin": "lei guan wang"
+    },
+    "calyrex-shadow": {
+      "zh": "蕾冠王",
+      "pinyin": "lei guan wang"
+    },
+    "overqwil": {
+      "zh": "万针鱼",
+      "pinyin": "wan zhen yu"
+    },
+    "sprigatito": {
+      "zh": "新叶喵",
+      "pinyin": "xin ye miao"
+    },
+    "wyrdeer": {
+      "zh": "诡角鹿",
+      "pinyin": "gui jiao lu"
+    },
+    "crocalor": {
+      "zh": "炙烫鳄",
+      "pinyin": "zhi tang e"
+    },
+    "floragato": {
+      "zh": "蒂蕾喵",
+      "pinyin": "di lei miao"
+    },
+    "ursaluna": {
+      "zh": "月月熊",
+      "pinyin": "yue yue xiong"
+    },
+    "ursaluna-bloodmoon": {
+      "zh": "月月熊",
+      "pinyin": "yue yue xiong"
+    },
+    "quaxwell": {
+      "zh": "涌跃鸭",
+      "pinyin": "yong yue ya"
+    },
+    "skeledirge": {
+      "zh": "骨纹巨声鳄",
+      "pinyin": "gu wen ju sheng e"
+    },
+    "quaquaval": {
+      "zh": "狂欢浪舞鸭",
+      "pinyin": "kuang huan lang wu ya"
+    },
+    "basculegion": {
+      "zh": "幽尾玄鱼",
+      "pinyin": "you wei xuan yu"
+    },
+    "basculegion-male": {
+      "zh": "幽尾玄鱼",
+      "pinyin": "you wei xuan yu"
+    },
+    "basculegion-female": {
+      "zh": "幽尾玄鱼",
+      "pinyin": "you wei xuan yu"
+    },
+    "meowscarada": {
+      "zh": "魔幻假面喵",
+      "pinyin": "mo huan jia mian miao"
+    },
+    "enamorus": {
+      "zh": "眷恋云",
+      "pinyin": "juan lian yun"
+    },
+    "enamorus-incarnate": {
+      "zh": "眷恋云",
+      "pinyin": "juan lian yun"
+    },
+    "enamorus-therian": {
+      "zh": "眷恋云",
+      "pinyin": "juan lian yun"
+    },
+    "quaxly": {
+      "zh": "润水鸭",
+      "pinyin": "run shui ya"
+    },
+    "oinkologne": {
+      "zh": "飘香豚",
+      "pinyin": "piao xiang tun"
+    },
+    "oinkologne-male": {
+      "zh": "飘香豚",
+      "pinyin": "piao xiang tun"
+    },
+    "oinkologne-female": {
+      "zh": "飘香豚",
+      "pinyin": "piao xiang tun"
+    },
+    "fuecoco": {
+      "zh": "呆火鳄",
+      "pinyin": "dai huo e"
+    },
+    "pawmi": {
+      "zh": "布拨",
+      "pinyin": "bu bo"
+    },
+    "lokix": {
+      "zh": "烈腿蝗",
+      "pinyin": "lie tui huang"
+    },
+    "nymble": {
+      "zh": "豆蟋蟀",
+      "pinyin": "dou xi shuai"
+    },
+    "tarountula": {
+      "zh": "团珠蛛",
+      "pinyin": "tuan zhu zhu"
+    },
+    "lechonk": {
+      "zh": "爱吃豚",
+      "pinyin": "ai chi tun"
+    },
+    "maushold": {
+      "zh": "一家鼠",
+      "pinyin": "yi jia shu"
+    },
+    "maushold-family-of-four": {
+      "zh": "一家鼠",
+      "pinyin": "yi jia shu"
+    },
+    "maushold-family-of-three": {
+      "zh": "一家鼠",
+      "pinyin": "yi jia shu"
+    },
+    "fidough": {
+      "zh": "狗仔包",
+      "pinyin": "gou zai bao"
+    },
+    "pawmo": {
+      "zh": "布土拨",
+      "pinyin": "bu tu bo"
+    },
+    "smoliv": {
+      "zh": "迷你芙",
+      "pinyin": "mi ni fu"
+    },
+    "spidops": {
+      "zh": "操陷蛛",
+      "pinyin": "cao xian zhu"
+    },
+    "tandemaus": {
+      "zh": "一对鼠",
+      "pinyin": "yi dui shu"
+    },
+    "dolliv": {
+      "zh": "奥利纽",
+      "pinyin": "ao li niu"
+    },
+    "garganacl": {
+      "zh": "盐石巨灵",
+      "pinyin": "yan shi ju ling"
+    },
+    "pawmot": {
+      "zh": "巴布土拨",
+      "pinyin": "ba bu tu bo"
+    },
+    "armarouge": {
+      "zh": "红莲铠骑",
+      "pinyin": "hong lian kai qi"
+    },
+    "naclstack": {
+      "zh": "盐石垒",
+      "pinyin": "yan shi lei"
+    },
+    "dachsbun": {
+      "zh": "麻花犬",
+      "pinyin": "ma hua quan"
+    },
+    "squawkabilly": {
+      "zh": "怒鹦哥",
+      "pinyin": "nu ying ge"
+    },
+    "squawkabilly-green-plumage": {
+      "zh": "怒鹦哥",
+      "pinyin": "nu ying ge"
+    },
+    "squawkabilly-blue-plumage": {
+      "zh": "怒鹦哥",
+      "pinyin": "nu ying ge"
+    },
+    "squawkabilly-yellow-plumage": {
+      "zh": "怒鹦哥",
+      "pinyin": "nu ying ge"
+    },
+    "squawkabilly-white-plumage": {
+      "zh": "怒鹦哥",
+      "pinyin": "nu ying ge"
+    },
+    "charcadet": {
+      "zh": "炭小侍",
+      "pinyin": "tan xiao shi"
+    },
+    "arboliva": {
+      "zh": "奥利瓦",
+      "pinyin": "ao li wa"
+    },
+    "wattrel": {
+      "zh": "电海燕",
+      "pinyin": "dian hai yan"
+    },
+    "maschiff": {
+      "zh": "偶叫獒",
+      "pinyin": "ou jiao ao"
+    },
+    "tadbulb": {
+      "zh": "光蚪仔",
+      "pinyin": "guang dou zai"
+    },
+    "nacli": {
+      "zh": "盐石宝",
+      "pinyin": "yan shi bao"
+    },
+    "bellibolt": {
+      "zh": "电肚蛙",
+      "pinyin": "dian du wa"
+    },
+    "ceruledge": {
+      "zh": "苍炎刃鬼",
+      "pinyin": "cang yan ren gui"
+    },
+    "toedscool": {
+      "zh": "原野水母",
+      "pinyin": "yuan ye shui mu"
+    },
+    "mabosstiff": {
+      "zh": "獒教父",
+      "pinyin": "ao jiao fu"
+    },
+    "brambleghast": {
+      "zh": "怖纳噬草",
+      "pinyin": "bu na shi cao"
+    },
+    "grafaiai": {
+      "zh": "涂标客",
+      "pinyin": "tu biao ke"
+    },
+    "toedscruel": {
+      "zh": "陆地水母",
+      "pinyin": "lu di shui mu"
+    },
+    "bramblin": {
+      "zh": "纳噬草",
+      "pinyin": "na shi cao"
+    },
+    "kilowattrel": {
+      "zh": "大电海燕",
+      "pinyin": "da dian hai yan"
+    },
+    "shroodle": {
+      "zh": "滋汁鼹",
+      "pinyin": "zi zhi yan"
+    },
+    "scovillain": {
+      "zh": "狠辣椒",
+      "pinyin": "hen la jiao"
+    },
+    "scovillain-mega": {
+      "zh": "狠辣椒",
+      "pinyin": "hen la jiao"
+    },
+    "rabsca": {
+      "zh": "虫甲圣",
+      "pinyin": "chong jia sheng"
+    },
+    "klawf": {
+      "zh": "毛崖蟹",
+      "pinyin": "mao ya xie"
+    },
+    "tinkatuff": {
+      "zh": "巧锻匠",
+      "pinyin": "qiao duan jiang"
+    },
+    "flittle": {
+      "zh": "飘飘雏",
+      "pinyin": "piao piao chu"
+    },
+    "espathra": {
+      "zh": "超能艳鸵",
+      "pinyin": "chao neng yan tuo"
+    },
+    "capsakid": {
+      "zh": "热辣娃",
+      "pinyin": "re la wa"
+    },
+    "bombirdier": {
+      "zh": "下石鸟",
+      "pinyin": "xia shi niao"
+    },
+    "tinkaton": {
+      "zh": "巨锻匠",
+      "pinyin": "ju duan jiang"
+    },
+    "tinkatink": {
+      "zh": "小锻匠",
+      "pinyin": "xiao duan jiang"
+    },
+    "varoom": {
+      "zh": "噗隆隆",
+      "pinyin": "pu long long"
+    },
+    "revavroom": {
+      "zh": "普隆隆姆",
+      "pinyin": "pu long long mu"
+    },
+    "palafin": {
+      "zh": "海豚侠",
+      "pinyin": "hai tun xia"
+    },
+    "palafin-zero": {
+      "zh": "海豚侠",
+      "pinyin": "hai tun xia"
+    },
+    "palafin-hero": {
+      "zh": "海豚侠",
+      "pinyin": "hai tun xia"
+    },
+    "glimmora": {
+      "zh": "晶光花",
+      "pinyin": "jing guang hua"
+    },
+    "glimmora-mega": {
+      "zh": "晶光花",
+      "pinyin": "jing guang hua"
+    },
+    "wugtrio": {
+      "zh": "三海地鼠",
+      "pinyin": "san hai di shu"
+    },
+    "houndstone": {
+      "zh": "墓扬犬",
+      "pinyin": "mu yang quan"
+    },
+    "cyclizar": {
+      "zh": "摩托蜥",
+      "pinyin": "mo tuo xi"
+    },
+    "rellor": {
+      "zh": "虫滚泥",
+      "pinyin": "chong gun ni"
+    },
+    "glimmet": {
+      "zh": "晶光芽",
+      "pinyin": "jing guang ya"
+    },
+    "flamigo": {
+      "zh": "缠红鹤",
+      "pinyin": "chan hong he"
+    },
+    "greavard": {
+      "zh": "墓仔狗",
+      "pinyin": "mu zai gou"
+    },
+    "wiglett": {
+      "zh": "海地鼠",
+      "pinyin": "hai di shu"
+    },
+    "orthworm": {
+      "zh": "拖拖蚓",
+      "pinyin": "tuo tuo yin"
+    },
+    "finizen": {
+      "zh": "波普海豚",
+      "pinyin": "bo pu hai tun"
+    },
+    "dondozo": {
+      "zh": "吃吼霸",
+      "pinyin": "chi hou ba"
+    },
+    "cetoddle": {
+      "zh": "走鲸",
+      "pinyin": "zou jing"
+    },
+    "tatsugiri": {
+      "zh": "米立龙",
+      "pinyin": "mi li long"
+    },
+    "tatsugiri-curly": {
+      "zh": "米立龙",
+      "pinyin": "mi li long"
+    },
+    "tatsugiri-droopy": {
+      "zh": "米立龙",
+      "pinyin": "mi li long"
+    },
+    "tatsugiri-stretchy": {
+      "zh": "米立龙",
+      "pinyin": "mi li long"
+    },
+    "tatsugiri-curly-mega": {
+      "zh": "米立龙",
+      "pinyin": "mi li long"
+    },
+    "tatsugiri-droopy-mega": {
+      "zh": "米立龙",
+      "pinyin": "mi li long"
+    },
+    "tatsugiri-stretchy-mega": {
+      "zh": "米立龙",
+      "pinyin": "mi li long"
+    },
+    "farigiraf": {
+      "zh": "奇麒麟",
+      "pinyin": "qi qi lin"
+    },
+    "scream-tail": {
+      "zh": "吼叫尾",
+      "pinyin": "hou jiao wei"
+    },
+    "brute-bonnet": {
+      "zh": "猛恶菇",
+      "pinyin": "meng e gu"
+    },
+    "cetitan": {
+      "zh": "浩大鲸",
+      "pinyin": "hao da jing"
+    },
+    "clodsire": {
+      "zh": "土王",
+      "pinyin": "tu wang"
+    },
+    "veluza": {
+      "zh": "轻身鳕",
+      "pinyin": "qing shen xue"
+    },
+    "annihilape": {
+      "zh": "弃世猴",
+      "pinyin": "qi shi hou"
+    },
+    "dudunsparce": {
+      "zh": "土龙节节",
+      "pinyin": "tu long jie jie"
+    },
+    "dudunsparce-two-segment": {
+      "zh": "土龙节节",
+      "pinyin": "tu long jie jie"
+    },
+    "dudunsparce-three-segment": {
+      "zh": "土龙节节",
+      "pinyin": "tu long jie jie"
+    },
+    "sandy-shocks": {
+      "zh": "沙铁皮",
+      "pinyin": "sha tie pi"
+    },
+    "flutter-mane": {
+      "zh": "振翼发",
+      "pinyin": "zhen yi fa"
+    },
+    "great-tusk": {
+      "zh": "雄伟牙",
+      "pinyin": "xiong wei ya"
+    },
+    "iron-treads": {
+      "zh": "铁辙迹",
+      "pinyin": "tie zhe ji"
+    },
+    "kingambit": {
+      "zh": "仆刀将军",
+      "pinyin": "pu dao jiang jun"
+    },
+    "arctibax": {
+      "zh": "冻脊龙",
+      "pinyin": "dong ji long"
+    },
+    "iron-moth": {
+      "zh": "铁毒蛾",
+      "pinyin": "tie du e"
+    },
+    "iron-hands": {
+      "zh": "铁臂膀",
+      "pinyin": "tie bi bang"
+    },
+    "slither-wing": {
+      "zh": "爬地翅",
+      "pinyin": "pa di chi"
+    },
+    "gholdengo": {
+      "zh": "赛富豪",
+      "pinyin": "sai fu hao"
+    },
+    "iron-jugulis": {
+      "zh": "铁脖颈",
+      "pinyin": "tie bo geng"
+    },
+    "iron-thorns": {
+      "zh": "铁荆棘",
+      "pinyin": "tie jing ji"
+    },
+    "iron-bundle": {
+      "zh": "铁包袱",
+      "pinyin": "tie bao fu"
+    },
+    "frigibax": {
+      "zh": "凉脊龙",
+      "pinyin": "liang ji long"
+    },
+    "baxcalibur": {
+      "zh": "戟脊龙",
+      "pinyin": "ji ji long"
+    },
+    "baxcalibur-mega": {
+      "zh": "戟脊龙",
+      "pinyin": "ji ji long"
+    },
+    "chien-pao": {
+      "zh": "古剑豹",
+      "pinyin": "gu jian bao"
+    },
+    "iron-valiant": {
+      "zh": "铁武者",
+      "pinyin": "tie wu zhe"
+    },
+    "gimmighoul": {
+      "zh": "索财灵",
+      "pinyin": "suo cai ling"
+    },
+    "gimmighoul-roaming": {
+      "zh": "索财灵",
+      "pinyin": "suo cai ling"
+    },
+    "ting-lu": {
+      "zh": "古鼎鹿",
+      "pinyin": "gu ding lu"
+    },
+    "miraidon": {
+      "zh": "密勒顿",
+      "pinyin": "mi le dun"
+    },
+    "miraidon-low-power-mode": {
+      "zh": "密勒顿",
+      "pinyin": "mi le dun"
+    },
+    "miraidon-drive-mode": {
+      "zh": "密勒顿",
+      "pinyin": "mi le dun"
+    },
+    "miraidon-aquatic-mode": {
+      "zh": "密勒顿",
+      "pinyin": "mi le dun"
+    },
+    "miraidon-glide-mode": {
+      "zh": "密勒顿",
+      "pinyin": "mi le dun"
+    },
+    "koraidon": {
+      "zh": "故勒顿",
+      "pinyin": "gu le dun"
+    },
+    "koraidon-limited-build": {
+      "zh": "故勒顿",
+      "pinyin": "gu le dun"
+    },
+    "koraidon-sprinting-build": {
+      "zh": "故勒顿",
+      "pinyin": "gu le dun"
+    },
+    "koraidon-swimming-build": {
+      "zh": "故勒顿",
+      "pinyin": "gu le dun"
+    },
+    "koraidon-gliding-build": {
+      "zh": "故勒顿",
+      "pinyin": "gu le dun"
+    },
+    "chi-yu": {
+      "zh": "古玉鱼",
+      "pinyin": "gu yu yu"
+    },
+    "roaring-moon": {
+      "zh": "轰鸣月",
+      "pinyin": "hong ming yue"
+    },
+    "wo-chien": {
+      "zh": "古简蜗",
+      "pinyin": "gu jian wo"
+    },
+    "sinistcha": {
+      "zh": "来悲粗茶",
+      "pinyin": "lai bei cu cha"
+    },
+    "poltchageist": {
+      "zh": "斯魔茶",
+      "pinyin": "si mo cha"
+    },
+    "dipplin": {
+      "zh": "裹蜜虫",
+      "pinyin": "guo mi chong"
+    },
+    "fezandipiti": {
+      "zh": "吉雉鸡",
+      "pinyin": "ji zhi ji"
+    },
+    "archaludon": {
+      "zh": "铝钢桥龙",
+      "pinyin": "lü gang qiao long"
+    },
+    "walking-wake": {
+      "zh": "波荡水",
+      "pinyin": "bo dang shui"
+    },
+    "iron-leaves": {
+      "zh": "铁斑叶",
+      "pinyin": "tie ban ye"
+    },
+    "munkidori": {
+      "zh": "愿增猿",
+      "pinyin": "yuan zeng yuan"
+    },
+    "ogerpon": {
+      "zh": "厄诡椪",
+      "pinyin": "e gui peng"
+    },
+    "ogerpon-wellspring-mask": {
+      "zh": "厄诡椪",
+      "pinyin": "e gui peng"
+    },
+    "ogerpon-hearthflame-mask": {
+      "zh": "厄诡椪",
+      "pinyin": "e gui peng"
+    },
+    "ogerpon-cornerstone-mask": {
+      "zh": "厄诡椪",
+      "pinyin": "e gui peng"
+    },
+    "raging-bolt": {
+      "zh": "猛雷鼓",
+      "pinyin": "meng lei gu"
+    },
+    "hydrapple": {
+      "zh": "蜜集大蛇",
+      "pinyin": "mi ji da she"
+    },
+    "iron-boulder": {
+      "zh": "铁磐岩",
+      "pinyin": "tie pan yan"
+    },
+    "iron-crown": {
+      "zh": "铁头壳",
+      "pinyin": "tie tou ke"
+    },
+    "okidogi": {
+      "zh": "够赞狗",
+      "pinyin": "gou zan gou"
+    },
+    "pecharunt": {
+      "zh": "桃歹郎",
+      "pinyin": "tao dai lang"
+    },
+    "terapagos": {
+      "zh": "太乐巴戈斯",
+      "pinyin": "tai le ba ge si"
+    },
+    "terapagos-terastal": {
+      "zh": "太乐巴戈斯",
+      "pinyin": "tai le ba ge si"
+    },
+    "terapagos-stellar": {
+      "zh": "太乐巴戈斯",
+      "pinyin": "tai le ba ge si"
+    },
+    "gouging-fire": {
+      "zh": "破空焰",
+      "pinyin": "po kong yan"
+    }
+  }
+}

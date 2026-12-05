@@ -9,7 +9,7 @@
  */
 
 import './upload.css'
-import { zhForMany, type NameKind } from '../lib/names'
+import { loadSeedNames, zhForMany, type NameKind } from '../lib/names'
 import { searchSpeciesCandidates } from '../lib/pokeapi'
 import { cloudbaseConfigured, submitUserTeam } from '../lib/cloudbase'
 import { saveLocalUserTeam } from '../lib/user-teams'
@@ -418,6 +418,8 @@ export function mountUpload(el: HTMLElement, opts: UploadOptions = {}): void {
       let timer: number | undefined
       let blurTimer: number | undefined
       async function fetchSuggest(q: string): Promise<void> {
+        // 先等种子中文名就绪再搜，否则全量名表还没并入、联想会漏中文名。
+        await loadSeedNames()
         const results = await searchSpeciesCandidates(q, 6)
         if (input.value.trim() !== q) return
         if (results.length === 0) {
