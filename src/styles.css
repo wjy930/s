@@ -166,26 +166,31 @@ body {
 /* 顶部胶囊导航：6 格（5 个页签 + 更多），全不透明实底（v1.1.2 起不再用
  * backdrop-filter：sticky 顶栏带 22px 磨砂是全 App 滚动卡顿的主因，
  * 6 倍 CPU 节流实测：磨砂开时 24.2% 帧超 34ms，去掉后 0.7%，外观
- * 几乎不变——实底 + 边框 + 阴影仍是胶囊质感；v1.1.5 再把 0.95 半透明
- * 改成全不透明：半透明透底色会让顶栏图标文字发虚、选中格光晕发毛）。 */
+ * 几乎不变——实底 + 边框仍是胶囊质感；v1.1.5 再把 0.95 半透明
+ * 改成全不透明：半透明透底色会让顶栏图标文字发虚、选中格光晕发毛；
+ * v1.1.7 删掉容器阴影：--shadow-card 是 0 1px 3px + 0 4px 12px，
+ * 12px 模糊半径让整个白色药丸外圈带一层软光晕，就是 1.1.6 真机上
+ * 仍虚的根因（1.1.6 只删了选中格阴影，漏了容器这一处）；药丸已有
+ * 1px 边框，阴影纯属多余。 */
 .topnav {
   flex: 1;
   min-width: 0;
   display: grid;
   grid-template-columns: repeat(6, 1fr);
-  gap: 2px;
+  gap: 0;
   background: var(--chrome-bg);
   border: 1px solid var(--border);
   border-radius: 999px;
   padding: 4px;
-  box-shadow: var(--shadow-card);
 }
 
 /* 移动端：图标在上、文字在下（6 格才能放得下）；桌面端：图标 + 文字同行。
- * 标签字号用 vw 缩放：360px 窄屏（小米）上每格约 51px，4 个 11px 粗体中文字
- * （MIUI 字体偏宽）在格里刚好顶满，居中文字左右对称裁剪——“队伍配置”的
- * “队”字左半被切就是这么来的。2.8vw 让字号跟屏宽走（360px→10px、390px→11px），
- * 4 字标签在任何宽度都不顶格；桌面端封顶 11px 不变。 */
+ * 标签字号用固定整数（v1.1.7）：clamp(10px, 2.8vw, 11px) 在 390px 宽的
+ * iPhone 上算出 10.92px，小数字号在 iOS Safari 上亚像素渲染，文字本身
+ * 发虚——这是 1.1.6 真机上顶栏仍虚的第二个根因。固定 11px 后 390px
+ * 下 6 格列宽也随 gap 归零落整（见 .topnav）；≤380px 窄屏改回整数
+ * 10px：360px 小米屏上 11px 粗体四字标签（MIUI 字体偏宽）会在格里
+ * 顶满裁字，10px 是当初 vw 方案在 360px 下的实际值，保留这档防回归。 */
 .topnav-link {
   display: flex;
   flex-direction: column;
@@ -197,11 +202,17 @@ body {
   color: var(--nav-muted);
   text-decoration: none;
   font-weight: 700;
-  font-size: clamp(10px, 2.8vw, 11px);
+  font-size: 11px;
   line-height: 1.3;
   white-space: nowrap;
   min-width: 0;
   overflow: hidden;
+}
+
+@media (max-width: 380px) {
+  .topnav-link {
+    font-size: 10px;
+  }
 }
 
 .topnav-link svg {

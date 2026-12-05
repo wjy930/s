@@ -19,6 +19,12 @@
  *    的 groupFlavorTexts 同一套逻辑：由新到旧、每组中文优先、无中文取英文、
  *    相邻相同文案合并版本名），[{ versions, text, lang }]；无风味文本的
  *    招式不写该字段。详情卡按版本展示介绍，不再只显示最新一条。
+ *    第六世代及以前的版本组没有官方中文版，PokeAPI 只有英文——
+ *    英文 flavor 在此查 scripts/flavor-translations.json 翻译表，
+ *    翻成中文并把 lang 置为 'zh'（changelog 注明是翻译、非官方文本）；
+ *    查不到翻译的条目保持英文原样（lang 仍为 'en'，UI 标“（英文）”），
+ *    绝不留空、绝不瞎编。翻译表是生成流程的一部分，下次同步重跑时
+ *    同样生效，不会被覆盖。
  *  - pinyin：zh 名的全拼（无声调、连写，如 水之誓约 -> shuizhishiyue），无 zh 名则 null。
  * 效果文本归一化：换行 / 换页符 / 连续空白折成单个空格并 trim（与
  * gen-ability-details.mjs 同一套 normalize，含中文标点去空格）。
@@ -41,6 +47,17 @@ const BASE = 'https://pokeapi.co/api/v2'
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
 const OUT = join(ROOT, 'src', 'data', 'seed', 'move-details.json')
 const CACHE_FILE = join(ROOT, 'src', 'data', 'seed', '_zh-name-cache.json')
+const FLAVOR_TRANSLATIONS_FILE = join(ROOT, 'scripts', 'flavor-translations.json')
+
+/** 英文 flavor → 中文翻译表（第六世代及以前版本组无官方中文版时用）。
+ * 表缺失时不翻译（保持英文原样），不让生成流程崩掉。 */
+let FLAVOR_TRANSLATIONS = {}
+try {
+  FLAVOR_TRANSLATIONS = JSON.parse(await readFile(FLAVOR_TRANSLATIONS_FILE, 'utf8'))
+  console.log(`[gen-move-details] flavor translations: ${Object.keys(FLAVOR_TRANSLATIONS).length} entries`)
+} catch {
+  console.log('[gen-move-details] flavor translations: none (file missing, English flavors stay English)')
+}
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 
@@ -138,7 +155,10 @@ const VERSION_GROUP_ZH = {
 
 /** 风味文本按版本组全量分组（与 src/lib/pokeapi.ts 的 groupFlavorTexts
  * 同一套逻辑）：由新到旧，每组取中文（zh-hans 优先、zh-hant 兜底），无中文
- * 取英文（lang 'en'）；相邻相同文案合并版本名，只列一条。 */
+ * 取英文（lang 'en'）；相邻相同文案合并版本名，只列一条。
+ * 英文 flavor 查翻译表：有译文时替换为中文并把 lang 置为 'zh'（翻译
+ * 发生在合并之前，同义英文翻成同一中文时版本名正常合并）；查不到时
+ * 保持英文原样。 */
 function groupFlavors(entries) {
   const rows = []
   for (const group of VERSION_GROUP_ORDER) {
@@ -147,11 +167,15 @@ function groupFlavors(entries) {
     const pick =
       inGroup.find((e) => e.language?.name === 'zh-hans') ??
       inGroup.find((e) => e.language?.name === 'zh-hant')
-    const lang = pick ? 'zh' : 'en'
+    let lang = pick ? 'zh' : 'en'
     const raw = pick ?? inGroup.find((e) => e.language?.name === 'en')
     if (!raw) continue
-    const text = normalize(raw.flavor_text)
+    let text = normalize(raw.flavor_text)
     if (!text) continue
+    if (lang === 'en' && FLAVOR_TRANSLATIONS[text]) {
+      text = FLAVOR_TRANSLATIONS[text]
+      lang = 'zh'
+    }
     const label = VERSION_GROUP_ZH[group] ?? group
     const last = rows[rows.length - 1]
     if (last && last.text === text && last.lang === lang) {
