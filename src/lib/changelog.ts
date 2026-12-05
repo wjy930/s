@@ -12,6 +12,14 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.0.10',
+    notes: [
+      '图鉴打开更快：网格改用 96px 小图，首屏图像基本秒出',
+      '精灵图改走 jsDelivr CDN，国内打开更稳',
+      '详情页大图仍是官方原画',
+    ],
+  },
+  {
     version: '1.0.9',
     notes: [
       '队伍标题汉化（宝可梦名、超级进化、打法名都显示中文）',

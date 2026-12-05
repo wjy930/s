@@ -36,6 +36,23 @@ function esc(s: string): string {
     .replace(/"/g, '&quot;')
 }
 
+/**
+ * 网格图片回落（供 img 内联 onerror 调用，挂在 window 上）：
+ * 96px 经典精灵图 → 全尺寸官方原画（jsDelivr）→ 隐藏。
+ * data-stage 记当前处在哪一级，避免循环。
+ */
+;(window as unknown as { __dexImgFallback: (img: HTMLImageElement) => void }).__dexImgFallback =
+  function (img: HTMLImageElement): void {
+    const stage = img.dataset.stage ?? '0'
+    if (stage === '0' && img.dataset.full) {
+      img.dataset.stage = '1'
+      img.src = img.dataset.full
+    } else {
+      img.onerror = null
+      img.style.display = 'none'
+    }
+  }
+
 function typeIcon(typeEn: string): string {
   return `https://s-stats-platform-cdn.op.gg/pokemon/images/type/${typeEn}.svg`
 }
@@ -200,7 +217,7 @@ export function mountDex(el: HTMLElement): void {
           .map(
             (s) => `
           <button type="button" class="dex-cell" data-id="${s.id}">
-            <img src="${s.sprite}" alt="${esc(s.nameZh ?? s.nameEn)}" loading="lazy" decoding="async" onerror="this.onerror=null;this.src='${spriteUrl(s.id)}'">
+            <img src="${s.sprite}" data-full="${s.spriteFull ?? ''}" alt="${esc(s.nameZh ?? s.nameEn)}" loading="lazy" decoding="async" onerror="window.__dexImgFallback(this)">
             <div class="dex-cell-id">No.${s.id}</div>
             <div class="dex-cell-name">${esc(s.nameZh ?? s.nameEn)}</div>
             <div class="dex-cell-en">${esc(s.nameEn)}</div>

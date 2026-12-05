@@ -345,6 +345,8 @@ export interface SpeciesListItem {
   nameEn: string
   nameZh?: string
   sprite: string
+  /** 网格缩略图加载失败时的全尺寸官方原画（无官方原画时为空）。 */
+  spriteFull?: string
 }
 
 function idFromUrl(url: string): number {
@@ -352,14 +354,34 @@ function idFromUrl(url: string): number {
   return Number(parts[parts.length - 1])
 }
 
+/**
+ * 把 PokeAPI 返回的 raw.githubusercontent.com 精灵图地址改写到 jsDelivr CDN。
+ * 同一份文件，jsDelivr 在国内访问更稳、更快；改写失败时原样返回。
+ */
+export function toJsDelivr(url: string): string {
+  return url.replace(
+    'https://raw.githubusercontent.com/PokeAPI/sprites/master/',
+    'https://cdn.jsdelivr.net/gh/PokeAPI/sprites@master/',
+  )
+}
+
 export function spriteUrl(id: number): string {
-  return `https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/${id}.png`
+  return `https://cdn.jsdelivr.net/gh/PokeAPI/sprites@master/sprites/pokemon/${id}.png`
 }
 
 /** 图鉴网格官方原画（other/official-artwork，475px，与详情页大图同种）。 */
 export function dexArtworkUrl(id: number): string {
-  return `https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/other/official-artwork/${id}.png`
+  return `https://cdn.jsdelivr.net/gh/PokeAPI/sprites@master/sprites/pokemon/other/official-artwork/${id}.png`
 }
+
+/**
+ * 网格缩略图：直接用 PokeAPI 96px 经典精灵图（jsDelivr CDN）。
+ * 网格只显示 56px，96px 已足够清晰；单张约 0.6KB，是 475px 官方原画
+ * （约 118KB）的 1/200。151 只一页时首屏从约 2MB 降到约 11KB，图像基本秒出。
+ * 详情页仍用全尺寸官方原画。加载失败时网格 onerror 会回落到官方原画。
+ * （曾试过 weserv 下采样 96px 官方原画：冷缓存要现算，首屏反而更慢且超时，
+ *  已弃用；见 dex-perf-after / after2 实测。）
+ */
 
 let dexArtworkIdsPromise: Promise<Set<number>> | null = null
 
@@ -398,11 +420,14 @@ export async function getGenerationSpeciesList(genId: number): Promise<SpeciesLi
   return gen.pokemon_species
     .map((s) => {
       const id = idFromUrl(s.url)
+      const hasArtwork = artwork.has(id)
       return {
         id,
         nameEn: s.name,
         nameZh: map[s.name],
-        sprite: artwork.has(id) ? dexArtworkUrl(id) : spriteUrl(id),
+        // 网格用 96px 经典精灵图（约 0.6KB，秒出）；失败回落全尺寸官方原画。
+        sprite: spriteUrl(id),
+        spriteFull: hasArtwork ? dexArtworkUrl(id) : '',
       }
     })
     .sort((a, b) => a.id - b.id)
@@ -853,8 +878,8 @@ export async function getPokemonDetail(
         })),
       )
       const oa = mon.sprites.other?.['official-artwork']
-      const sprite = oa?.front_default ?? mon.sprites.front_default ?? ''
-      const shinySprite = oa?.front_shiny ?? mon.sprites.front_shiny ?? ''
+      const sprite = toJsDelivr(oa?.front_default ?? mon.sprites.front_default ?? '')
+      const shinySprite = toJsDelivr(oa?.front_shiny ?? mon.sprites.front_shiny ?? '')
       const hasShiny = Boolean(oa?.front_shiny ?? mon.sprites.front_shiny)
       const { groups, versionGroupZh } = buildLearnset(mon.moves)
       return {

@@ -226,6 +226,9 @@
   height: 56px;
   object-fit: contain;
   image-rendering: auto;
+  /* 图片加载中先显示浅色占位块，避免格子看起来空着 */
+  background: var(--surface-muted, #f3f4f6);
+  border-radius: 8px;
 }
 
 .dex-cell .dex-cell-id {
