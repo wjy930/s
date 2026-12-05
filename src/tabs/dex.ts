@@ -582,10 +582,14 @@ export function mountDex(el: HTMLElement): void {
    * 不多发请求；没有的数据标“—”，绝不编造。蛋群名可点，跳到蛋群图鉴展开该群。 */
   function basicsHtml(b: DexBasics, form: DexFormData): string {
     const fmtPct = (v: number): string => (Number.isInteger(v) ? String(v) : v.toFixed(1))
+    // ♂/♀ 用内联 SVG 画（矢量路径，不会被系统字体裁切）：v1.1.5 补丁的
+    // 文字版在 iPhone 上符号底部会被圆圈裁掉（♂ 箭头尖、♀ 十字下半截缺失）。
+    const maleSvg = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10" cy="13" r="6"/><path d="M14.5 8.5 20 3"/><path d="M15.8 3H20v4.2"/></svg>`
+    const femaleSvg = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="9" r="5.5"/><path d="M12 14.5V21"/><path d="M8.5 17.5h7"/></svg>`
     const genderText =
       b.gender.kind === 'none'
         ? '无性别'
-        : `<span class="dex-gender"><span class="dex-gender-badge dex-gender-male">♂</span>${fmtPct(b.gender.malePct)}%</span> / <span class="dex-gender"><span class="dex-gender-badge dex-gender-female">♀</span>${fmtPct(b.gender.femalePct)}%</span>`
+        : `<span class="dex-gender"><span class="dex-gender-badge dex-gender-male">${maleSvg}</span>${fmtPct(b.gender.malePct)}%</span> / <span class="dex-gender"><span class="dex-gender-badge dex-gender-female">${femaleSvg}</span>${fmtPct(b.gender.femalePct)}%</span>`
     const legendText = [b.isLegendary ? '传说宝可梦' : '', b.isMythical ? '幻之宝可梦' : '']
       .filter(Boolean)
       .join(' · ')
@@ -687,7 +691,7 @@ export function mountDex(el: HTMLElement): void {
             .join('')}
           ${
             form.hasShiny
-              ? `<button type="button" class="dex-shiny-btn ${shiny ? 'active' : ''}" id="dexShinyBtn"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M9 7 L10 13 L16 14 L10 15 L9 21 L8 15 L2 14 L8 13 Z M16 4 L16.6 7.4 L20 8 L16.6 8.6 L16 12 L15.4 8.6 L12 8 L15.4 7.4 Z"/></svg>闪光</button>`
+              ? `<button type="button" class="dex-shiny-btn ${shiny ? 'active' : ''}" id="dexShinyBtn" aria-label="闪光"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M9 7 L10 13 L16 14 L10 15 L9 21 L8 15 L2 14 L8 13 Z M16 4 L16.6 7.4 L20 8 L16.6 8.6 L16 12 L15.4 8.6 L12 8 L15.4 7.4 Z"/></svg></button>`
               : ''
           }
         </div>

@@ -37,7 +37,6 @@
   --gender-male: #2f80ed; /* 性别徽章 ♂ 蓝圆底（数据色，亮暗模式不变） */
   --gender-female: #e5484d; /* 性别徽章 ♀ 红圆底（数据色，亮暗模式不变） */
   --nav-muted: #68707c; /* 顶栏未选中链接文字 */
-  --brand-glow: 0 1px 2px rgb(232 56 42 / 0.25); /* 品牌选中态微阴影（v1.1.5：原 0 2px 8px 红光晕模糊半径太大，选中格边缘发毛，改极淡小阴影） */
 
   /* 尺寸令牌 */
   --radius-card: 18px;
@@ -90,7 +89,6 @@
   --source-green: #4ade80;
   --teal: #2dd4bf;
   --nav-muted: #a9adb6;
-  --brand-glow: 0 1px 2px rgb(232 56 42 / 0.2);
   --shadow-card: 0 1px 3px rgb(0 0 0 / 0.5), 0 4px 12px rgb(0 0 0 / 0.35);
   --shadow-float: 0 4px 16px rgb(0 0 0 / 0.55);
   --glass-bg: rgb(28 31 36 / 0.78);
@@ -215,8 +213,9 @@ body {
 .topnav-link.active {
   background: var(--brand);
   color: #fff;
-  /* 选中格微微浮起（原生分段控件感），与未选中拉开层次。 */
-  box-shadow: var(--brand-glow);
+  /* v1.1.6：选中格不再带阴影——红底白字本身已足够区分，阴影是顶栏
+   * 发虚的最后嫌疑（v1.1.5 已缩到 0 1px 2px，真机仍糊）；--brand-glow
+   * 随之停用。 */
 }
 
 button.topnav-link {

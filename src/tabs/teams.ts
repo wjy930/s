@@ -196,19 +196,29 @@ function memberDetailHtml(m: TeamMember, query: string): string {
   `
 }
 
-function teamCardHtml(team: Team, query: string, expanded: boolean, favorite: boolean): string {
+function teamCardHtml(
+  team: Team,
+  query: string,
+  expanded: boolean,
+  favorite: boolean,
+  opts?: { displayRank?: number; top1?: boolean },
+): string {
   const sourceLabel = SOURCE_LABELS[team.source as keyof typeof SOURCE_LABELS] ?? team.source
-  const isTop1 = team.rank === 1
-  const rankBlock = team.rank ? `<span class="rank-block${isTop1 ? ' top1' : ''}">#${team.rank}</span>` : ''
+  // 显示名次：胜率榜上是当前排序下的位置（见 prepareList）；其他来源用种子 rank。
+  const rankNum = opts?.displayRank ?? team.rank
+  const isTop1 = rankNum === 1
+  const rankBlock = rankNum ? `<span class="rank-block${isTop1 ? ' top1' : ''}">#${rankNum}</span>` : ''
   const regulationChip = team.regulation
     ? `<span class="team-chip">${escapeHtml(team.regulation)}</span>`
     : ''
   const formatChip = `<span class="team-chip">${team.format === 'single' ? '单打' : '双打'}</span>`
-  const top1Banner = isTop1
+  // “当前胜率第一”徽标只贴给按胜率排出的真正胜率冠军（见 winRateChampionId），
+  // 不再认种子 rank——MetaPulse 的 rank 是站内顺序，40% 胜率的队伍也会是 rank 1。
+  const top1Banner = opts?.top1
     ? `<div class="team-top1">🏆 当前胜率第一 · ${escapeHtml(team.regulation ?? '')} ${team.format === 'single' ? '单打' : '双打'}</div>`
     : ''
   return `
-    <article class="card team-card${isTop1 ? ' team-card-top1' : ''}" data-team-id="${escapeHtml(team.id)}">
+    <article class="card team-card${opts?.top1 ? ' team-card-top1' : ''}" data-team-id="${escapeHtml(team.id)}">
       ${top1Banner}
       <div class="team-card-head">
         ${rankBlock}
@@ -389,6 +399,41 @@ export function mountTeams(el: HTMLElement): void {
     /* ignore */
   }
 
+  /** 胜率榜的默认排序：MetaPulse 榜按胜率降序（胜率并列按对局数降序，
+   * 沿用 sortTeams 的 winRate 逻辑）；用户显式选了其他排序时按用户选择。
+   * 其他来源的“默认”仍保持 fetchTeams 原顺序。 */
+  const effectiveSortKey = (): SortKey =>
+    sourceFilter === 'metapulse' && sortKey === 'default' ? 'winRate' : sortKey
+
+  /** 当前筛选列表的胜率冠军（胜率最高，胜率并列对局数最多）：
+   * 只在按胜率排序时用于贴“当前胜率第一”徽标；按对局/玩家在用
+   * 排序时不贴（排第一的未必是胜率最高的）。 */
+  const winRateChampionId = (list: Team[], effSort: SortKey): string | null => {
+    if (effSort !== 'winRate') return null
+    let best: Team | null = null
+    for (const t of list) {
+      if (t.winRate == null) continue
+      if (
+        !best ||
+        t.winRate > (best.winRate ?? -1) ||
+        (t.winRate === best.winRate && (t.battles ?? -1) > (best.battles ?? -1))
+      ) {
+        best = t
+      }
+    }
+    return best?.id ?? null
+  }
+
+  /** 当前筛选 + 排序后的列表、生效排序、胜率冠军 id（供 render 与
+   * renderListOnly 共用）。胜率榜上显示的名次 = 当前排序下的位置
+   * （1-based），而不是种子里的 MetaPulse 原名次（那是站内顺序，
+   * 40% 胜率的队伍会顶着 #1——正是用户报的 bug）。 */
+  const prepareList = (): { filtered: Team[]; effSort: SortKey; champId: string | null } => {
+    const effSort = effectiveSortKey()
+    const filtered = sortTeams(allTeams.filter(applyFilters), effSort)
+    return { filtered, effSort, champId: winRateChampionId(filtered, effSort) }
+  }
+
   const render = () => {
     const counts = computeCounts()
     const updated = updatedText()
@@ -397,10 +442,7 @@ export function mountTeams(el: HTMLElement): void {
     const baseFiltered = base.filter(matchesPick)
     const doubleCount = baseFiltered.filter((t) => t.format === 'double').length
     const singleCount = baseFiltered.filter((t) => t.format === 'single').length
-    const filtered = sortTeams(
-      baseFiltered.filter((t) => formatFilter === 'all' || t.format === formatFilter),
-      sortKey,
-    )
+    const { filtered, effSort, champId } = prepareList()
     el.innerHTML = `
       <section class="card teams-toolbar">
         <div class="teams-segmented" role="group" aria-label="赛制">
@@ -432,7 +474,7 @@ export function mountTeams(el: HTMLElement): void {
           <div class="filter-group" role="group" aria-label="排序">
             ${SORT_OPTIONS.map(
               (s) =>
-                `<button type="button" class="filter-chip ${sortKey === s.key ? 'active' : ''}" data-sort="${s.key}">${s.label}</button>`,
+                `<button type="button" class="filter-chip ${effSort === s.key ? 'active' : ''}" data-sort="${s.key}">${s.label}</button>`,
             ).join('')}
           </div>
         </div>
@@ -448,7 +490,12 @@ export function mountTeams(el: HTMLElement): void {
           ? '<section class="card"><p>暂无符合条件的队伍。换个关键词或来源试试。</p></section>'
           : filtered
               .slice(0, visibleCount)
-              .map((t) => teamCardHtml(t, query, expandedId === t.id, favorites.has(t.id)))
+              .map((t, i) =>
+                teamCardHtml(t, query, expandedId === t.id, favorites.has(t.id), {
+                  displayRank: sourceFilter === 'metapulse' ? i + 1 : undefined,
+                  top1: champId === t.id,
+                }),
+              )
               .join('')}
         ${filtered.length > visibleCount ? `<button type="button" class="teams-more" data-show-more>显示更多（还剩 ${filtered.length - visibleCount} 支）</button>` : ''}
       </div>
@@ -542,13 +589,18 @@ export function mountTeams(el: HTMLElement): void {
   const renderListOnly = () => {
     const list = el.querySelector('.teams-list')
     if (!list) return
-    const filtered = sortTeams(allTeams.filter(applyFilters), sortKey)
+    const { filtered, champId } = prepareList()
     list.innerHTML =
       filtered.length === 0
         ? '<section class="card"><p>暂无符合条件的队伍。换个关键词或来源试试。</p></section>'
         : filtered
             .slice(0, visibleCount)
-            .map((t) => teamCardHtml(t, query, expandedId === t.id, favorites.has(t.id)))
+            .map((t, i) =>
+              teamCardHtml(t, query, expandedId === t.id, favorites.has(t.id), {
+                displayRank: sourceFilter === 'metapulse' ? i + 1 : undefined,
+                top1: champId === t.id,
+              }),
+            )
             .join('') +
           (filtered.length > visibleCount
             ? `<button type="button" class="teams-more" data-show-more>显示更多（还剩 ${filtered.length - visibleCount} 支）</button>`

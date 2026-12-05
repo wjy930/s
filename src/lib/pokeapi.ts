@@ -668,7 +668,7 @@ export interface LearnsetGroup {
 
 export interface DexFormData {
   key: string
-  /** 形态中文标签：通常 / 超级进化 / 超级进化 X / 超级进化 Y / 超级进化 Z / 超级巨形态 … */
+  /** 形态中文标签：通常 / 超级进化 / 超级进化 X / 超级进化 Y / 超级进化 Z / 超极巨化 … */
   labelZh: string
   isMega: boolean
   /** 亚形态（同一 variety 下的 form，如彩粉蝶花纹、未知图腾字母）：
@@ -949,7 +949,7 @@ function formLabelZh(varietyName: string, baseName: string): { labelZh: string; 
   if (suffix === '-mega-x') return { labelZh: '超级进化 X', isMega: true }
   if (suffix === '-mega-y') return { labelZh: '超级进化 Y', isMega: true }
   if (suffix === '-mega-z') return { labelZh: '超级进化 Z', isMega: true }
-  if (suffix === '-gmax') return { labelZh: '超级巨形态', isMega: false }
+  if (suffix === '-gmax') return { labelZh: '超极巨化', isMega: false }
   const key = suffix.replace(/^-/, '')
   // 超级进化组合：curly-mega -> 卷缩的样子（超级进化）
   if (key.endsWith('-mega')) {
@@ -958,12 +958,12 @@ function formLabelZh(varietyName: string, baseName: string): { labelZh: string; 
     if (baseZh) return { labelZh: `${baseZh}（超级进化）`, isMega: true }
     return { labelZh: `${base.replace(/-/g, ' ')}（超级进化）`, isMega: true }
   }
-  // 超级巨组合：amped-gmax -> 高调的样子（超级巨形态）
+  // 超极巨化组合：amped-gmax -> 高调的样子（超极巨化）
   if (key.endsWith('-gmax')) {
     const base = key.slice(0, -'-gmax'.length)
     const baseZh = translateFormSuffix(base, baseName)
-    if (baseZh) return { labelZh: `${baseZh}（超级巨形态）`, isMega: false }
-    return { labelZh: `${base.replace(/-/g, ' ')}（超级巨形态）`, isMega: false }
+    if (baseZh) return { labelZh: `${baseZh}（超极巨化）`, isMega: false }
+    return { labelZh: `${base.replace(/-/g, ' ')}（超极巨化）`, isMega: false }
   }
   const zh = alcremieFormLabel(key) ?? translateFormSuffix(key, baseName)
   if (zh) return { labelZh: zh, isMega: false }
