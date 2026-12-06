@@ -6,7 +6,7 @@ import { navigateTo } from './lib/router'
 import { loadSeedNames } from './lib/names'
 import { initTheme } from './lib/theme'
 import { checkForUpdate } from './lib/update'
-import { maybeShowChangelogModal, mountAbout, openMoreSheet } from './more'
+import { maybeShowChangelogModal, maybeShowAuthorMessageModal, mountAbout, openMoreSheet } from './more'
 import { mountTeams } from './tabs/teams'
 import { mountUsage } from './tabs/usage'
 import { mountDex } from './tabs/dex'
@@ -167,6 +167,10 @@ void checkForUpdate()
 // 更新公告：当前版本首次打开弹一次（同一版本只弹一次，PWA 与安卓壳都弹）。
 // 延后到首次渲染完成后再弹：render() 开头会清掉所有浮层，同步调用会被立即关掉。
 setTimeout(() => maybeShowChangelogModal(), 500)
+
+// “作者的话”改版后弹一次：作者改完文案后，用户下次打开弹一次，关掉后不再弹，
+// 直到文案再改。更新公告正在弹时这次顺延到下次启动（弹窗里自己会判断）。
+setTimeout(() => void maybeShowAuthorMessageModal(), 500)
 
 window.addEventListener('hashchange', render)
 

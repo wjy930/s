@@ -489,6 +489,16 @@ a:focus-visible {
   font-size: 13px;
 }
 
+/* “作者的话”弹窗正文（v1.1.8）：文案是主体，用正文色、保留换行，与关于页同款。 */
+.modal .author-message-modal-text {
+  margin: 0;
+  color: var(--text);
+  font-size: 15px;
+  line-height: 1.7;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
 .changelog-entry h3 {
   margin: 16px 0 8px;
   font-size: 15px;

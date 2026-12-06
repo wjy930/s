@@ -24,6 +24,9 @@ import {
   AUTHOR_MESSAGE_MAX,
   AUTHOR_MESSAGE_PLACEHOLDER,
   getAuthorMessage,
+  getSeenAuthorMessageHash,
+  hashAuthorMessage,
+  markAuthorMessageSeen,
   saveAuthorMessage,
 } from './lib/author-message'
 import { getThemePreference, setThemePreference, type ThemePreference } from './lib/theme'
@@ -140,6 +143,48 @@ export function maybeShowChangelogModal(): void {
   if (hasSeenChangelog(entry.version)) return
   if (document.querySelector('.sheet-overlay')) return // 已有浮层时不叠加
   openChangelogModal([entry])
+}
+
+/** “作者的话”弹窗：文案全文 + “知道了”按钮，两种关闭都记为已看过。 */
+export function openAuthorMessageModal(text: string, hash: string): void {
+  const overlay = makeOverlay()
+  overlay.classList.add('sheet-overlay--modal')
+  overlay.innerHTML = `
+    <div class="modal" role="dialog" aria-label="作者的话">
+      <div class="modal-head">
+        <h2>作者的话</h2>
+        <button type="button" class="modal-close" aria-label="关闭">✕</button>
+      </div>
+      <p class="author-message-modal-text">${esc(text)}</p>
+      <div class="btn-row"><button type="button" class="author-message-ok">知道了</button></div>
+    </div>`
+  const close = (): void => {
+    markAuthorMessageSeen(hash)
+    overlay.remove()
+  }
+  overlay.querySelector('.modal-close')?.addEventListener('click', close)
+  overlay.querySelector('.author-message-ok')?.addEventListener('click', close)
+}
+
+/**
+ * 启动时调用一次（v1.1.8）：作者改了文案后，用户下次打开弹一次；关掉后
+ * 不再弹，直到文案再改。已有浮层时（更新公告正在弹）这次跳过、不记已看过，
+ * 下次启动再弹；拉取失败/离线时静默跳过；作者本机不弹自己的文案。
+ */
+export async function maybeShowAuthorMessageModal(): Promise<void> {
+  if (isAuthorUnlocked()) return
+  if (document.querySelector('.sheet-overlay')) return
+  let text: string | null
+  try {
+    text = await getAuthorMessage()
+  } catch {
+    return
+  }
+  if (!text) return
+  const hash = hashAuthorMessage(text)
+  if (getSeenAuthorMessageHash() === hash) return
+  if (document.querySelector('.sheet-overlay')) return // 拉取期间冒出的浮层同样顺延
+  openAuthorMessageModal(text, hash)
 }
 
 /** 打赏弹窗：只留微信赞赏码一张，扫码后在微信内选金额付款（个人收款码锁不了金额）。 */

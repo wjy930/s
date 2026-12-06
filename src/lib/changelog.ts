@@ -12,6 +12,12 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.1.8',
+    notes: [
+      '“作者的话”改版后会弹一次：作者改完文案，用户下次打开 App 就弹出来看一次，关掉后不再弹，直到文案再改',
+    ],
+  },
+  {
     version: '1.1.7',
     notes: [
       '招式各版本介绍汉化：第六世代及以前版本的招式介绍翻成中文，不再显示英文（原游戏无官方中文版，中文为翻译、非官方文本）',
