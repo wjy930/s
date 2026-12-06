@@ -23,6 +23,7 @@ FILES = [
     "public/sw.js",
     "src/lib/changelog.ts",
     "src/tabs/calculator.ts",
+    "src/tabs/teams.ts",
     "public/icons/poke-ball-grey.png",
     "verify/scenario-v122.mjs",
     "verify/push-v122.py",
@@ -31,8 +32,8 @@ FILES = [
 ]
 
 COMMIT_MSG = (
-    "宝冠军绘卷 v1.2.2：弹层打开自动进视野 + 灰白球清晰版\n\n"
-    "1.2.2 / versionCode 27（更新日志 2 条）。\n"
+    "宝冠军绘卷 v1.2.2：弹层打开自动进视野 + 灰白球清晰版 + 队伍页不卡\n\n"
+    "1.2.2 / versionCode 27（更新日志 3 条）。\n"
     "1. 弹层打开自动进视野（v1.2.1 用户实拍反馈）：iOS 键盘弹起时 visual\n"
     "   viewport 缩小，但 fixed 弹层按 layout viewport 定位，底部被键盘盖\n"
     "   住、得自己往下翻。openPickerSheet 里跟随 visualViewport 定位弹层\n"
@@ -45,12 +46,20 @@ COMMIT_MSG = (
     "   101、底部 240、按钮 101、四角透明，4 倍超采样抗锯齿）；HD_BALL_URL\n"
     "   指向它，三处空槽位都显示这张，无白框；球图鉴里的精灵球保持朱紫\n"
     "   红白不动。\n"
+    "3. 队伍配置页不卡（v1.2.1 用户 16:13 实拍反馈：队员图出不来、翻页卡）：\n"
+    "   根因有二——(a) SW 从不缓存 Pikalytics 立绘，每次都走网络；(b) 打字\n"
+    "   搜索每敲一下都立即重建 30 张卡 × 180 张图，图片下载反复从头开始。\n"
+    "   修法：SW 把 cdn.pikalytics.com 立绘也 cache-first（no-cors 透传原\n"
+    "   请求、opaque 响应直接缓存；注意 SW 内 cors 重拉 Pikalytics 会抛错\n"
+    "   返回 504、图全灭，勿改回 cors）；队伍搜索加 200ms 防抖，打字只在\n"
+    "   停手时重建一次。实测：搜索重建 4→1 次、过滤后首屏图约 1 秒出齐；\n"
+    "   SW 缓存 24 张立绘；滚动 0 失败、0% 掉帧。队员名 9px 与队名 14px 不动。\n"
     "回归：scenario-v122（390/360 全过、0 console 报错；mock\n"
     "visualViewport 模拟键盘：可见高度 844→500 时弹层底边贴在 500 键盘\n"
     "线、检索 421–465 在键盘线上方；收起恢复 844；关闭解绑监听；灰白球\n"
-    "naturalWidth 320）+ 旧场景 v115/v115-patch/v116/v117/v118/v120/v121\n"
-    "（390/360 全过、0 console 报错；v118 本地测试 key 随版本号改成\n"
-    "1.2.2，仅本地、未推）。\n"
+    "naturalWidth 320；搜索防抖 1 次重建；SW 缓存立绘；滚动 0 失败）+\n"
+    "旧场景 v115/v115-patch/v116/v117/v118/v120/v121（390/360 全过、\n"
+    "0 console 报错；v118 本地测试 key 随版本号改成 1.2.2，仅本地、未推）。\n"
 )
 
 

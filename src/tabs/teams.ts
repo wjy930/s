@@ -303,6 +303,10 @@ export function mountTeams(el: HTMLElement): void {
   let pickFilter: PickFilter = 'none'
   let sortKey: SortKey = readSortKey()
   let query = ''
+  /** 搜索防抖定时器（v1.2.2：之前每敲一下 / 每个拼音组字更新都立即
+   * renderListOnly() 重建 30 张卡 × 180 张图，图片下载反复从头开始，
+   * 慢网下图一直出不来；200ms 防抖后打字只在停手时重建一次）。 */
+  let searchTimer: number | undefined
   // 从图鉴详情页“看带它的队伍”跳过来时带搜索词（内存一次性传递，刷新即失效）。
   const prefill = consumeTeamsQuery()
   if (prefill) query = prefill
@@ -530,9 +534,12 @@ export function mountTeams(el: HTMLElement): void {
 
     const searchInput = el.querySelector('.teams-search') as HTMLInputElement
     bindComposingSearch(searchInput, (q) => {
-      query = q
-      visibleCount = PAGE_SIZE
-      renderListOnly()
+      window.clearTimeout(searchTimer)
+      searchTimer = window.setTimeout(() => {
+        query = q
+        visibleCount = PAGE_SIZE
+        renderListOnly()
+      }, 200)
     })
 
     // 来源明细收起/展开（不整页重绘，只翻开关与状态行；选择会记住）。

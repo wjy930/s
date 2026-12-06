@@ -139,8 +139,19 @@ function isApiRequest(url) {
 /** 是否为图鉴精灵图或道具图：PokeAPI 精灵图/道具图路径，走图片 CDN
  *（jsDelivr 双域名 / GitHub raw）。道具图 URL 是
  * cdn.jsdelivr.net/gh/PokeAPI/sprites@master/sprites/items/*.png，
- * 路径里同样有 /sprites/items/。 */
+ * 路径里同样有 /sprites/items/。
+ * 队伍 3D 立绘（Pikalytics，cdn.pikalytics.com）：与图鉴图同路
+ * cache-first（v1.2.2：之前不拦截，每次都走网络；队伍页一屏 30 张
+ * 卡 × 6 张图反复拉，慢网下图出不来、翻页也卡；立绘 URL 固定不变，
+ * 可放心缓存；Pikalytics 带 Access-Control-Allow-Origin: *，
+ * cors 拉取能看到真实状态码）。 */
 function isSpriteImageRequest(url) {
+  if (
+    url.hostname === 'cdn.pikalytics.com' &&
+    url.pathname.startsWith('/images/championssprites/')
+  ) {
+    return true
+  }
   const isSpritePath =
     url.pathname.includes('/sprites/pokemon/') ||
     url.pathname.includes('/sprites/items/')
@@ -181,6 +192,9 @@ function trimImgCache(cache) {
 /**
  * 图鉴图片 cache-first：
  * 命中缓存直接返回；未命中走网络，200 才写缓存；jsDelivr 403 时换域名重试一次。
+ * Pikalytics 立绘：请求本身是 no-cors，直接透传原请求；opaque 响应
+ * （status 0）也可作为图片使用、直接缓存。不要用 cors 重拉——实测
+ * SW 内 cors 拉 Pikalytics 会抛错（中继环境下返回 504，图全灭）。
  */
 async function handleSpriteImage(request) {
   const cache = await caches.open(IMG_CACHE_NAME)
@@ -188,6 +202,20 @@ async function handleSpriteImage(request) {
   if (cached) return cached
 
   const url = new URL(request.url)
+  if (url.hostname === 'cdn.pikalytics.com') {
+    let res
+    try {
+      res = await fetch(request)
+    } catch {
+      return new Response('', { status: 504, statusText: 'Gateway Timeout' })
+    }
+    if (res.ok || res.type === 'opaque') {
+      cache.put(request, res.clone()).catch(() => {})
+      trimImgCache(cache)
+    }
+    return res
+  }
+
   let res = await fetchSprite(url)
   if (res.ok) {
     cache.put(request, res.clone()).catch(() => {})

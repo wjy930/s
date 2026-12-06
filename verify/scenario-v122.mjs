@@ -287,4 +287,140 @@ export const steps = [
     })()`,
     shot: 'v7-teams.png',
   },
+  {
+    name: 'v8-search-debounce',
+    eval: `(async () => {
+      ${H}
+      await goTab('teams');
+      const ok = await waitFor(() => document.querySelector('.teams-list .team-card'));
+      if (!ok.ok) return { pass: false, stage: 'no-team-card' };
+      let rebuilds = 0;
+      const list = document.querySelector('.teams-list');
+      const mo = new MutationObserver(() => { rebuilds++; });
+      mo.observe(list, { childList: true });
+      const input = document.querySelector('.teams-search');
+      const t0 = performance.now();
+      // 快速打字“皮卡丘”（60ms 一敲，全部落在 200ms 防抖窗口内）
+      const type = async (val) => {
+        input.value = val;
+        input.dispatchEvent(new CompositionEvent('compositionupdate', { data: val }));
+        await sleep(60);
+      };
+      await type('p');
+      await type('pi');
+      await type('pika');
+      input.dispatchEvent(new CompositionEvent('compositionend', { data: '皮卡丘' }));
+      input.value = '皮卡丘';
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+      // 等防抖触发 + 渲染完成
+      await sleep(800);
+      mo.disconnect();
+      // 过滤后首屏图出齐
+      let doneAt = null;
+      for (let i = 0; i < 40; i++) {
+        const imgs = [...document.querySelectorAll('.teams-list .member-sprite')].slice(0, 12);
+        if (imgs.length === 12 && imgs.every((im) => im.complete && im.naturalWidth > 0)) { doneAt = Math.round(performance.now() - t0); break; }
+        await sleep(250);
+      }
+      const imgs = [...document.querySelectorAll('.teams-list .member-sprite')];
+      return {
+        pass: rebuilds === 1 && doneAt !== null && imgs.slice(0, 12).every((im) => im.complete && im.naturalWidth > 0),
+        rebuilds, doneAtMs: doneAt,
+        filteredCards: document.querySelectorAll('.teams-list .team-card').length,
+        first12Loaded: imgs.slice(0, 12).filter((im) => im.complete && im.naturalWidth > 0).length,
+      };
+    })()`,
+    shot: 'v8-search-debounce.png',
+  },
+  {
+    name: 'v9-sw-cache-pikalytics',
+    eval: `(async () => {
+      ${H}
+      const cache = await caches.open('pca-img-v1');
+      const keys = await cache.keys();
+      const pikaKeys = keys.filter((k) => k.url.includes('pikalytics'));
+      const sample = pikaKeys.length ? await cache.match(pikaKeys[0]) : null;
+      // Pikalytics 经 SW no-cors 透传缓存，响应是 opaque（status 0、type opaque），
+      // 不是 200——能命中缓存条目即证明缓存生效。
+      return {
+        pass: pikaKeys.length > 0 && !!sample && (sample.status === 200 || sample.type === 'opaque'),
+        pikaCached: pikaKeys.length,
+        sampleStatus: sample ? sample.status : null,
+        sampleType: sample ? sample.type : null,
+        sampleUrl: pikaKeys.length ? pikaKeys[0].url.split('/').slice(-1)[0] : null,
+      };
+    })()`,
+  },
+  {
+    name: 'v9b-reload-fast',
+    url: 'http://localhost:8001/',
+    waitMs: 6000,
+    eval: `(async () => {
+      ${H}
+      window.confirm = () => true;
+      document.querySelector('.changelog-ok')?.click();
+      await sleep(500);
+      const t0 = performance.now();
+      await goTab('teams');
+      let doneAt = null;
+      for (let i = 0; i < 40; i++) {
+        const imgs = [...document.querySelectorAll('.teams-list .member-sprite')].slice(0, 12);
+        if (imgs.length === 12 && imgs.every((im) => im.complete && im.naturalWidth > 0)) { doneAt = Math.round(performance.now() - t0); break; }
+        await sleep(250);
+      }
+      const imgs = [...document.querySelectorAll('.teams-list .member-sprite')];
+      return {
+        pass: doneAt !== null && doneAt < 3000,
+        first12Ms: doneAt,
+        first12Loaded: imgs.slice(0, 12).filter((im) => im.complete && im.naturalWidth > 0).length,
+      };
+    })()`,
+    shot: 'v9b-reload-fast.png',
+  },
+  {
+    name: 'v10-teams-scroll-images',
+    eval: `(async () => {
+      ${H}
+      await goTab('teams');
+      const ok = await waitFor(() => document.querySelector('.teams-list .team-card'));
+      if (!ok.ok) return { pass: false, stage: 'no-team-card' };
+      // 清空搜索（v8 留下的“皮卡丘”过滤），回到全量列表
+      const input = document.querySelector('.teams-search');
+      input.value = '';
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+      await sleep(800);
+      const scrollProbe = async (px) => {
+        const frames = [];
+        let last = performance.now();
+        let rafId;
+        const loop = (t) => { frames.push(t - last); last = t; rafId = requestAnimationFrame(loop); };
+        rafId = requestAnimationFrame(loop);
+        window.scrollTo(0, window.scrollY + px);
+        await sleep(1200);
+        cancelAnimationFrame(rafId);
+        const dropped = frames.filter((d) => d > 34).length;
+        return { frames: frames.length, dropped, droppedRate: frames.length ? +(100 * dropped / frames.length).toFixed(1) : 0 };
+      };
+      const imgState = () => {
+        const imgs = [...document.querySelectorAll('.teams-list .member-sprite')];
+        return {
+          total: imgs.length,
+          loaded: imgs.filter((i) => i.complete && i.naturalWidth > 0).length,
+          failed: imgs.filter((i) => i.complete && i.naturalWidth === 0).length,
+          pending: imgs.filter((i) => !i.complete).length,
+        };
+      };
+      const p1 = await scrollProbe(2000);
+      const s1 = imgState();
+      const p2 = await scrollProbe(2500);
+      const s2 = imgState();
+      await sleep(3000);
+      const s3 = imgState();
+      return {
+        pass: s3.failed === 0 && s3.loaded > s1.loaded && p1.droppedRate < 10 && p2.droppedRate < 10,
+        scroll1: p1, scroll2: p2, afterScroll1: s1, afterScroll2: s2, settled: s3,
+      };
+    })()`,
+    shot: 'v10-scroll-images.png',
+  },
 ]

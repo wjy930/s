@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """v1.2.2 Release 创建（开发工具，不随 App 发布）：
 新 tag v1.2.2，指向推送后的提交，正文取 src/lib/changelog.ts 的
-v1.2.2 notes（2 条）。APK 由 android-apk.yml 在 Release published 时自动构建。
-用法：python3 verify/release-v121.py <commit-sha>"""
+v1.2.2 notes（3 条）。APK 由 android-apk.yml 在 Release published 时自动构建。
+用法：python3 verify/release-v122.py <commit-sha>"""
 import re
 import sys
 
@@ -15,7 +15,7 @@ TAG = "v1.2.2"
 
 def main() -> int:
     if len(sys.argv) < 2:
-        print("usage: release-v121.py <commit-sha>")
+        print("usage: release-v122.py <commit-sha>")
         return 2
     new_sha = sys.argv[1]
     src = open(

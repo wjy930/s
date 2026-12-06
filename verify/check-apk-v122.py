@@ -7,7 +7,7 @@
   不打印、不写日志）
 - 内置 bundle 与本地 dist 的 bundle 逐字节比对（SHA-256）
 - bundle 含“超极巨化”；“超级巨形态”只剩 changelog 里 v1.1.3 历史记录 1 处
-- sw.js CACHE_VERSION v1.2.0
+- sw.js CACHE_VERSION v1.2.2
 用法：python3 verify/check-apk-v122.py"""
 import base64
 import hashlib
@@ -144,7 +144,7 @@ def main() -> int:
     print("versionCode:", attrs.get("versionCode"))
     print("versionName:", attrs.get("versionName"))
     assert attrs.get("package") == "com.mark.pokemonchampions", "package mismatch"
-    assert attrs.get("versionCode") == 26, "versionCode mismatch"
+    assert attrs.get("versionCode") == 27, "versionCode mismatch"
     assert attrs.get("versionName") == "1.2.2", "versionName mismatch"
 
     names = z.namelist()
