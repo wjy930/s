@@ -12,6 +12,12 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.2.4',
+    notes: [
+      '官方配信表改排序了：每组里进行中的都排在前面、已结束的排在后面，各自内部还是最新的在前，不用再往下翻找还能领的',
+    ],
+  },
+  {
     version: '1.2.3',
     notes: [
       '「更多」里新增「官方配信」：朱/紫、传说 Z-A、宝可梦 Champions、Pokémon HOME、Pokémon GO、剑/盾的官方配信整理成一张表，每条有活动名、领取方式、开始和结束日期；已过期的显示灰色、还能领的显示黑色，按游戏分组、每组内最新的在前',

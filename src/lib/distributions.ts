@@ -80,7 +80,8 @@ export function formatDistRange(d: Distribution): string {
 
 /**
  * 分组 + 组内排序：按游戏分组（顺序取数据文件里的 games 数组）；
- * 每组内按开始日期倒序（最新的在前），开始日期未知的排最后。
+ * 每组内先按状态分（进行中/即将开始在前、已结束在后），再在同状态内按开始
+ * 日期倒序（最新的在前），开始日期未知的排最后。
  * 开始日期相同的保持数据文件里的顺序（稳定排序）。
  */
 export interface DistributionGroup {
@@ -88,9 +89,12 @@ export interface DistributionGroup {
   items: Distribution[]
 }
 
-export function groupedDistributions(): DistributionGroup[] {
+export function groupedDistributions(today: string = todayStr()): DistributionGroup[] {
   return DISTRIBUTION_GAMES.map((game) => {
     const items = DISTRIBUTIONS.filter((d) => d.game === game.key).sort((a, b) => {
+      const aExpired = distributionStatus(a, today) === 'expired' ? 1 : 0
+      const bExpired = distributionStatus(b, today) === 'expired' ? 1 : 0
+      if (aExpired !== bExpired) return aExpired - bExpired
       if (a.start === b.start) return 0
       if (!a.start) return 1
       if (!b.start) return -1
