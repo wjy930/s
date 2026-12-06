@@ -26,7 +26,7 @@
  * 就会在新 SW 激活时被清掉、重新拉新壳；写死 'v1' 会导致已安装的
  * PWA 永远停在旧版（v1.0.6→v1.0.10 的教训）。图片缓存 pca-img-v1
  * 不跟版本走，图鉴图片跨版本保留。 */
-const CACHE_VERSION = 'v1.1.10'
+const CACHE_VERSION = 'v1.2.0'
 const CACHE_NAME = `pca-shell-${CACHE_VERSION}`
 const IMG_CACHE_NAME = 'pca-img-v1'
 /* 运行时队伍数据缓存（v1.1.10，见 src/lib/remote-data.ts）：不跟 App 版本
@@ -40,6 +40,8 @@ const SHELL_URLS = [
   './manifest.webmanifest',
   './icons/icon-192.png',
   './icons/icon-512.png',
+  // 红白球占位（朱紫官方包包图，v1.2.0）：未选格子 / 空槽位用，同源秒出。
+  './icons/poke-ball-sv.png',
   // 属性图标（v1.1.4 起本地化）：安装时预取，首屏药丸图标不再等网络。
   './icons/types/normal.svg',
   './icons/types/fire.svg',

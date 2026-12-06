@@ -36,6 +36,12 @@ export function isCorsError(e: unknown): boolean {
 
 let bundledTeamsPromise: Promise<Team[]> | null = null
 
+/** sprites.json 的键：`物种英文|形态中文标签`；上传队伍的超级进化没存
+ * form 标签时用 isMega 补“超级进化”。 */
+export function spriteMapKey(speciesEn: string, form?: string, isMega?: boolean): string {
+  return `${speciesEn}|${form ?? (isMega ? '超级进化' : '')}`
+}
+
 /** 构建时解析的成员精灵图（scripts/resolve-sprites.mjs 生成；缺失时为空对象，UI 回落纯文字）。 */
 let spriteMapPromise: Promise<Record<string, string>> | null = null
 
@@ -53,6 +59,16 @@ async function loadSpriteMap(): Promise<Record<string, string>> {
     })()
   }
   return spriteMapPromise
+}
+
+/** 种子立绘地址（Pikalytics 3D）；没有返回 null，由调用方回落原画/像素图。 */
+export async function getSeedSpriteUrl(
+  speciesEn: string,
+  form?: string,
+  isMega?: boolean,
+): Promise<string | null> {
+  const map = await loadSpriteMap()
+  return map[spriteMapKey(speciesEn, form, isMega)] ?? null
 }
 
 /** 打包进应用的种子队伍（只拉一次，失败时返回空数组并由调用方提示）。 */
@@ -90,7 +106,7 @@ async function loadSeedTeams(): Promise<{ teams: Team[]; ok: boolean; generatedA
   const teams = raw.map((t) => ({
     ...t,
     members: t.members.map((m) => {
-      const sprite = sprites[`${m.speciesEn}|${m.form ?? ''}`]
+      const sprite = sprites[spriteMapKey(m.speciesEn, m.form, m.isMega)]
       return sprite ? { ...m, sprite } : m
     }) as Team['members'],
   }))
@@ -106,8 +122,19 @@ export async function fetchTeams(): Promise<{ teams: Team[]; status: DataStatus 
   ])
   const userTeams = userResult.teams
   const seen = new Set(userTeams.map((t) => t.id))
+  // 玩家上传的队伍入库时没存图（v1.2.0 前）：渲染前同样套一次种子立绘，
+  // 已存的无图队伍在主列表也能显示成员图；上传校验与其它逻辑不动。
+  const sprites = await loadSpriteMap()
+  const userTeamsWithSprites = userTeams.map((t) => ({
+    ...t,
+    members: t.members.map((m) => {
+      if (m.sprite) return m
+      const sprite = sprites[spriteMapKey(m.speciesEn, m.form, m.isMega)]
+      return sprite ? { ...m, sprite } : m
+    }) as Team['members'],
+  }))
   const teams: Team[] = [
-    ...userTeams,
+    ...userTeamsWithSprites,
     ...seedTeams.filter((t) => !seen.has(t.id)),
   ]
   return {

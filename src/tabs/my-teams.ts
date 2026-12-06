@@ -1,7 +1,9 @@
 /**
- * 「我的配队」页（v1.1.10 任务 H）：16 个本机队伍槽位。
- * 列表 + 编辑器 + 租借码 / Showdown 导入；入口在队伍配置页内，不占顶栏页签。
- * 编辑器复用计算器的 createPicker（可选性格/特性）与覆盖计算；
+ * 「我的配队」（v1.2.0）：16 个本机队伍槽位，现挂在计算器“队伍编辑”面板下。
+ * 列表 + 编辑器 + 租借码 / Showdown 导入；入口在计算器内，不占顶栏页签。
+ * 列表卡片照搬队伍配置页 .team-card 结构：灰条在上（队员图 + 名 + 形态），
+ * 条下是队名小字 + 赛制/只数 + 复制/删除图标；没有胜率块。
+ * 编辑器复用计算器的 createPicker（格子 + 底部弹层）与覆盖计算；
  * 保存不做完整性校验——队伍可 1–6 只，单只只选宝可梦就能保存；
  * 没填的项不存、不显示、不导出，绝不编造默认值。
  */
@@ -14,11 +16,19 @@ import {
   formSuffix,
   gatherCoverageInput,
   learnsetMoves,
+  type PickerHandle,
 } from './calculator'
 import { exportShowdown, pointsTotal, type ShowdownMember } from '../lib/calc'
 import { fetchTeams } from '../lib/api'
-import { getPokemonDetail, itemSpriteUrl, toSlug, type DexDetail } from '../lib/pokeapi'
+import { getPokemonDetail, toSlug, type DexDetail } from '../lib/pokeapi'
 import { getAllUserTeams } from '../lib/user-teams'
+import {
+  fillPendingTeamSprites,
+  HD_BALL_URL,
+  inferFormKey,
+  resolveMemberArtwork,
+  teamSpriteImgHtml,
+} from '../lib/team-sprites'
 import {
   deleteMyTeam,
   duplicateMyTeam,
@@ -36,7 +46,6 @@ import { parseShowdown } from './upload'
 import type { EffortPoints } from '../lib/types'
 
 const EMPTY_POINTS: EffortPoints = { hp: 0, atk: 0, def: 0, spa: 0, spd: 0, spe: 0 }
-const BALL_ICON = itemSpriteUrl('poke-ball')
 
 function esc(s: string): string {
   return s
@@ -46,29 +55,13 @@ function esc(s: string): string {
     .replace(/"/g, '&quot;')
 }
 
-/**
- * 按已存成员推断形态键（租借码/粘贴导入的队伍没存 formKey 时用）：
- * 超级进化先按特性区分 X/Y（喷火龙 X 坚硬爪子 / Y 日照），再取第一个；
- * 其它形态按中文标签匹配；都匹配不上用默认形态，编辑器里可再切。
- */
-function inferFormKey(detail: DexDetail, m: MyTeamMember): string {
-  if (m.isMega) {
-    const megas = detail.forms.filter((f) => f.isMega)
-    if (megas.length === 0) return detail.defaultFormKey
-    if (m.abilityEn) {
-      const byAbility = megas.find((f) => f.abilities.some((a) => a.nameEn === m.abilityEn))
-      if (byAbility) return byAbility.key
-    }
-    return megas[0].key
-  }
-  if (m.form) {
-    const byLabel = detail.forms.find((f) => f.labelZh === m.form)
-    if (byLabel) return byLabel.key
-  }
-  return detail.defaultFormKey
-}
+/** 复制图标（两叠方块）与删除图标（垃圾桶）：灰色、无底圈，放在队名行右侧。 */
+const COPY_SVG =
+  '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>'
+const TRASH_SVG =
+  '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>'
 
-export function mountMyTeams(el: HTMLElement, opts: { onBack: () => void }): void {
+export function mountMyTeams(el: HTMLElement): void {
   let teams = getMyTeams()
   let query = ''
   let importMsg = ''
@@ -96,11 +89,23 @@ export function mountMyTeams(el: HTMLElement, opts: { onBack: () => void }): voi
     return t.members.filter(Boolean).length
   }
 
-  function spriteCell(m: MyTeamMember | null): string {
-    if (m?.sprite) {
-      return `<span class="myteam-sprite"><img src="${esc(m.sprite)}" alt="${esc(m.speciesZh)}" loading="lazy" decoding="async" onerror="this.style.display='none'"></span>`
+  /** 队员格：只留宝可梦图（v1.2.0 定：不显示名字和形态文字）；没图先放红白球占位，
+   * 渲染后由 fillPendingTeamSprites 按需补图，查不到就留球，不留空白。 */
+  function memberChipHtml(m: MyTeamMember | null): string {
+    if (!m) {
+      return `<span class="member-chip"><img class="member-sprite" src="${HD_BALL_URL}" alt="" loading="lazy" decoding="async"></span>`
     }
-    return `<span class="myteam-sprite myteam-empty"><img src="${BALL_ICON}" alt="" loading="lazy" decoding="async" onerror="this.style.display='none'"></span>`
+    return `<span class="member-chip">${teamSpriteImgHtml({
+      src: m.sprite ?? HD_BALL_URL,
+      alt: m.speciesZh,
+      cls: 'member-sprite',
+      artwork: m.spriteArtwork,
+      pixel: m.spritePixel,
+      speciesEn: m.speciesEn,
+      form: m.form,
+      isMega: m.isMega,
+      pending: !m.sprite,
+    })}</span>`
   }
 
   function rowsHtml(): string {
@@ -110,27 +115,31 @@ export function mountMyTeams(el: HTMLElement, opts: { onBack: () => void }): voi
       list
         .map(
           (t) => `
-        <div class="myteam-row" data-id="${esc(t.id)}">
-          <button type="button" class="myteam-main" data-edit="${esc(t.id)}">
-            <span class="myteam-sprites">${t.members.map(spriteCell).join('')}</span>
-            <span class="myteam-title">${esc(t.title)}</span>
-            <span class="myteam-meta">${t.format === 'double' ? '双打' : '单打'} · ${memberCount(t)} 只</span>
-          </button>
-          <button type="button" class="secondary myteam-copy" data-copy="${esc(t.id)}">复制</button>
-          <button type="button" class="secondary myteam-del" data-del="${esc(t.id)}">删除</button>
-        </div>`,
+        <article class="card team-card myteam-card" data-id="${esc(t.id)}" data-edit="${esc(t.id)}" role="button" tabindex="0" aria-label="编辑${esc(t.title)}">
+          <div class="team-members">
+            ${t.members.map(memberChipHtml).join('')}
+          </div>
+          <div class="myteam-card-foot">
+            <span class="myteam-card-name">${esc(t.title)}</span>
+            <span class="myteam-card-meta">· ${t.format === 'double' ? '双打' : '单打'} · ${memberCount(t)} 只</span>
+            <span class="myteam-head-actions">
+              <button type="button" class="myteam-iconbtn" data-copy="${esc(t.id)}" aria-label="复制${esc(t.title)}">${COPY_SVG}</button>
+              <button type="button" class="myteam-iconbtn" data-del="${esc(t.id)}" aria-label="删除${esc(t.title)}">${TRASH_SVG}</button>
+            </span>
+          </div>
+        </article>`,
         )
         .join('') +
       Array.from(
         { length: emptySlots },
         () => `
-        <div class="myteam-row myteam-row-empty">
-          <button type="button" class="myteam-main" data-new="1">
-            <span class="myteam-sprites">${Array.from({ length: 6 }, () => spriteCell(null)).join('')}</span>
-            <span class="myteam-title">空槽位</span>
-            <span class="myteam-meta">点新建队伍</span>
-          </button>
-        </div>`,
+        <button type="button" class="myteam-empty-row" data-new="1">
+          <span class="myteam-empty-balls">${Array.from(
+            { length: 6 },
+            () => `<img class="myteam-empty-ball" src="${HD_BALL_URL}" alt="" loading="lazy" decoding="async">`,
+          ).join('')}</span>
+          <span class="myteam-empty-text">空槽位</span>
+        </button>`,
       ).join('') +
       (list.length === 0 && query.trim()
         ? '<p class="myteams-count">没有匹配的队伍。</p>'
@@ -145,14 +154,25 @@ export function mountMyTeams(el: HTMLElement, opts: { onBack: () => void }): voi
     if (listEl) {
       listEl.innerHTML = rowsHtml()
       wireRows()
+      void fillPendingTeamSprites(listEl)
     }
   }
 
   function wireRows(): void {
-    el.querySelectorAll<HTMLButtonElement>('[data-edit]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        const t = getMyTeams().find((x) => x.id === btn.dataset.edit)
+    el.querySelectorAll<HTMLElement>('[data-edit]').forEach((card) => {
+      card.addEventListener('click', (e) => {
+        // 卡片里的复制/删除按钮不触发打开编辑器。
+        if ((e.target as HTMLElement).closest('button')) return
+        const t = getMyTeams().find((x) => x.id === card.dataset.edit)
         if (t) openEditor(t)
+      })
+      card.addEventListener('keydown', (e) => {
+        if (e.target !== card) return
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault()
+          const t = getMyTeams().find((x) => x.id === card.dataset.edit)
+          if (t) openEditor(t)
+        }
       })
     })
     el.querySelectorAll<HTMLButtonElement>('[data-new]').forEach((btn) => {
@@ -197,11 +217,7 @@ export function mountMyTeams(el: HTMLElement, opts: { onBack: () => void }): voi
   function renderList(): void {
     teams = getMyTeams()
     el.innerHTML = `
-    <section class="card">
-      <div class="myteams-head">
-        <button type="button" class="secondary" id="myBack">← 返回队伍配置</button>
-        <h2>我的配队</h2>
-      </div>
+      <h2>我的配队</h2>
       <div class="myteams-search">
         <input type="search" id="mySearch" placeholder="按队伍名 / 宝可梦名搜索" value="${esc(query)}" aria-label="搜索我的配队">
       </div>
@@ -218,10 +234,9 @@ export function mountMyTeams(el: HTMLElement, opts: { onBack: () => void }): voi
         </div>
         ${importMsg ? `<p class="myteams-msg">${esc(importMsg)}</p>` : ''}
       </div>
-      <div class="myteams-list" id="myTeamsList">${rowsHtml()}</div>
-    </section>`
+      <div class="myteams-list" id="myTeamsList">${rowsHtml()}</div>`
     wireRows()
-    el.querySelector('#myBack')?.addEventListener('click', () => opts.onBack())
+    void fillPendingTeamSprites(el)
     const searchInput = el.querySelector('#mySearch') as HTMLInputElement | null
     searchInput?.addEventListener('input', () => {
       query = searchInput.value
@@ -275,7 +290,17 @@ export function mountMyTeams(el: HTMLElement, opts: { onBack: () => void }): voi
           '这个队伍码在 App 的队伍库里找不到，解不出来（没有公开接口可以解析任意租借码）。可以粘贴 Showdown 文本导入。'
         pasteOpen = true
       } else {
-        saveMyTeam(teamToMyTeam(hit))
+        const my = teamToMyTeam(hit)
+        // 导入时就把原画/像素回落地址存下来，列表直接用，不用等渲染时再查。
+        await Promise.all(
+          my.members.map(async (m) => {
+            if (!m) return
+            const { artwork, pixel } = await resolveMemberArtwork(m.speciesEn, m.form, m.isMega)
+            if (artwork) m.spriteArtwork = artwork
+            if (pixel) m.spritePixel = pixel
+          }),
+        )
+        saveMyTeam(my)
         importMsg = `已导入「${hit.title}」。`
         codeInput = ''
       }
@@ -305,19 +330,34 @@ export function mountMyTeams(el: HTMLElement, opts: { onBack: () => void }): voi
       const d = drafts[i]
       try {
         const detail = await getPokemonDetail(d.speciesEn)
-        const formKey = d.isMega ? inferFormKey(detail, { speciesZh: d.speciesZh, speciesEn: d.speciesEn, isMega: true, abilityEn: d.abilityEn || undefined }) : detail.defaultFormKey
+        const formKey = d.isMega
+          ? inferFormKey(detail, {
+              isMega: true,
+              abilityEn: d.abilityEn || undefined,
+            })
+          : d.isGmax
+            ? inferFormKey(detail, {
+                form: '超极巨化',
+              })
+            : detail.defaultFormKey
         const form = currentForm(detail, formKey)
         const moves = d.movesEn.filter(Boolean)
         members[i] = {
           speciesZh: detail.nameZh ?? d.speciesZh,
           speciesEn: detail.nameEn,
-          ...(d.isMega ? { isMega: true, formKey } : {}),
+          ...(d.isMega || d.isGmax
+            ? { form: form?.labelZh ?? (d.isMega ? '超级进化' : '超极巨化'), formKey }
+            : {}),
           ...(d.itemEn ? { itemEn: d.itemEn } : {}),
           ...(d.abilityEn ? { abilityEn: d.abilityEn } : {}),
           ...(d.natureEn ? { natureEn: d.natureEn } : {}),
           ...(pointsTotal(d.points) > 0 ? { points: { ...d.points } } : {}),
           ...(moves.length > 0 ? { movesEn: moves } : {}),
           ...(form?.sprite ? { sprite: form.sprite } : {}),
+          ...(form?.spritePixel && form.spritePixel !== form.sprite
+            ? { spritePixel: form.spritePixel }
+            : {}),
+          ...(d.isMega ? { isMega: true } : {}),
         }
       } catch {
         // 单只查不到就跳过这只，其余继续
@@ -340,9 +380,7 @@ export function mountMyTeams(el: HTMLElement, opts: { onBack: () => void }): voi
 
   /* ---------------- 编辑器 ---------------- */
 
-  function pickerToMember(
-    p: ReturnType<typeof createPicker>,
-  ): MyTeamMember | null {
+  function pickerToMember(p: PickerHandle): MyTeamMember | null {
     const s = p.state
     const form = currentForm(s.detail, s.formKey)
     if (!s.detail || !form) return null
@@ -359,6 +397,9 @@ export function mountMyTeams(el: HTMLElement, opts: { onBack: () => void }): voi
       ...(pts > 0 ? { points: { ...s.points } } : {}),
       ...(moves.length > 0 ? { movesEn: moves } : {}),
       ...(form.sprite ? { sprite: form.sprite } : {}),
+      ...(form.spritePixel && form.spritePixel !== form.sprite
+        ? { spritePixel: form.spritePixel }
+        : {}),
       ...(form.isMega ? { isMega: true } : {}),
     }
   }
@@ -387,7 +428,7 @@ export function mountMyTeams(el: HTMLElement, opts: { onBack: () => void }): voi
         <button type="button" data-format="double" class="${cur.format === 'double' ? '' : 'secondary'}">双打</button>
         <button type="button" data-format="single" class="${cur.format === 'single' ? '' : 'secondary'}">单打</button>
       </div>
-      <div class="calc-team-grid" id="myTeamSlots"></div>
+      <div class="team-members" id="myTeamSlots"></div>
       <div id="myTeamWarn"></div>
       <div id="myTeamCov"></div>
       <button type="button" id="myTeamExportBtn" style="margin-top:12px">导出 Showdown 格式</button>
@@ -399,25 +440,10 @@ export function mountMyTeams(el: HTMLElement, opts: { onBack: () => void }): voi
     const covEl = el.querySelector('#myTeamCov') as HTMLElement
     const exportEl = el.querySelector('#myTeamExport') as HTMLTextAreaElement
 
-    const pickers: Array<ReturnType<typeof createPicker>> = []
+    const pickers: PickerHandle[] = []
     for (let i = 0; i < 6; i++) {
-      const wrap = document.createElement('div')
-      wrap.className = 'myteam-slot'
       const host = document.createElement('div')
-      wrap.appendChild(host)
-      const clearBtn = document.createElement('button')
-      clearBtn.type = 'button'
-      clearBtn.className = 'secondary myteam-clear'
-      clearBtn.textContent = '清空这只'
-      clearBtn.addEventListener('click', () => {
-        pickers[i].clearSlot()
-        loadFailed[i] = false
-        saveCurrent()
-        void renderCoverage()
-        renderWarn()
-      })
-      wrap.appendChild(clearBtn)
-      slotsEl.appendChild(wrap)
+      slotsEl.appendChild(host)
       pickers.push(
         createPicker(host, {
           title: `成员 ${i + 1}`,
@@ -428,6 +454,9 @@ export function mountMyTeams(el: HTMLElement, opts: { onBack: () => void }): voi
           moveSlots: 4,
           optionalNatureAbility: true,
           onChange: () => {
+            // 用户动过这只后，载入失败的旧成员不再保护（以当前选择器状态为准，
+            // 弹层里“清空这只”也是这条路：clearSlot 触发 onChange 后保存）。
+            loadFailed[i] = false
             if (!suppressSave) saveCurrent()
             void renderCoverage()
             renderWarn()

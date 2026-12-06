@@ -10,7 +10,7 @@ export interface DexJump {
   /** 跳过来的页签（队伍页 / 使用率页），决定详情页悬浮返回按钮去哪。 */
   from: 'teams' | 'usage'
   /** 从队伍页跳过来时回跳信息（详情页 FAB“← 返回队伍”用）。 */
-  returnTo: { teamId: string; expanded: boolean } | null
+  returnTo: TeamsReturn | null
   /** 从使用率页跳过来时回跳信息（详情页 FAB“← 返回使用率”用）。 */
   returnToUsage?: { scrollY: number; season: string; format: 'double' | 'single' }
 }
@@ -18,6 +18,8 @@ export interface DexJump {
 export interface TeamsReturn {
   teamId: string
   expanded: boolean
+  /** 跳走那一刻的滚动位置（返回时精确恢复；只存 scrollY，不存元素位置）。 */
+  scrollY: number
 }
 
 export interface UsageReturn {

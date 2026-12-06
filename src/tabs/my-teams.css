@@ -1,4 +1,12 @@
-/* 「我的配队」列表 + 编辑器（v1.1.10 任务 H）。 */
+/* 「我的配队」列表 + 编辑器（v1.2.0：挂在计算器“队伍编辑”面板下）。
+ * 列表卡片照搬队伍配置页 .team-card：灰条在上，条下是队名小字行。 */
+
+#teamPanelHost > h2 {
+  margin: 0 0 12px;
+  font-size: 18px;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+}
 
 .myteams-head {
   display: flex;
@@ -54,69 +62,101 @@
   gap: 10px;
 }
 
-.myteam-row {
-  display: flex;
-  gap: 8px;
-  align-items: stretch;
-}
-
-.myteam-main {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 4px;
-  background: var(--card);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-card);
-  padding: 10px;
+/* 队伍卡片：整张可点进编辑器；灰条是第一个孩子，顶部不再留标题的空隙。 */
+.myteam-card {
   cursor: pointer;
-  color: var(--text);
-  text-align: left;
 }
 
-.myteam-sprites {
-  display: flex;
-  gap: 2px;
+.myteam-card:focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: 2px;
 }
 
-.myteam-sprite {
-  width: 40px;
-  height: 40px;
+.myteam-card .team-members {
+  margin-top: 0;
+}
+
+/* 灰条下的小字行：队名（太长截断）+ 赛制/只数 + 右侧复制/删除图标。 */
+.myteam-card-foot {
   display: flex;
   align-items: center;
-  justify-content: center;
+  gap: 6px;
+  margin-top: 10px;
 }
 
-.myteam-sprite img {
-  width: 40px;
-  height: 40px;
-  object-fit: contain;
-}
-
-.myteam-empty img {
-  opacity: 0.45;
-}
-
-.myteam-title {
-  font-weight: 700;
-  font-size: 15px;
-}
-
-.myteam-meta {
-  color: var(--muted);
+.myteam-card-name {
+  flex: 1 1 auto;
+  min-width: 0;
   font-size: 12px;
+  font-weight: 600;
+  color: var(--text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
-.myteam-copy,
-.myteam-del {
-  align-self: center;
+.myteam-card-meta {
+  flex: none;
+  font-size: 12px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.myteam-head-actions {
+  display: flex;
+  gap: 2px;
   flex: none;
 }
 
-.myteam-clear {
-  margin-top: 6px;
+.myteam-iconbtn {
+  flex: none;
+  width: 32px;
+  height: 32px;
+  padding: 7px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: transparent;
+  border: none;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.myteam-iconbtn:active {
+  color: var(--text);
+}
+
+/* 空槽位：收紧的虚线行，6 只小球 + “空槽位”，点新建。 */
+.myteam-empty-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 12px;
+  background: transparent;
+  border: 1px dashed var(--border);
+  border-radius: var(--radius-input);
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.myteam-empty-balls {
+  display: flex;
+  gap: 2px;
+  flex: none;
+}
+
+.myteam-empty-ball {
+  width: 18px;
+  height: 18px;
+  object-fit: contain;
+  opacity: 0.6;
+}
+
+.myteam-empty-text {
+  font-size: 12px;
+  font-weight: 600;
 }
 
 .myteams-format {

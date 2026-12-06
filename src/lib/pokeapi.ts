@@ -976,10 +976,10 @@ function formLabelZh(varietyName: string, baseName: string): { labelZh: string; 
 }
 
 /**
- * 形态中文名里的“超级进化”在窄处（队伍卡片队员格、图鉴形态按钮）显示成 Mega：
+ * 形态中文名里的“超级进化”在窄处（图鉴形态按钮、队员详情名）显示成 Mega：
  * 超级进化 → Mega、超级进化 X / 超级进化X → Mega X、超级进化 Y / 超级进化Y → Mega Y；
  * 组合形态（卷缩的样子（超级进化））只换括号里那段，前面不动；其余标签原样返回。
- * 地区形态（洗翠的样子等）不在这里动——卡片上是靠缩小字号放下的（见 teams.css .member-form）。
+ * 地区形态（洗翠的样子等）不在这里动。
  */
 export function megaShortLabel(labelZh: string): string {
   return labelZh

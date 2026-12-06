@@ -10,7 +10,6 @@ import {
   calcDamage,
   calcStats,
   calcSpeed,
-  exportShowdown,
   moveLegality,
   pointsToOutspeed,
   pointsTotal,
@@ -19,7 +18,6 @@ import {
   validatePoints,
   type CoverageMember,
   type OffenseMember,
-  type ShowdownMember,
 } from '../lib/calc'
 import {
   CHAMPIONS_CORE_MOVE_ZH,
@@ -47,6 +45,8 @@ import {
 import { FALLBACK_CURRENT_SEASON, getCurrentSeason } from '../lib/season'
 import { loadSeedNames } from '../lib/names'
 import { bindComposingSearch } from '../lib/composition'
+import { HD_BALL_URL } from '../lib/team-sprites'
+import { makeOverlay } from '../more'
 import type { EffortPoints } from '../lib/types'
 
 function esc(s: string): string {
@@ -132,8 +132,10 @@ interface PickerOptions {
   onChange: (state: PickerState) => void
 }
 
-export function createPicker(host: HTMLElement, opts: PickerOptions): {
+/** 选择器句柄：createPicker 返回给面板与“我的配队”编辑器用。 */
+export interface PickerHandle {
   state: PickerState
+  title: string
   selectSpecies: (idOrName: string | number) => Promise<void>
   /**
    * 把已存成员写回选择器（我的配队打开编辑时用）：只改状态并重绘，
@@ -141,9 +143,188 @@ export function createPicker(host: HTMLElement, opts: PickerOptions): {
    * 载入 detail，再调这个补填其余字段。
    */
   setMember: (patch: Partial<PickerState>) => void
-  /** 清空本槽位（选宝可梦、性格、道具、特性、点数、招式全清）。 */
+  /** 清空本槽位（选宝可梦、性格、道具、特性、点数、招式全清），并触发 onChange。 */
   clearSlot: () => void
-} {
+  /** 打开底部弹层选宝可梦 / 填表。 */
+  openSheet: () => void
+  /** 弹层开关时由弹层管理调用：把表单容器挂到本选择器上（打开）或收回（关闭）。 */
+  attachSheet: (el: HTMLElement | null) => void
+}
+
+/* ------------------------------------------------------------------ */
+/* 选择器底部弹层（单例）：点格子打开，里面搜索 + 填表。                  */
+/* 各面板共用一个弹层实例；makeOverlay 自带的背景点击 / 全局 Esc 只移除   */
+/* DOM，状态清理（当前选择器、激活格子）由这里的监听补做。               */
+/* ------------------------------------------------------------------ */
+let sheetOverlay: HTMLElement | null = null
+let sheetBodyEl: HTMLElement | null = null
+let sheetSearchInput: HTMLInputElement | null = null
+let sheetSuggestBox: HTMLElement | null = null
+let sheetPicker: PickerHandle | null = null
+let sheetClearBtn: HTMLButtonElement | null = null
+let sheetKeyHandler: ((e: KeyboardEvent) => void) | null = null
+let sheetSuggestTimer: number | undefined
+/** 当前正在搜的查询串（含组字中的拼音），见 src/lib/composition.ts。 */
+let sheetLiveQuery = ''
+
+function closePickerSheet(): void {
+  const p = sheetPicker
+  sheetPicker = null
+  if (sheetKeyHandler) {
+    document.removeEventListener('keydown', sheetKeyHandler)
+    sheetKeyHandler = null
+  }
+  sheetOverlay?.remove()
+  sheetOverlay = null
+  sheetBodyEl = null
+  sheetSearchInput = null
+  sheetSuggestBox = null
+  sheetClearBtn = null
+  if (p) p.attachSheet(null)
+}
+
+async function fetchSheetSuggest(q: string): Promise<void> {
+  const picker = sheetPicker
+  if (!picker || !sheetSuggestBox) return
+  try {
+    // 先等种子中文名就绪再搜，否则全量名表还没并入、联想会漏中文名。
+    await loadSeedNames()
+    const results = await searchSpeciesCandidates(q, 8)
+    if (sheetLiveQuery !== q || sheetPicker !== picker || !sheetSuggestBox.isConnected) return
+    if (results.length === 0) {
+      sheetSuggestBox.hidden = true
+      sheetSuggestBox.innerHTML = ''
+      return
+    }
+    sheetSuggestBox.hidden = false
+    sheetSuggestBox.innerHTML = results
+      .map(
+        (r) => `
+          <button type="button" data-id="${r.id}">
+            <img src="${r.sprite}" alt="" loading="lazy" decoding="async" onerror="window.__dexImgFallback(this)">
+            <span>${esc(r.nameZh ?? r.nameEn)}</span>
+            <span class="calc-picker-sub">No.${r.id} · ${esc(r.nameEn)}</span>
+          </button>`,
+      )
+      .join('')
+    sheetSuggestBox.querySelectorAll<HTMLButtonElement>('button').forEach((btn) => {
+      btn.addEventListener('click', () => void picker.selectSpecies(Number(btn.dataset.id)))
+    })
+  } catch {
+    if (sheetSuggestBox) sheetSuggestBox.hidden = true
+  }
+}
+
+/** 按输入文字/编号载入（原“载入”按钮的逻辑，改由弹层搜索框回车触发）。 */
+function loadSheetTypedText(): void {
+  const picker = sheetPicker
+  const input = sheetSearchInput
+  if (!picker || !input) return
+  const first = sheetSuggestBox?.querySelector<HTMLButtonElement>('button')
+  if (first) {
+    first.click()
+    return
+  }
+  const q = input.value.trim()
+  if (!q) return
+  const n = Number(q)
+  if (Number.isInteger(n) && n > 0) {
+    void picker.selectSpecies(n)
+    return
+  }
+  void (async () => {
+    try {
+      const results = await searchSpeciesCandidates(q, 1)
+      if (results.length > 0) void picker.selectSpecies(results[0].id)
+    } catch {
+      /* ignore */
+    }
+  })()
+}
+
+function openPickerSheet(p: PickerHandle): void {
+  if (sheetPicker) closePickerSheet()
+  const overlay = makeOverlay()
+  overlay.innerHTML = `
+    <div class="sheet calc-sheet" role="dialog" aria-label="${esc(p.title)}">
+      <div class="calc-sheet-head">
+        <h2>${esc(p.title)}</h2>
+        <button type="button" class="calc-sheet-done">完成</button>
+      </div>
+      <div class="calc-sheet-search">
+        <div class="calc-search-wrap">
+          <input type="search" class="calc-poke-search" autocomplete="off" aria-label="${esc(p.title)}">
+          <div class="calc-suggest" hidden></div>
+        </div>
+      </div>
+      <div class="calc-sheet-body"></div>
+      <div class="calc-sheet-foot">
+        <button type="button" class="secondary calc-sheet-clear" hidden>清空这只</button>
+      </div>
+    </div>`
+  sheetOverlay = overlay
+  sheetBodyEl = overlay.querySelector('.calc-sheet-body')
+  sheetSearchInput = overlay.querySelector('.calc-poke-search')
+  sheetSuggestBox = overlay.querySelector('.calc-suggest')
+  sheetClearBtn = overlay.querySelector('.calc-sheet-clear')
+  sheetPicker = p
+  overlay.querySelector('.calc-sheet-done')?.addEventListener('click', () => closePickerSheet())
+  sheetClearBtn?.addEventListener('click', () => {
+    sheetPicker?.clearSlot()
+  })
+  overlay.addEventListener('click', (e) => {
+    if (e.target === overlay) closePickerSheet()
+  })
+  sheetKeyHandler = (e) => {
+    if (e.key === 'Escape') closePickerSheet()
+  }
+  document.addEventListener('keydown', sheetKeyHandler)
+  if (sheetSearchInput) {
+    bindComposingSearch(sheetSearchInput, (q) => {
+      window.clearTimeout(sheetSuggestTimer)
+      const queryText = q.trim()
+      sheetLiveQuery = queryText
+      if (!queryText) {
+        if (sheetSuggestBox) {
+          sheetSuggestBox.hidden = true
+          sheetSuggestBox.innerHTML = ''
+        }
+        return
+      }
+      sheetSuggestTimer = window.setTimeout(() => {
+        void fetchSheetSuggest(queryText)
+      }, 200)
+    })
+    sheetSearchInput.addEventListener('focus', () => {
+      const q = sheetSearchInput?.value.trim() ?? ''
+      if (!q) return
+      sheetLiveQuery = q
+      void fetchSheetSuggest(q)
+    })
+    sheetSearchInput.addEventListener('blur', () => {
+      window.setTimeout(() => {
+        if (sheetSuggestBox) sheetSuggestBox.hidden = true
+      }, 120)
+    })
+    sheetSearchInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        const first = sheetSuggestBox?.querySelector<HTMLButtonElement>('button')
+        if (first) {
+          e.preventDefault()
+          first.click()
+        } else {
+          e.preventDefault()
+          loadSheetTypedText()
+        }
+      }
+      if (e.key === 'Escape' && sheetSuggestBox) sheetSuggestBox.hidden = true
+    })
+    sheetSearchInput.focus({ preventScroll: true })
+  }
+  p.attachSheet(sheetBodyEl)
+}
+
+export function createPicker(host: HTMLElement, opts: PickerOptions): PickerHandle {
   const state: PickerState = {
     detail: null,
     formKey: '',
@@ -155,42 +336,47 @@ export function createPicker(host: HTMLElement, opts: PickerOptions): {
     moves: Array.from({ length: opts.moveSlots }, () => ''),
   }
 
-  host.innerHTML = `
-    <div class="calc-picker">
-      <div class="calc-field" style="margin-top:0">
-        <label>${esc(opts.title)}</label>
-        <div class="calc-search-row">
-          <div class="calc-search-wrap">
-            <input type="search" class="calc-poke-search" autocomplete="off" aria-label="${esc(opts.title)}">
-            <div class="calc-suggest" hidden></div>
-          </div>
-          <button type="button" class="calc-load-btn">载入</button>
-        </div>
-      </div>
-      <div class="calc-picker-body"></div>
-    </div>`
+  // 格子：已选显示图 + 名（+ 形态），未选显示红白球占位（+ 空位文案，如“攻击方”）。
+  host.innerHTML = `<button type="button" class="member-chip calc-cell" aria-label="${esc(opts.title)}"></button>`
+  const cellBtn = host.querySelector('.calc-cell') as HTMLButtonElement
 
-  const searchInput = host.querySelector('.calc-poke-search') as HTMLInputElement
-  const suggestBox = host.querySelector('.calc-suggest') as HTMLElement
-  const bodyEl = host.querySelector('.calc-picker-body') as HTMLElement
+  /** 表单容器：只在弹层为本选择器打开时才有值；关闭时收回，renderBody 直接返回。 */
+  let bodyEl: HTMLElement | null = null
 
   function emit(): void {
     opts.onChange(state)
   }
 
+  function renderCell(): void {
+    const detail = state.detail
+    const form = detail ? currentForm(detail, state.formKey) : undefined
+    cellBtn.classList.toggle('is-active', sheetPicker === api)
+    if (!detail || !form) {
+      cellBtn.innerHTML = `
+        <img class="member-sprite" src="${HD_BALL_URL}" alt="" decoding="async">`
+      return
+    }
+    cellBtn.innerHTML = `
+      <img class="member-sprite" src="${form.sprite}" decoding="async" onerror="window.__dexImgFallback(this)"${form.spritePixel && form.spritePixel !== form.sprite ? ` data-full="${form.spritePixel}"` : ''} alt="${esc(detail.nameZh ?? detail.nameEn)}">`
+  }
+
   function renderBody(): void {
+    // 弹层没为本选择器打开时不渲染（格子本身由 renderCell 负责）。
+    if (!bodyEl) return
+    const body = bodyEl
+    if (sheetClearBtn) sheetClearBtn.hidden = !state.detail
     const detail = state.detail
     if (!detail) {
-      bodyEl.innerHTML = '<p class="calc-note" style="margin-top:10px">先在上方搜索并选择一只宝可梦。</p>'
+      body.innerHTML = ''
       return
     }
     const form = currentForm(detail, state.formKey)
     if (!form) {
-      bodyEl.innerHTML = '<p class="calc-error">该宝可梦暂无形态数据。</p>'
+      body.innerHTML = '<p class="calc-error">该宝可梦暂无形态数据。</p>'
       return
     }
     const moves = learnsetMoves(form)
-    bodyEl.innerHTML = `
+    body.innerHTML = `
       <div class="calc-picker-head" style="margin-top:10px">
         <img src="${form.sprite}" decoding="async" onerror="window.__dexImgFallback(this)"${form.spritePixel && form.spritePixel !== form.sprite ? ` data-full="${form.spritePixel}"` : ''} alt="${esc(detail.nameZh ?? detail.nameEn)}">
         <div>
@@ -283,7 +469,7 @@ export function createPicker(host: HTMLElement, opts: PickerOptions): {
           : ''
       }`
 
-    bodyEl.querySelectorAll<HTMLButtonElement>('[data-form]').forEach((btn) => {
+    body.querySelectorAll<HTMLButtonElement>('[data-form]').forEach((btn) => {
       btn.addEventListener('click', () => {
         state.formKey = btn.dataset.form ?? ''
         // 形态切换：清除新形态习得表里没有的招式
@@ -295,17 +481,17 @@ export function createPicker(host: HTMLElement, opts: PickerOptions): {
         emit()
       })
     })
-    const natureSel = bodyEl.querySelector('.calc-nature') as HTMLSelectElement | null
+    const natureSel = body.querySelector('.calc-nature') as HTMLSelectElement | null
     natureSel?.addEventListener('change', () => {
       state.natureEn = natureSel.value
       emit()
     })
-    bodyEl.querySelectorAll<HTMLInputElement>('[data-point]').forEach((input) => {
+    body.querySelectorAll<HTMLInputElement>('[data-point]').forEach((input) => {
       input.addEventListener('input', () => {
         const k = input.dataset.point as keyof EffortPoints
         const v = Math.round(Number(input.value))
         state.points[k] = Number.isFinite(v) ? Math.min(32, Math.max(0, v)) : 0
-        const totalEl = bodyEl.querySelector('[data-points-total]') as HTMLElement | null
+        const totalEl = body.querySelector('[data-points-total]') as HTMLElement | null
         if (totalEl) {
           const total = pointsTotal(state.points)
           totalEl.textContent = `合计 ${total} / 66${total > 66 ? '（超出上限！）' : ''}`
@@ -314,8 +500,8 @@ export function createPicker(host: HTMLElement, opts: PickerOptions): {
         emit()
       })
     })
-    const itemSel = bodyEl.querySelector('.calc-item') as HTMLSelectElement | null
-    const itemDesc = bodyEl.querySelector('[data-item-desc]') as HTMLElement | null
+    const itemSel = body.querySelector('.calc-item') as HTMLSelectElement | null
+    const itemDesc = body.querySelector('[data-item-desc]') as HTMLElement | null
     const updateItemDesc = (): void => {
       if (itemDesc && itemSel) {
         const it = HELD_ITEMS.find((x) => x.en === itemSel.value)
@@ -328,16 +514,16 @@ export function createPicker(host: HTMLElement, opts: PickerOptions): {
       emit()
     })
     updateItemDesc()
-    const abilitySel = bodyEl.querySelector('.calc-ability') as HTMLSelectElement | null
+    const abilitySel = body.querySelector('.calc-ability') as HTMLSelectElement | null
     abilitySel?.addEventListener('change', () => {
       state.abilityEn = abilitySel.value
       emit()
     })
-    const moveFilter = bodyEl.querySelector('.calc-move-filter') as HTMLInputElement | null
+    const moveFilter = body.querySelector('.calc-move-filter') as HTMLInputElement | null
     if (moveFilter) {
       bindComposingSearch(moveFilter, (q) => {
         const queryText = q.trim().toLowerCase()
-        bodyEl.querySelectorAll<HTMLSelectElement>('.calc-move').forEach((sel) => {
+        body.querySelectorAll<HTMLSelectElement>('.calc-move').forEach((sel) => {
           sel.querySelectorAll<HTMLOptionElement>('option').forEach((opt) => {
             if (!opt.value) return
             opt.hidden = queryText !== '' && !opt.textContent?.toLowerCase().includes(queryText)
@@ -345,7 +531,7 @@ export function createPicker(host: HTMLElement, opts: PickerOptions): {
         })
       })
     }
-    bodyEl.querySelectorAll<HTMLSelectElement>('.calc-move').forEach((sel) => {
+    body.querySelectorAll<HTMLSelectElement>('.calc-move').forEach((sel) => {
       sel.addEventListener('change', () => {
         state.moves[Number(sel.dataset.slot)] = sel.value
         void fillMoveDetail(Number(sel.dataset.slot))
@@ -364,6 +550,7 @@ export function createPicker(host: HTMLElement, opts: PickerOptions): {
    * 与图鉴习得表同一套交互；没有中文说明的显示英文原文并标注。
    */
   async function fillMoveDetail(slot: number): Promise<void> {
+    if (!bodyEl) return
     const box = bodyEl.querySelector(`[data-move-detail="${slot}"]`) as HTMLElement | null
     if (!box) return
     const en = state.moves[slot]
@@ -406,9 +593,11 @@ export function createPicker(host: HTMLElement, opts: PickerOptions): {
 
   async function selectSpecies(idOrName: string | number): Promise<void> {
     const prevMoves = [...state.moves]
-    searchInput.value = ''
-    suggestBox.hidden = true
-    bodyEl.innerHTML = '<p class="calc-note" style="margin-top:10px">正在加载宝可梦数据…</p>'
+    if (sheetPicker === api) {
+      if (sheetSearchInput) sheetSearchInput.value = ''
+      if (sheetSuggestBox) sheetSuggestBox.hidden = true
+    }
+    if (bodyEl) bodyEl.innerHTML = '<p class="calc-note" style="margin-top:10px">正在加载宝可梦数据…</p>'
     try {
       const detail = await getPokemonDetail(idOrName)
       state.detail = detail
@@ -424,111 +613,13 @@ export function createPicker(host: HTMLElement, opts: PickerOptions): {
       // 保留仍在新习得表里的招式，其余清除
       const legal = new Set(learnsetMoves(currentForm(detail, state.formKey)).map((m) => m.en))
       state.moves = prevMoves.map((m) => (m && legal.has(m) ? m : ''))
+      renderCell()
       renderBody()
       emit()
     } catch (e) {
-      bodyEl.innerHTML = `<p class="calc-error">加载失败：${esc(e instanceof Error ? e.message : String(e))}</p>`
+      if (bodyEl) bodyEl.innerHTML = `<p class="calc-error">加载失败：${esc(e instanceof Error ? e.message : String(e))}</p>`
     }
   }
-
-  let suggestTimer: number | undefined
-  let blurTimer: number | undefined
-  /** 当前正在搜的查询串（含组字中的拼音），见 src/lib/composition.ts。 */
-  let liveQuery = ''
-
-  async function fetchSuggest(q: string): Promise<void> {
-    try {
-      // 先等种子中文名就绪再搜，否则全量名表还没并入、联想会漏中文名。
-      await loadSeedNames()
-      const results = await searchSpeciesCandidates(q, 8)
-      if (liveQuery !== q) return
-      if (results.length === 0) {
-        suggestBox.hidden = true
-        suggestBox.innerHTML = ''
-        return
-      }
-      suggestBox.hidden = false
-      suggestBox.innerHTML = results
-        .map(
-          (r) => `
-            <button type="button" data-id="${r.id}">
-              <img src="${r.sprite}" alt="" loading="lazy" decoding="async" onerror="window.__dexImgFallback(this)">
-              <span>${esc(r.nameZh ?? r.nameEn)}</span>
-              <span class="calc-picker-sub">No.${r.id} · ${esc(r.nameEn)}</span>
-            </button>`,
-        )
-        .join('')
-      suggestBox.querySelectorAll<HTMLButtonElement>('button').forEach((btn) => {
-        btn.addEventListener('click', () => void selectSpecies(Number(btn.dataset.id)))
-      })
-    } catch {
-      suggestBox.hidden = true
-    }
-  }
-
-  bindComposingSearch(searchInput, (q) => {
-    window.clearTimeout(suggestTimer)
-    const queryText = q.trim()
-    liveQuery = queryText
-    if (!queryText) {
-      suggestBox.hidden = true
-      suggestBox.innerHTML = ''
-      return
-    }
-    suggestTimer = window.setTimeout(() => {
-      void fetchSuggest(queryText)
-    }, 200)
-  })
-
-  searchInput.addEventListener('focus', () => {
-    window.clearTimeout(blurTimer)
-    const q = searchInput.value.trim()
-    if (!q) return
-    liveQuery = q
-    void fetchSuggest(q)
-  })
-
-  searchInput.addEventListener('blur', () => {
-    window.clearTimeout(blurTimer)
-    blurTimer = window.setTimeout(() => {
-      suggestBox.hidden = true
-    }, 120)
-  })
-
-  searchInput.addEventListener('keydown', (e) => {
-    if (e.key === 'Enter') {
-      const first = suggestBox.querySelector<HTMLButtonElement>('button')
-      if (first) {
-        e.preventDefault()
-        first.click()
-      }
-    }
-    if (e.key === 'Escape') suggestBox.hidden = true
-  })
-
-  const loadBtn = host.querySelector('.calc-load-btn') as HTMLButtonElement | null
-  loadBtn?.addEventListener('click', () => {
-    const first = suggestBox.querySelector<HTMLButtonElement>('button')
-    if (first) {
-      first.click()
-      return
-    }
-    const q = searchInput.value.trim()
-    if (!q) return
-    const n = Number(q)
-    if (Number.isInteger(n) && n > 0) {
-      void selectSpecies(n)
-      return
-    }
-    void (async () => {
-      try {
-        const results = await searchSpeciesCandidates(q, 1)
-        if (results.length > 0) void selectSpecies(results[0].id)
-      } catch {
-        /* ignore */
-      }
-    })()
-  })
 
   function setMember(patch: Partial<PickerState>): void {
     if (patch.detail !== undefined) state.detail = patch.detail
@@ -543,6 +634,7 @@ export function createPicker(host: HTMLElement, opts: PickerOptions): {
       while (next.length < opts.moveSlots) next.push('')
       state.moves = next
     }
+    renderCell()
     renderBody()
   }
 
@@ -555,11 +647,28 @@ export function createPicker(host: HTMLElement, opts: PickerOptions): {
     state.itemEn = ''
     state.abilityEn = ''
     state.moves = Array.from({ length: opts.moveSlots }, () => '')
+    renderCell()
     renderBody()
+    // 弹层里“清空这只”也要让面板结果（伤害/联防）同步更新。
+    emit()
   }
 
-  renderBody()
-  return { state, selectSpecies, setMember, clearSlot }
+  const api: PickerHandle = {
+    state,
+    title: opts.title,
+    selectSpecies,
+    setMember,
+    clearSlot,
+    openSheet: () => openPickerSheet(api),
+    attachSheet: (el) => {
+      bodyEl = el
+      if (el) renderBody()
+      renderCell()
+    },
+  }
+  cellBtn.addEventListener('click', () => api.openSheet())
+  renderCell()
+  return api
 }
 
 /** 队伍覆盖计算（打击面/联防）：盲点面板与队伍编辑共用；我的配队编辑器也复用同一套。
@@ -649,7 +758,7 @@ export async function buildCoverageHtml(
     ${quad.length > 0 ? `<div class="calc-result"><strong>最高 ×4！</strong> 以下攻击属性能对队内某只造成 4 倍伤害：${quad.map((r) => `${TYPE_ZH[r.attackType] ?? r.attackType}（${esc(r.worstMembers.join('、'))}）`).join('、')}。请优先补联防。</div>` : '<div class="calc-result">没有 ×4 弱点，联防底子不错。</div>'}
     ${allWeak.length > 0 ? `<p class="calc-note" style="margin-top:8px">全队弱点（全员都被 ≥2 倍克制）：${allWeak.map((r) => TYPE_ZH[r.attackType] ?? r.attackType).join('、')}。</p>` : ''}
     <table class="calc-coverage-table">
-      <thead><tr><th>攻击属性</th><th style="text-align:center">最高倍率</th><th>最怕的成员</th></tr></thead>
+      <thead><tr><th>攻击属性</th><th style="text-align:center">最高倍率</th></tr></thead>
       <tbody>
         ${rows
           .map(
@@ -657,7 +766,6 @@ export async function buildCoverageHtml(
           <tr class="${r.maxMult >= 4 ? 'quad' : ''}">
             <td>${typePillHtml(r.attackType)}</td>
             <td class="mult">×${r.maxMult}</td>
-            <td>${esc(r.worstMembers.join('、'))}</td>
           </tr>`,
           )
           .join('')}
@@ -687,12 +795,12 @@ export function mountCalculator(el: HTMLElement): void {
 
   const panelsEl = el.querySelector('#calcPanels') as HTMLElement
   panelsEl.innerHTML = `
-    <section class="card calc-panel" data-panel="damage"><h2>伤害计算</h2><div class="calc-sides" id="dmgSides"></div><div id="dmgOptions"></div><div id="dmgResult"></div></section>
-    <section class="card calc-panel" data-panel="stats" hidden><h2>能力值</h2><div id="statsPicker"></div><div id="statsResult"></div></section>
-    <section class="card calc-panel" data-panel="speed" hidden><h2>速度线</h2><div id="speedPicker"></div><div id="speedResult"></div></section>
-    <section class="card calc-panel" data-panel="compare" hidden><h2>数据对比</h2><div class="calc-sides"><div id="cmpA"></div><div id="cmpB"></div></div><div id="cmpResult"></div></section>
-    <section class="card calc-panel" data-panel="coverage" hidden><h2>打击联防盲点</h2><div class="calc-team-grid" id="covSlots"></div><div id="covResult"></div></section>
-    <section class="card calc-panel" data-panel="team" hidden><h2>队伍编辑</h2><div class="calc-team-grid" id="teamSlots"></div><div id="teamWarn"></div><div id="teamCovResult"></div><button type="button" id="teamExportBtn" style="margin-top:12px">导出 Showdown 格式</button><textarea id="teamExport" class="calc-export" readonly placeholder="点「导出」后这里显示 Showdown 队伍文本"></textarea></section>
+    <section class="card calc-panel" data-panel="damage"><h2>伤害计算</h2><div class="team-members team-members--2" id="dmgSides"></div><div id="dmgOptions"></div><div id="dmgResult"></div></section>
+    <section class="card calc-panel" data-panel="stats" hidden><h2>能力值</h2><div class="team-members team-members--1"><div id="statsPicker"></div></div><div id="statsResult"></div></section>
+    <section class="card calc-panel" data-panel="speed" hidden><h2>速度线</h2><div class="team-members team-members--1"><div id="speedPicker"></div></div><div id="speedResult"></div></section>
+    <section class="card calc-panel" data-panel="compare" hidden><h2>数据对比</h2><div class="team-members team-members--2"><div id="cmpA"></div><div id="cmpB"></div></div><div id="cmpResult"></div></section>
+    <section class="card calc-panel" data-panel="coverage" hidden><h2>打击联防盲点</h2><div class="team-members" id="covSlots"></div><div id="covResult"></div></section>
+    <section class="calc-panel calc-panel--flat" data-panel="team" hidden><div id="teamPanelHost"><p class="calc-note">正在加载我的配队……</p></div></section>
   `
 
   el.querySelectorAll<HTMLButtonElement>('.calc-subnav button').forEach((btn) => {
@@ -1086,88 +1194,20 @@ export function mountCalculator(el: HTMLElement): void {
     covResultEl.innerHTML = html
   }
 
-  /* ---------------- 队伍编辑 ---------------- */
-
-  const teamSlotsEl = panelsEl.querySelector('#teamSlots') as HTMLElement
-  const teamWarnEl = panelsEl.querySelector('#teamWarn') as HTMLElement
-  const teamCovEl = panelsEl.querySelector('#teamCovResult') as HTMLElement
-  const teamExportEl = panelsEl.querySelector('#teamExport') as HTMLTextAreaElement
-  const teamPickers: Array<ReturnType<typeof createPicker>> = []
-  for (let i = 0; i < 6; i++) {
-    const slot = document.createElement('div')
-    teamSlotsEl.appendChild(slot)
-    teamPickers.push(
-      createPicker(slot, {
-        title: `成员 ${i + 1}`,
-        showNature: true,
-        showPoints: true,
-        showItem: true,
-        showAbility: true,
-        moveSlots: 4,
-        // 队伍编辑的每次改动（宝可梦/形态/招式/特性/道具/性格/点数）
-        // 都立刻重算覆盖与弱点：与盲点面板同一套公式与文案，
-        // 显示就贴在编辑区下方，不用切页、不用手动刷新。
-        onChange: () => {
-          renderTeamWarn()
-          void renderTeamCoverage()
-        },
-      }),
-    )
-  }
-
-  /** 队伍编辑的实时覆盖块：从编辑器自己的六只选择器取值，与
-   * 盲点面板完全独立（两边各有一套队伍，互不覆盖）。 */
-  let teamCovGen = 0
-  async function renderTeamCoverage(): Promise<void> {
-    const gen = ++teamCovGen
-    const html = await buildCoverageHtml(gatherCoverageInput(teamPickers), () => gen === teamCovGen)
-    if (html === null) return
-    teamCovEl.innerHTML = html
-  }
-
-  function renderTeamWarn(): void {
-    const megaCount = teamPickers.filter((p) => {
-      const form = currentForm(p.state.detail, p.state.formKey)
-      return form?.isMega
-    }).length
-    teamWarnEl.innerHTML =
-      megaCount > 1
-        ? `<p class="calc-error" style="margin-top:8px">超级进化位超了：队里有 ${megaCount} 只超级进化，每场对战至多一只可以超级进化。</p>`
-        : ''
-  }
-
-  ;(panelsEl.querySelector('#teamExportBtn') as HTMLButtonElement).addEventListener(
-    'click',
-    () => {
-      const members: ShowdownMember[] = []
-      for (const p of teamPickers) {
-        const s = p.state
-        const form = currentForm(s.detail, s.formKey)
-        if (!s.detail || !form) continue
-        members.push({
-          speciesEn: s.detail.nameEn,
-          formSuffix: formSuffix(form.key, toSlug(s.detail.nameEn)),
-          itemEn: s.itemEn || undefined,
-          abilityEn: s.abilityEn || undefined,
-          natureEn: s.natureEn,
-          points: s.points,
-          movesEn: s.moves.filter(Boolean),
-        })
-      }
-      if (members.length === 0) {
-        teamExportEl.value = ''
-        teamExportEl.placeholder = '队伍还是空的：先在上方选至少一只宝可梦。'
-        return
-      }
-      teamExportEl.value = exportShowdown(members)
-      teamExportEl.select()
-      if (navigator.clipboard) {
-        void navigator.clipboard.writeText(teamExportEl.value).catch(() => undefined)
-      }
-    },
-  )
+  /* ---------------- 队伍编辑（= 我的配队） ---------------- */
+  // 计算器不再自己养一套不存档的六格编辑器；队伍编辑面板就是“我的配队”
+  // （16 槽位 localStorage 存档）。my-teams.ts 静态 import calculator.ts，
+  // 这里用动态 import 挂载，避免循环引用。
+  const teamHost = panelsEl.querySelector('#teamPanelHost') as HTMLElement
+  void import('./my-teams')
+    .then(({ mountMyTeams }) => {
+      if (!teamHost.isConnected) return
+      mountMyTeams(teamHost)
+    })
+    .catch(() => {
+      teamHost.innerHTML = '<p class="calc-error">我的配队加载失败，请重新打开计算器。</p>'
+    })
 
   // 初始渲染
   void recomputeDamage()
-  void renderTeamCoverage()
 }

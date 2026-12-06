@@ -40,6 +40,8 @@ export interface MemberDraft {
   movesZh: string[]
   movesEn: string[]
   isMega: boolean
+  /** 超极巨化（Showdown 文本里的 -Gmax 后缀，如 Venusaur-Gmax）。 */
+  isGmax?: boolean
 }
 
 export function emptyDraft(): MemberDraft {
@@ -116,6 +118,7 @@ function draftToMember(d: MemberDraft): TeamMember {
     movesZh,
     movesEn: movesEn.length === movesZh.length ? movesEn : [...movesZh],
     ...(d.isMega ? { isMega: true } : {}),
+    ...(d.isGmax ? { form: '超极巨化' } : {}),
   }
 }
 
@@ -185,11 +188,21 @@ export function parseShowdown(
       draft.itemEn = atMatch[2].trim()
       draft.itemZh = draft.itemEn
     }
-    // 物种名可能带形态后缀（Charizard-Mega-Y），先去掉再填
+    // 物种名可能带形态后缀（Charizard-Mega-Y / Golisopod-Mega / Venusaur-Gmax），
+    // 先去掉再填——不去掉的话查图鉴会 404（物种接口没有 -Mega / -Gmax 入口），
+    // 粘贴导入会整只丢掉（v1.2.0 前单体超级进化就是这么丢的）。
     const formMatch = first.match(/^(.+?)-Mega-([XY])$/i)
+    const megaMatch = first.match(/^(.+?)-Mega$/i)
+    const gmaxMatch = first.match(/^(.+?)-Gmax$/i)
     if (formMatch) {
       draft.speciesEn = formMatch[1]
       draft.isMega = true
+    } else if (megaMatch) {
+      draft.speciesEn = megaMatch[1]
+      draft.isMega = true
+    } else if (gmaxMatch) {
+      draft.speciesEn = gmaxMatch[1]
+      draft.isGmax = true
     } else {
       draft.speciesEn = first
     }
@@ -240,7 +253,10 @@ async function resolveDraftsZh(drafts: MemberDraft[]): Promise<void> {
       items.push({ kind, en })
       slots.push({ draft: d, field, index })
     }
-    const baseSpecies = d.speciesEn.replace(/-Mega-[XY]$/i, '')
+    const baseSpecies = d.speciesEn
+      .replace(/-Mega-[XY]$/i, '')
+      .replace(/-Mega$/i, '')
+      .replace(/-Gmax$/i, '')
     push('species', baseSpecies, 'species')
     push('item', d.itemEn, 'item')
     push('ability', d.abilityEn, 'ability')

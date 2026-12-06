@@ -59,13 +59,31 @@
   }
 }
 
-/* 攻防方选择区：去掉白卡嵌套，改成面板内的浅灰井（分组还在，不再盒中盒）。 */
-.calc-picker {
-  border: none;
-  border-radius: var(--radius-input);
-  padding: 14px;
-  background: var(--bg);
-  box-shadow: none;
+/* 选择器格子行（v1.2.0）：复用队伍配置页 .team-members 灰条 + .member-chip；
+ * 6 格默认 6 列，伤害/对比 2 格、能力值/速度线 1 格用下面的变体。
+ * 格子本身是 .member-chip 按钮（透明、无边框），点开底部弹层填表。 */
+.team-members.team-members--2 {
+  grid-template-columns: repeat(2, 1fr);
+}
+
+.team-members.team-members--1 {
+  grid-template-columns: 1fr;
+}
+
+.calc-cell {
+  width: 100%;
+}
+
+/* 弹层正为这只格子打开时，格子描品牌圈。 */
+.calc-cell.is-active {
+  outline: 2px solid var(--brand);
+  outline-offset: -2px;
+  border-radius: 8px;
+}
+
+/* 队伍编辑面板是透明容器（里面是白色队伍卡片，不再卡中卡）。 */
+.calc-panel--flat {
+  padding: 0;
 }
 
 .calc-picker-head {
@@ -89,23 +107,6 @@
 .calc-picker-head .calc-picker-sub {
   color: var(--muted);
   font-size: 13px;
-}
-
-.calc-search-row {
-  display: flex;
-  gap: 8px;
-  align-items: stretch;
-}
-
-.calc-search-row .calc-search-wrap {
-  flex: 1;
-  min-width: 0;
-}
-
-.calc-load-btn {
-  flex: none;
-  min-height: 44px;
-  padding: 0 16px;
 }
 
 .calc-search-wrap {
@@ -418,18 +419,6 @@
   color: var(--danger);
 }
 
-.calc-team-grid {
-  display: grid;
-  grid-template-columns: 1fr;
-  gap: 12px;
-}
-
-@media (min-width: 768px) {
-  .calc-team-grid {
-    grid-template-columns: 1fr 1fr;
-  }
-}
-
 .calc-export {
   width: 100%;
   min-height: 220px;
@@ -473,4 +462,52 @@
 .calc-move-detail-stats {
   color: var(--muted);
   white-space: normal;
+}
+
+/* ---------- v1.2.0：选择器底部弹层 ---------- */
+/* 弹层是底部 sheet：搜索 + 填表都在里面；表单长，弹层自身可滚动，
+ * 标题行吸顶（完成按钮一直在手边），底部留安全区。 */
+.calc-sheet {
+  padding: 0;
+  max-height: calc(100vh - 24px);
+  max-height: calc(100dvh - 24px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.calc-sheet-head {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 16px 10px;
+  background: var(--card);
+}
+
+.calc-sheet-head h2 {
+  margin: 0;
+  flex: 1;
+  min-width: 0;
+  font-size: 16px;
+  font-weight: 800;
+}
+
+.calc-sheet-done {
+  flex: none;
+}
+
+.calc-sheet-search {
+  padding: 0 16px;
+}
+
+.calc-sheet-body {
+  padding: 0 16px;
+}
+
+.calc-sheet-foot {
+  display: flex;
+  justify-content: flex-end;
+  padding: 12px 16px calc(12px + env(safe-area-inset-bottom));
 }

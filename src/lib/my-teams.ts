@@ -28,6 +28,9 @@ export interface MyTeamMember {
   movesEn?: string[]
   /** 列表行用图（详情立绘：官方原画或像素图）；没有时省略，行里放精灵球占位。 */
   sprite?: string
+  /** 主图加载失败时的回落地址（导入时预存；老队伍没有时渲染失败再按需查）。 */
+  spriteArtwork?: string
+  spritePixel?: string
   isMega?: boolean
 }
 

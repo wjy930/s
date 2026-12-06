@@ -23,8 +23,33 @@ import { resolveDexTarget } from '../lib/names'
 import { megaShortLabel } from '../lib/pokeapi'
 import { navigateTo } from '../lib/router'
 import { mountUpload } from './upload'
-import { mountMyTeams } from './my-teams'
+import { fillPendingTeamSprites, HD_BALL_URL, teamSpriteImgHtml } from '../lib/team-sprites'
 import type { Team, TeamMember } from '../lib/types'
+
+/**
+ * 一只成员的立绘 img：有种子立绘直接用（带回落链）；没有的先放高清球占位、
+ * 打上待补标记，由 fillPendingTeamSprites 按需查图鉴补上（玩家上传队伍
+ * 的旧数据、种子立绘表里没有的形态会走到这里）。
+ */
+function memberSpriteHtml(m: TeamMember, cls: string): string {
+  if (m.sprite) {
+    return teamSpriteImgHtml({
+      src: m.sprite,
+      cls,
+      speciesEn: m.speciesEn,
+      form: m.form,
+      isMega: m.isMega,
+    })
+  }
+  return teamSpriteImgHtml({
+    src: HD_BALL_URL,
+    cls,
+    speciesEn: m.speciesEn,
+    form: m.form,
+    isMega: m.isMega,
+    pending: true,
+  })
+}
 
 type SourceFilter = 'all' | 'metapulse' | 'poch' | 'pokemonchamp' | 'pokefeed' | 'user' | 'favorites'
 type FormatFilter = 'all' | 'double' | 'single'
@@ -180,7 +205,7 @@ function memberDetailHtml(m: TeamMember, query: string): string {
     <div class="member-detail">
       <div class="member-detail-head">
         <button type="button" class="member-detail-jump" data-jump-species="${escapeHtml(m.speciesEn)}" data-jump-form="${escapeHtml(m.form ?? '')}" aria-label="查看${escapeHtml(memberDisplayName(m))}的图鉴">
-          ${m.sprite ? `<img class="member-detail-sprite" src="${escapeHtml(m.sprite)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer">` : ''}
+          ${memberSpriteHtml(m, 'member-detail-sprite')}
           <strong>${highlight(memberDisplayName(m), query)}</strong>
         </button>
         ${m.isMega ? '<span class="mega-tag">超级进化</span>' : ''}
@@ -237,7 +262,7 @@ function teamCardHtml(
       <div class="team-members">
         ${team.members
           .map(
-            (m) => `<button type="button" class="member-chip" data-jump-species="${escapeHtml(m.speciesEn)}" data-jump-form="${escapeHtml(m.form ?? '')}" aria-label="查看${escapeHtml(memberDisplayName(m))}的图鉴">${m.sprite ? `<img class="member-sprite" src="${escapeHtml(m.sprite)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer">` : ''}<span class="member-name">${highlight(m.speciesZh, query)}</span>${m.form ? `<span class="member-form">${highlight(megaShortLabel(m.form), query)}</span>` : ''}</button>`,
+            (m) => `<button type="button" class="member-chip" data-jump-species="${escapeHtml(m.speciesEn)}" data-jump-form="${escapeHtml(m.form ?? '')}" aria-label="查看${escapeHtml(memberDisplayName(m))}的图鉴">${memberSpriteHtml(m, 'member-sprite')}</button>`,
           )
           .join('')}
       </div>
@@ -481,7 +506,6 @@ export function mountTeams(el: HTMLElement): void {
           </div>
         </div>
         <button type="button" class="teams-upload"><span class="teams-upload-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4"/><path d="M12 4L7 9"/><path d="M12 4l5 5"/><path d="M4 20h16"/></svg></span><span class="teams-upload-text"><span class="teams-upload-title">上传我的队伍</span><span class="teams-upload-sub">逐只填写或粘贴配置，公开发布</span></span><svg class="teams-upload-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
-        <button type="button" class="teams-upload" data-my-teams><span class="teams-upload-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/></svg></span><span class="teams-upload-text"><span class="teams-upload-title">我的配队</span><span class="teams-upload-sub">本机保存，最多 16 支</span></span><svg class="teams-upload-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
         ${!seedOk ? '<p class="teams-warn">种子数据加载失败，仅显示玩家上传的队伍。请检查网络后刷新重试。</p>' : ''}
         <div class="teams-status-wrap">
           <button type="button" class="teams-status-toggle" data-status-toggle aria-expanded="${statusOpen ? 'true' : 'false'}">来源明细${updated ? ` · 更新于 ${updated}` : ''} ${statusOpen ? '▴' : '▾'}</button>
@@ -532,12 +556,6 @@ export function mountTeams(el: HTMLElement): void {
       mountUpload(el, {
         onDone: () => mountTeams(el),
         onCancel: () => mountTeams(el),
-      })
-    })
-
-    el.querySelector('[data-my-teams]')?.addEventListener('click', () => {
-      mountMyTeams(el, {
-        onBack: () => mountTeams(el),
       })
     })
 
@@ -615,6 +633,8 @@ export function mountTeams(el: HTMLElement): void {
             ? `<button type="button" class="teams-more" data-show-more>显示更多（还剩 ${filtered.length - visibleCount} 支）</button>`
             : '')
     bindListEvents()
+    // 无种子立绘的成员（如玩家上传的旧队伍、立绘表里没有的形态）按需补图。
+    void fillPendingTeamSprites(el)
   }
 
   const bindListEvents = () => {
@@ -638,7 +658,7 @@ export function mountTeams(el: HTMLElement): void {
           speciesSlug: target.speciesSlug,
           formKey: target.formKey,
           from: 'teams',
-          returnTo: { teamId, expanded: expandedId === teamId },
+          returnTo: { teamId, expanded: expandedId === teamId, scrollY: window.scrollY },
         })
         navigateTo('#/dex')
       })
@@ -708,23 +728,44 @@ export function mountTeams(el: HTMLElement): void {
       if (!isCurrentMount()) return
       allTeams = teams
       seedOk = status.source !== 'unavailable'
-      render()
-      // 从图鉴详情页返回：回到刚才那支队伍的位置（分页不够就多展开几页，
-      // 展开状态也恢复），不要回到列表顶部。
+      // 从图鉴详情页返回：先消费回跳信息、把分页展开到目标队伍，
+      // 再一次渲染（之前是 render 后再 renderListOnly，同一批卡片建两遍，
+      // 返回时主线程多堵一次）。展开状态也恢复，不要回到列表顶部。
       const ret = consumeTeamsReturn()
+      let retIdx = -1
       if (ret) {
-        const filtered = sortTeams(allTeams.filter(applyFilters), sortKey)
-        const idx = filtered.findIndex((t) => t.id === ret.teamId)
-        if (idx >= 0) {
-          visibleCount = Math.max(visibleCount, Math.ceil((idx + 1) / PAGE_SIZE) * PAGE_SIZE)
+        const { filtered } = prepareList()
+        retIdx = filtered.findIndex((t) => t.id === ret.teamId)
+        if (retIdx >= 0) {
+          visibleCount = Math.max(visibleCount, Math.ceil((retIdx + 1) / PAGE_SIZE) * PAGE_SIZE)
           if (ret.expanded) expandedId = ret.teamId
-          renderListOnly()
-          requestAnimationFrame(() => {
-            el
-              .querySelector(`[data-team-id="${CSS.escape(ret.teamId)}"]`)
-              ?.scrollIntoView({ block: 'center' })
-          })
         }
+      }
+      render()
+      // render 只建页面骨架，列表无图成员的补图原来由 renderListOnly 做，
+      // 这里同样补一次（不重复建卡片）。
+      void fillPendingTeamSprites(el)
+      if (ret && retIdx >= 0) {
+        // 精确恢复跳走时的 scrollY（不是居中到卡片）。屏外卡片的
+        // content-visibility 估算高度会在渲染后变成真实高度，scrollHeight
+        // 变化时重定位，直到连续两帧稳定（最多 40 帧，避免无限循环）。
+        const y = ret.scrollY
+        let lastH = -1
+        let stable = 0
+        let frames = 0
+        const tick = () => {
+          if (!isCurrentMount()) return
+          frames++
+          const h = document.documentElement.scrollHeight
+          if (h === lastH) stable++
+          else {
+            stable = 0
+            lastH = h
+          }
+          window.scrollTo(0, y)
+          if (stable < 2 && frames < 40) requestAnimationFrame(tick)
+        }
+        requestAnimationFrame(tick)
       }
     } catch {
       // 已切走：别碰页面。
