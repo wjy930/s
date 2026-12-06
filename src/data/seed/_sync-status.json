@@ -1,24 +1,24 @@
 {
-  "generatedAt": "2026-12-05T14:37:41.490Z",
+  "generatedAt": "2026-12-06T00:40:54.497Z",
   "season": "M9",
   "regulation": "M-D",
   "status": "partial",
   "sources": {
     "metapulse": {
-      "teams": 9,
+      "teams": 8,
       "failures": []
     },
     "poch": {
-      "teams": 428,
+      "teams": 432,
       "rawEntries": 665,
-      "deduped": 12,
+      "deduped": 8,
       "rosterOnlySkipped": 225,
       "failures": []
     },
     "pokemonchamp": {
-      "teams": 275,
+      "teams": 277,
       "pages": 13,
-      "ids": 290,
+      "ids": 292,
       "failures": [
         "16：赛制未公布（站内标注待核验），跳过",
         "14：赛制未公布（站内标注待核验），跳过",
@@ -30,17 +30,17 @@
         "8：赛制未公布（站内标注待核验），跳过",
         "7：赛制未公布（站内标注待核验），跳过",
         "6：赛制未公布（站内标注待核验），跳过",
-        "4：赛制未公布（站内标注待核验），跳过",
         "5：赛制未公布（站内标注待核验），跳过",
+        "4：赛制未公布（站内标注待核验），跳过",
         "3：赛制未公布（站内标注待核验），跳过",
         "2：赛制未公布（站内标注待核验），跳过",
         "1：赛制未公布（站内标注待核验），跳过"
       ]
     },
     "pokefeed": {
-      "teams": 321,
+      "teams": 324,
       "byRegulation": {
-        "M-D": 24,
+        "M-D": 27,
         "M-C": 208,
         "M-B": 89
       },
@@ -48,16 +48,16 @@
     }
   },
   "deduped": {
-    "mergedRaw": 1033,
+    "mergedRaw": 1041,
     "byRentalCode": 3,
-    "byConfig": 15
+    "byConfig": 14
   },
   "droppedNoPoints": {
-    "total": 495,
+    "total": 504,
     "bySource": {
-      "poch": 418,
-      "pokemonchamp": 38,
-      "pokefeed": 39
+      "poch": 423,
+      "pokemonchamp": 39,
+      "pokefeed": 42
     }
   },
   "droppedIllegal": {
@@ -70,7 +70,7 @@
   "invalidPointsMembers": {
     "metapulse": 0,
     "poch": 0,
-    "pokemonchamp": 91,
+    "pokemonchamp": 97,
     "pokefeed": null
   },
   "zhUnmapped": {
