@@ -144,7 +144,7 @@ def main() -> int:
     print("versionCode:", attrs.get("versionCode"))
     print("versionName:", attrs.get("versionName"))
     assert attrs.get("package") == "com.mark.pokemonchampions", "package mismatch"
-    assert attrs.get("versionCode") == 29, "versionCode mismatch"
+    assert attrs.get("versionCode") == 30, "versionCode mismatch"
     assert attrs.get("versionName") == "1.2.5", "versionName mismatch"
 
     names = z.namelist()
