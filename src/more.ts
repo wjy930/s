@@ -30,6 +30,13 @@ import {
   saveAuthorMessage,
 } from './lib/author-message'
 import { getThemePreference, setThemePreference, type ThemePreference } from './lib/theme'
+import {
+  distributionCounts,
+  distributionStatus,
+  distributionStatusLabel,
+  formatDistRange,
+  groupedDistributions,
+} from './lib/distributions'
 
 function esc(s: string): string {
   return s
@@ -73,6 +80,7 @@ export function openMoreSheet(): void {
       </div>
       <button type="button" class="sheet-item" data-action="donate">打赏作者</button>
       <button type="button" class="sheet-item" data-action="feedback">留言板</button>
+      <button type="button" class="sheet-item" data-action="distributions">官方配信</button>
       <button type="button" class="sheet-item" data-action="tutorial">使用教程</button>
       <button type="button" class="sheet-item" data-action="changelog">更新公告</button>
       <button type="button" class="sheet-item" data-action="author">${isAuthorUnlocked() ? '作者身份 · 已验证' : '作者验证'}</button>
@@ -95,6 +103,7 @@ export function openMoreSheet(): void {
       const action = btn.dataset.action
       if (action === 'donate') openDonateModal()
       else if (action === 'feedback') navigateTo('#/feedback')
+      else if (action === 'distributions') navigateTo('#/distributions')
       else if (action === 'tutorial') openTutorialModal()
       else if (action === 'changelog') openChangelogModal()
       else if (action === 'author') openAuthorVerifyModal()
@@ -377,6 +386,48 @@ export function mountAbout(el: HTMLElement): void {
   el.querySelector('#aboutDonate')?.addEventListener('click', openDonateModal)
   el.querySelector('#aboutFeedback')?.addEventListener('click', () => navigateTo('#/feedback'))
   renderAuthorMessageSection(el)
+}
+
+/**
+ * 官方配信页（#/distributions，v1.2.3）：各游戏官方配信整理。
+ * 按游戏分组，每组内按开始日期倒序（最新的在前，开始日期未知的排最后）。
+ * 状态按当日日期实时算：已结束的整行灰字 +「已结束」，其余正常黑色。
+ * 数据是内置静态文件，不走服务器；日期均已核实。
+ */
+export function mountDistributions(el: HTMLElement): void {
+  const groups = groupedDistributions()
+  const counts = distributionCounts()
+  el.innerHTML = `
+    <section class="card">
+      <h2>官方配信</h2>
+      <p>${counts.active} 个进行中 · ${counts.expired} 个已结束</p>
+    </section>
+    ${groups
+      .map((g) => {
+        const active = g.items.filter((d) => distributionStatus(d) !== 'expired').length
+        const expired = g.items.length - active
+        return `
+        <section class="card dist-group">
+          <h2>${esc(g.game.name)} <span class="dist-group-count">${active} 进行中 · ${expired} 已结束</span></h2>
+          ${g.items
+            .map((d) => {
+              const status = distributionStatus(d)
+              const isExpired = status === 'expired'
+              return `
+              <div class="dist-row${isExpired ? ' dist-expired' : ''}">
+                <div class="dist-row-head">
+                  <span class="dist-name">${esc(d.name)}</span>
+                  <span class="dist-status">${distributionStatusLabel(status)}</span>
+                </div>
+                <div class="dist-meta">${esc(d.method)}${d.code ? `：<code>${esc(d.code)}</code>` : ''} · <span class="dist-dates">${esc(formatDistRange(d))}</span></div>
+                ${d.note ? `<div class="dist-note">${esc(d.note)}</div>` : ''}
+              </div>`
+            })
+            .join('')}
+        </section>`
+      })
+      .join('')}
+  `
 }
 
 /**

@@ -26,13 +26,16 @@
  * 就会在新 SW 激活时被清掉、重新拉新壳；写死 'v1' 会导致已安装的
  * PWA 永远停在旧版（v1.0.6→v1.0.10 的教训）。图片缓存 pca-img-v1
  * 不跟版本走，图鉴图片跨版本保留。 */
-const CACHE_VERSION = 'v1.2.2'
+const CACHE_VERSION = 'v1.2.3'
 const CACHE_NAME = `pca-shell-${CACHE_VERSION}`
 const IMG_CACHE_NAME = 'pca-img-v1'
 /* 运行时队伍数据缓存（v1.1.10，见 src/lib/remote-data.ts）：不跟 App 版本
  * 走，换版时 activate 白名单里留着它，数据不丢、不用重新拉。 */
 const DATA_CACHE_NAME = 'pca-data-v1'
-const IMG_CACHE_MAX_ENTRIES = 1200
+/* 图片缓存上限（v1.2.3 由 1200 提到 3000）：全量原画预取要存 1025 只
+ * 官方原画（约 100MB）+ 队伍立绘/像素图/道具图；上限太小会按 FIFO
+ * 把原画挤出去，全量缓存就永远完不成。 */
+const IMG_CACHE_MAX_ENTRIES = 3000
 
 const SHELL_URLS = [
   './',
@@ -163,14 +166,29 @@ function isSpriteImageRequest(url) {
   )
 }
 
-/** cors 拉一张精灵图；网络抛错时返回 504 空响应（不 reject）。 */
+/** cors 拉一张精灵图；网络抛错时返回 504 空响应（不 reject）。
+ * 带 30s 超时：jsDelivr 国内间歇性卡住时不等它无限挂起，快速失败、
+ * 让页面 img 走重试（带退避）或换域名重试。30s 是折中：慢网下一张
+ * 118KB 原画也要十几秒，超时太短会把“慢”误判成“失败”、反而全灭
+ * （12s 实测在慢中继下全灭，改 30s）。 */
 async function fetchSprite(url) {
   try {
-    return await fetch(url.toString(), { mode: 'cors', credentials: 'omit' })
+    return await fetch(url.toString(), {
+      mode: 'cors',
+      credentials: 'omit',
+      signal: AbortSignal.timeout(30000),
+    })
   } catch {
     return new Response('', { status: 504, statusText: 'Gateway Timeout' })
   }
 }
+
+/**
+ * 进行中的精灵图请求去重（v1.2.3）：同一张图并发请求时只发一次网络，
+ * 其余等待者共用这一次的结果（各拿一个克隆）。
+ * 根因：网格 135 张图 + 全量预取同时拉同一张原画时，两个请求都
+ * cache-miss、都走网络，白白占满浏览器每域名并发、还互相拖慢。
+ */
 
 /** 图片缓存修整：超上限时删最旧的（先进先出近似），失败静默。 */
 function trimImgCache(cache) {
@@ -189,18 +207,35 @@ function trimImgCache(cache) {
     .catch(() => {})
 }
 
+const inflightSprites = new Map()
+
 /**
  * 图鉴图片 cache-first：
  * 命中缓存直接返回；未命中走网络，200 才写缓存；jsDelivr 403 时换域名重试一次。
  * Pikalytics 立绘：请求本身是 no-cors，直接透传原请求；opaque 响应
  * （status 0）也可作为图片使用、直接缓存。不要用 cors 重拉——实测
  * SW 内 cors 拉 Pikalytics 会抛错（中继环境下返回 504，图全灭）。
+ * 同 URL 并发时只发一次网络（inflightSprites 去重），各等待者拿克隆。
  */
 async function handleSpriteImage(request) {
   const cache = await caches.open(IMG_CACHE_NAME)
   const cached = await cache.match(request)
   if (cached) return cached
 
+  const key = request.url
+  let p = inflightSprites.get(key)
+  if (!p) {
+    p = fetchSpriteAndCache(request, cache).finally(() => {
+      if (inflightSprites.get(key) === p) inflightSprites.delete(key)
+    })
+    inflightSprites.set(key, p)
+  }
+  const res = await p
+  return res.clone()
+}
+
+/** 拉一张精灵图并在 200/opaque 时写缓存（供 handleSpriteImage 去重包装调用）。 */
+async function fetchSpriteAndCache(request, cache) {
   const url = new URL(request.url)
   if (url.hostname === 'cdn.pikalytics.com') {
     let res
@@ -232,7 +267,7 @@ async function handleSpriteImage(request) {
       const altRes = await fetch(altUrl.toString(), {
         mode: 'cors',
         credentials: 'omit',
-        signal: AbortSignal.timeout(8000),
+        signal: AbortSignal.timeout(15000),
       })
       if (altRes.ok) {
         cache.put(request, altRes.clone()).catch(() => {})

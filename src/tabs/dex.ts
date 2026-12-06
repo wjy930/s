@@ -16,6 +16,7 @@ import { bindComposingSearch } from '../lib/composition'
 import type { Team } from '../lib/types'
 import {
   displayAbilityName,
+  dexArtworkUrl,
   fillSpeciesZhNames,
   getAbilityDetail,
   getAllSpecies,
@@ -56,43 +57,22 @@ function esc(s: string): string {
     .replace(/"/g, '&quot;')
 }
 
-/**
- * 网格图片回落（供 img 内联 onerror 调用，挂在 window 上）：
- * 官方原画 475px → 96px 经典精灵图（jsDelivr 偶发 403 时兜底）→ 隐藏。
- * data-stage 记当前处在哪一级，避免循环。
- */
-;(window as unknown as { __dexImgFallback: (img: HTMLImageElement) => void }).__dexImgFallback =
-  function (img: HTMLImageElement): void {
-    const stage = img.dataset.stage ?? '0'
-    if (stage === '0' && img.dataset.full) {
-      img.dataset.stage = '1'
-      img.src = img.dataset.full
-    } else {
-      img.onerror = null
-      img.style.display = 'none'
-    }
-  }
+import {
+  installDexImgFallbacks,
+  resetDexGridRetry,
+  retryDexGridPlaceholderForArtwork,
+} from '../lib/dex-images'
+import {
+  prioritizeDexArtworkPrefetch,
+  startDexArtworkPrefetch,
+} from '../lib/dex-prefetch'
 
 /**
- * 详情大图回落（供 img 内联 onerror 调用，挂在 window 上）：
- * 官方原画 475px → 96px 经典精灵图（data-full；与原画相同时调用方不设
- * 该属性，第一次失败就直接进占位）→ 隐藏图片并显示「暂无图片」占位。
- * 网格图用 __dexImgFallback（只隐藏），详情大图要留占位不留破图图标。
+ * 网格 / 详情图片回落共用同一套（src/lib/dex-images.ts）：
+ * 原画 → 失败重试 2 次（退避）→ 像素图 → 失败重试 1 次 →「暂无图片」占位，
+ * 占位滚回视野时重新尝试原画。网格坚持用官方原画，像素图只做兜底。
  */
-;(window as unknown as { __dexDetailImgFallback: (img: HTMLImageElement) => void }).__dexDetailImgFallback =
-  function (img: HTMLImageElement): void {
-    const stage = img.dataset.stage ?? '0'
-    if (stage === '0' && img.dataset.full) {
-      img.dataset.stage = '1'
-      img.src = img.dataset.full
-    } else {
-      img.onerror = null
-      const placeholder = document.createElement('div')
-      placeholder.className = 'dex-no-art'
-      placeholder.textContent = '暂无图片'
-      img.replaceWith(placeholder)
-    }
-  }
+installDexImgFallbacks()
 
 /**
  * 属性徽标：统一用参考图样式的圆角药丸（typePillHtml，reference-data.ts），
@@ -306,6 +286,7 @@ export function mountDex(el: HTMLElement): void {
       <div class="dex-quick" id="dexQuick"${quickOpen ? '' : ' hidden'}>
         ${QUICK_NAMES.map((n) => `<button type="button" data-quick="${esc(n)}">${esc(n)}</button>`).join('')}
       </div>
+      <div id="dexCacheStatus" class="dex-cache-status" hidden></div>
       </div>
     </section>
     <div id="dexBody" style="margin-top:12px"></div>
@@ -520,6 +501,8 @@ export function mountDex(el: HTMLElement): void {
       const kb = b.displayNo ?? b.id
       return gridOrder === 'asc' ? ka - kb : kb - ka
     })
+    // 重渲染前断开失败占位观察器（旧占位随 innerHTML 一起销毁）。
+    resetDexGridRetry()
     body.innerHTML = `
       <div class="dex-grid-bar">
         <span>${esc(gridTitle)} · ${sorted.length} 只</span>
@@ -530,7 +513,7 @@ export function mountDex(el: HTMLElement): void {
           .map(
             (s, i) => `
           <button type="button" class="dex-cell" data-id="${s.id}">
-            <img src="${s.sprite}" data-full="${s.spriteFull ?? ''}" alt="${esc(s.nameZh ?? s.nameEn)}" loading="${i < 18 ? 'eager' : 'lazy'}"${i < 18 ? ' fetchpriority="high"' : ''} decoding="async" onerror="window.__dexImgFallback(this)">
+            <img src="${s.sprite}" data-artwork="${s.sprite}" data-full="${s.spriteFull ?? ''}" alt="${esc(s.nameZh ?? s.nameEn)}" loading="${i < 18 ? 'eager' : 'lazy'}"${i < 18 ? ' fetchpriority="high"' : ''} decoding="async" onerror="window.__dexImgFallback(this)">
             <div class="dex-cell-id">No.${s.displayNo ?? s.id}</div>
             <div class="dex-cell-name">${esc(s.nameZh ?? s.nameEn)}</div>
             <div class="dex-cell-en">${esc(s.nameEn)}</div>
@@ -553,20 +536,9 @@ export function mountDex(el: HTMLElement): void {
         void openDetail(Number(btn.dataset.id))
       })
     })
-    // 空闲时预热下一屏原画进 SW 缓存：往下滚时秒出；只在浏览器空闲时跑，
-    // 不抢首屏带宽（requestIdleCallback 不可用时 1.5s 后跑一次）。
-    const prefetch = () => {
-      const next = sorted.slice(18, 36)
-      next.forEach((s) => {
-        if (!s.sprite) return
-        void fetch(s.sprite, { mode: 'cors', credentials: 'omit' }).catch(() => {})
-      })
-    }
-    if (typeof requestIdleCallback === 'function') {
-      requestIdleCallback(prefetch, { timeout: 4000 })
-    } else {
-      window.setTimeout(prefetch, 1500)
-    }
+    // 全量原画预取（v1.2.3）：后台渐进式缓存全部 1025 只原画；当前世代优先，
+    // 滚到哪基本都已缓存、直接从本地出。旧的“只预热下 18 张”已并入全量引擎。
+    prioritizeDexArtworkPrefetch(sorted.map((s) => s.id))
     // 从详情页返回时回到刚才滑到的位置（只恢复一次；初次进网格无待恢复值）。
     restoreDexScroll('grid')
   }
@@ -729,7 +701,7 @@ export function mountDex(el: HTMLElement): void {
     body.innerHTML = `
       <div class="card dex-detail-art">
         <div class="dex-detail-top">
-          ${artSrc ? `<img src="${artSrc}" decoding="async" onerror="window.__dexDetailImgFallback(this)"${fallbackAttr} alt="${esc(detail.nameZh ?? detail.nameEn)}${form.isMega ? '（超级进化）' : ''}">` : '<div class="dex-no-art">暂无图片</div>'}
+          ${artSrc ? `<img src="${artSrc}" data-artwork="${artSrc}" decoding="async" onerror="window.__dexDetailImgFallback(this)"${fallbackAttr} alt="${esc(detail.nameZh ?? detail.nameEn)}${form.isMega ? '（超级进化）' : ''}">` : '<div class="dex-no-art">暂无图片</div>'}
           <div class="dex-detail-info">
             <h2>No.${detail.id} ${esc(detail.nameZh ?? detail.nameEn)}${megaBadge}</h2>
             <p>${esc(detail.nameEn)}${detail.genusZh ? ` · ${esc(detail.genusZh)}` : ''}</p>
@@ -1729,40 +1701,25 @@ export function mountDex(el: HTMLElement): void {
     await openDetail(item.id)
   }
 
-  /** 第一世代首屏原画空闲预取（v1.1.10 任务 F）：世代目录出来后、用户点进
-   * 第一世代之前，把首屏 18 张原画先下到 SW 图片缓存里。点进去时首屏
-   * 不用再等网络逐张下（6× 节流实测首屏 18 张约 1.8s → 约 0.2s）。
-   * 只预取第一世代（目录首行、最常点的入口）；有跳详情时不预取，
-   * 免得跟详情的图抢带宽。走 preloadImage（SW 缓存优先，已缓存的不再
-   * 发请求）；空闲时跑，不抢首屏渲染与搜索的带宽。约 18×118KB，
-   * 只在联网且不是 2G 慢网时跑。 */
-  function prefetchGen1FirstScreen(): void {
-    try {
-      if (typeof navigator !== 'undefined' && navigator.onLine === false) return
-      const conn = (navigator as Navigator & { connection?: { effectiveType?: string } }).connection
-      if (conn && (conn.effectiveType === 'slow-2g' || conn.effectiveType === '2g')) return
-    } catch {
-      /* 读不到网络状态时继续 */
-    }
-    const run = async () => {
-      try {
-        const list = await getGenerationSpeciesList(1)
-        for (const s of list.slice(0, 18)) {
-          void preloadImage(s.sprite)
-        }
-      } catch {
-        /* 预取失败静默：网格照常加载 */
-      }
-    }
-    if (typeof requestIdleCallback === 'function') {
-      requestIdleCallback(() => void run(), { timeout: 3000 })
-    } else {
-      window.setTimeout(() => void run(), 1200)
-    }
-  }
-
   // 每次挂载都从世代目录开始（不恢复上次浏览的世代）；队伍页队员 /
   // 使用率页跳过来时直接打开该宝可梦的详情页（带形态提示），悬浮按钮为
+  // 全量原画预取（v1.2.3）：进图鉴页后后台渐进式缓存全部 1025 只原画，
+  // 优先当前世代；缓存完后任意世代的图都从本地出，断网也能看。
+  // 旧的 prefetchGen1FirstScreen（只预取第一世代首屏 18 张）已并入全量引擎。
+  const cacheStatusEl = el.querySelector('#dexCacheStatus') as HTMLElement | null
+  const updateCacheStatus = (done: number, total: number): void => {
+    if (!cacheStatusEl) return
+    cacheStatusEl.hidden = false
+    cacheStatusEl.textContent = `图鉴缓存 ${done}/${total}`
+  }
+  startDexArtworkPrefetch([], updateCacheStatus)
+  // 某只原画缓存完后，当前页里该只的失败占位即时换回图。
+  const onArtworkCached = (e: Event): void => {
+    const id = (e as CustomEvent<{ id: number }>).detail?.id
+    if (!id) return
+    retryDexGridPlaceholderForArtwork(body, dexArtworkUrl(id))
+  }
+  window.addEventListener('dex-artwork-cached', onArtworkCached)
   // “← 返回队伍”/“← 返回使用率”。
   // 世代列表是静态的，立即渲染，不等种子中文名（之前等它导致
   // “正在加载世代列表…”久转）；中文名在后台补，补好就地更新。
@@ -1773,7 +1730,6 @@ export function mountDex(el: HTMLElement): void {
     // （旧代码是跳过来时只开详情、不渲染列表，详情一卡整个图鉴页就空了）。
     await renderGenerations()
     const jump = consumeDexJump()
-    if (!jump) prefetchGen1FirstScreen()
     if (jump) {
       activeJump = jump
       await openDetail(jump.speciesSlug, {

@@ -1014,6 +1014,22 @@
   font-size: 13px;
 }
 
+/* 网格格子里的无图占位：与格子图同尺寸（56×56），失败到底也不留空白格；
+   滚回视野时观察器会重新尝试原画（见 src/lib/dex-images.ts）。 */
+.dex-no-art.dex-cell-no-art {
+  width: 56px;
+  height: 56px;
+  margin: 0 auto;
+  font-size: 11px;
+}
+
+/* 图鉴原画缓存进度（v1.2.3 全量预取）：图鉴页角落一行小字，不加多余文字。 */
+.dex-cache-status {
+  margin-top: 8px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
 /* 基本资料板块。 */
 .dex-basics {
   display: grid;

@@ -770,3 +770,78 @@ a:focus-visible {
   font-weight: 700;
   color: var(--text);
 }
+
+/* ---------- 官方配信（v1.2.3） ---------- */
+
+.dist-group h2 {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.dist-group-count {
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.dist-row {
+  padding: 10px 0;
+  border-top: 1px solid var(--border);
+}
+
+.dist-row:first-of-type {
+  border-top: none;
+}
+
+.dist-row-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.dist-name {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--text);
+}
+
+.dist-status {
+  font-size: 12px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.dist-meta {
+  margin-top: 2px;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.dist-meta code {
+  font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text);
+}
+
+.dist-dates {
+  white-space: nowrap;
+}
+
+.dist-note {
+  margin-top: 2px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+/* 已过期：整行灰字。 */
+.dist-expired .dist-name,
+.dist-expired .dist-meta,
+.dist-expired .dist-meta code,
+.dist-expired .dist-note {
+  color: var(--muted);
+}

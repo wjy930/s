@@ -7,7 +7,7 @@ import { navigateTo } from './lib/router'
 import { loadSeedNames } from './lib/names'
 import { initTheme } from './lib/theme'
 import { checkForUpdate } from './lib/update'
-import { maybeShowChangelogModal, maybeShowAuthorMessageModal, mountAbout, openMoreSheet } from './more'
+import { maybeShowChangelogModal, maybeShowAuthorMessageModal, mountAbout, mountDistributions, openMoreSheet } from './more'
 import { mountTeams } from './tabs/teams'
 import { mountUsage } from './tabs/usage'
 import { mountDex } from './tabs/dex'
@@ -131,6 +131,15 @@ function render(): void {
     window.scrollTo({ top: 0 })
     return
   }
+  if (hash === 'distributions') {
+    document
+      .querySelectorAll<HTMLElement>('[data-tab]')
+      .forEach((el) => el.classList.remove('active'))
+    view.innerHTML = ''
+    mountDistributions(view)
+    window.scrollTo({ top: 0 })
+    return
+  }
   const id = tabFromHash()
   const tab = TABS.find((t) => t.id === id) ?? TABS[0]
   document
@@ -195,6 +204,7 @@ const APP_HASHES = new Set([
   '#/reference',
   '#/about',
   '#/feedback',
+  '#/distributions',
 ])
 window.addEventListener('popstate', () => {
   const hash = window.location.hash
