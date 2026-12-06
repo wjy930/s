@@ -26,9 +26,12 @@
  * 就会在新 SW 激活时被清掉、重新拉新壳；写死 'v1' 会导致已安装的
  * PWA 永远停在旧版（v1.0.6→v1.0.10 的教训）。图片缓存 pca-img-v1
  * 不跟版本走，图鉴图片跨版本保留。 */
-const CACHE_VERSION = 'v1.1.8'
+const CACHE_VERSION = 'v1.1.10'
 const CACHE_NAME = `pca-shell-${CACHE_VERSION}`
 const IMG_CACHE_NAME = 'pca-img-v1'
+/* 运行时队伍数据缓存（v1.1.10，见 src/lib/remote-data.ts）：不跟 App 版本
+ * 走，换版时 activate 白名单里留着它，数据不丢、不用重新拉。 */
+const DATA_CACHE_NAME = 'pca-data-v1'
 const IMG_CACHE_MAX_ENTRIES = 1200
 
 const SHELL_URLS = [
@@ -113,7 +116,10 @@ self.addEventListener('activate', (event) => {
       .then((keys) =>
         Promise.all(
           keys
-            .filter((key) => key !== CACHE_NAME && key !== IMG_CACHE_NAME)
+            .filter(
+              (key) =>
+                key !== CACHE_NAME && key !== IMG_CACHE_NAME && key !== DATA_CACHE_NAME,
+            )
             .map((key) => caches.delete(key)),
         ),
       )

@@ -46,6 +46,7 @@ import {
 } from '../lib/pokeapi'
 import { FALLBACK_CURRENT_SEASON, getCurrentSeason } from '../lib/season'
 import { loadSeedNames } from '../lib/names'
+import { bindComposingSearch } from '../lib/composition'
 import type { EffortPoints } from '../lib/types'
 
 function esc(s: string): string {
@@ -71,7 +72,7 @@ const STAT_LABELS: Array<[keyof EffortPoints, string]> = [
 const EMPTY_POINTS: EffortPoints = { hp: 0, atk: 0, def: 0, spa: 0, spd: 0, spe: 0 }
 
 /** 表单 key → Showdown 形态后缀（Tyranitar-Mega / Charizard-Mega-X …）。 */
-function formSuffix(formKey: string, speciesSlug: string): string {
+export function formSuffix(formKey: string, speciesSlug: string): string {
   const suffix = formKey.slice(speciesSlug.length)
   if (suffix === '-mega') return '-Mega'
   if (suffix === '-mega-x') return '-Mega-X'
@@ -81,12 +82,12 @@ function formSuffix(formKey: string, speciesSlug: string): string {
   return ''
 }
 
-function currentForm(detail: DexDetail | null, formKey: string): DexFormData | undefined {
+export function currentForm(detail: DexDetail | null, formKey: string): DexFormData | undefined {
   return detail?.forms.find((f) => f.key === formKey) ?? detail?.forms[0]
 }
 
 /** 该形态习得表去重后的招式（英文名）+ 中文名（核心表 / 已缓存的为准）。 */
-function learnsetMoves(form: DexFormData | undefined): Array<{ en: string; zh?: string }> {
+export function learnsetMoves(form: DexFormData | undefined): Array<{ en: string; zh?: string }> {
   if (!form) return []
   const seen = new Set<string>()
   const out: Array<{ en: string; zh?: string }> = []
@@ -104,7 +105,7 @@ function learnsetMoves(form: DexFormData | undefined): Array<{ en: string; zh?: 
 /* 宝可梦选择器（各面板共用）                                            */
 /* ------------------------------------------------------------------ */
 
-interface PickerState {
+export interface PickerState {
   detail: DexDetail | null
   formKey: string
   speciesSlug: string
@@ -122,18 +123,32 @@ interface PickerOptions {
   showItem: boolean
   showAbility: boolean
   moveSlots: number
+  /**
+   * 性格与特性可选填（我的配队用）：性格初始为空（不默认 Hardy），
+   * 性格/特性下拉框首项为“—”；不传时保持计算器原有行为（性格默认 Hardy，
+   * 特性默认首个），其它面板不受影响。
+   */
+  optionalNatureAbility?: boolean
   onChange: (state: PickerState) => void
 }
 
-function createPicker(host: HTMLElement, opts: PickerOptions): {
+export function createPicker(host: HTMLElement, opts: PickerOptions): {
   state: PickerState
   selectSpecies: (idOrName: string | number) => Promise<void>
+  /**
+   * 把已存成员写回选择器（我的配队打开编辑时用）：只改状态并重绘，
+   * 不触发 onChange（避免载入时反复保存）；species 需先经 selectSpecies
+   * 载入 detail，再调这个补填其余字段。
+   */
+  setMember: (patch: Partial<PickerState>) => void
+  /** 清空本槽位（选宝可梦、性格、道具、特性、点数、招式全清）。 */
+  clearSlot: () => void
 } {
   const state: PickerState = {
     detail: null,
     formKey: '',
     speciesSlug: '',
-    natureEn: 'Hardy',
+    natureEn: opts.optionalNatureAbility ? '' : 'Hardy',
     points: { ...EMPTY_POINTS },
     itemEn: '',
     abilityEn: '',
@@ -177,7 +192,7 @@ function createPicker(host: HTMLElement, opts: PickerOptions): {
     const moves = learnsetMoves(form)
     bodyEl.innerHTML = `
       <div class="calc-picker-head" style="margin-top:10px">
-        <img src="${form.sprite}" decoding="async" alt="${esc(detail.nameZh ?? detail.nameEn)}">
+        <img src="${form.sprite}" decoding="async" onerror="window.__dexImgFallback(this)"${form.spritePixel && form.spritePixel !== form.sprite ? ` data-full="${form.spritePixel}"` : ''} alt="${esc(detail.nameZh ?? detail.nameEn)}">
         <div>
           <div class="calc-picker-name">No.${detail.id} ${esc(detail.nameZh ?? detail.nameEn)}${form.isMega ? ' ★超级进化' : ''}</div>
           <div class="calc-picker-sub">${esc(detail.nameEn)} · ${form.types.map((t) => TYPE_ZH[t] ?? t).join(' / ')}</div>
@@ -198,6 +213,7 @@ function createPicker(host: HTMLElement, opts: PickerOptions): {
         opts.showNature
           ? `<div class="calc-field"><label>性格</label>
             <select class="calc-nature">
+              ${opts.optionalNatureAbility ? '<option value="">—</option>' : ''}
               ${NATURES.map(
                 (n) =>
                   `<option value="${n.en}" ${n.en === state.natureEn ? 'selected' : ''}>${esc(n.zh)} ${n.en}${n.plus ? `（+${STAT_LABELS.find(([k]) => k === n.plus)?.[1] ?? ''} −${STAT_LABELS.find(([k]) => k === n.minus)?.[1] ?? ''}）` : '（中性）'}</option>`,
@@ -233,6 +249,7 @@ function createPicker(host: HTMLElement, opts: PickerOptions): {
         opts.showAbility
           ? `<div class="calc-field"><label>特性</label>
             <select class="calc-ability">
+              ${opts.optionalNatureAbility ? '<option value="">—</option>' : ''}
               ${form.abilities
                 .map(
                   (a) =>
@@ -317,15 +334,17 @@ function createPicker(host: HTMLElement, opts: PickerOptions): {
       emit()
     })
     const moveFilter = bodyEl.querySelector('.calc-move-filter') as HTMLInputElement | null
-    moveFilter?.addEventListener('input', () => {
-      const q = moveFilter.value.trim().toLowerCase()
-      bodyEl.querySelectorAll<HTMLSelectElement>('.calc-move').forEach((sel) => {
-        sel.querySelectorAll<HTMLOptionElement>('option').forEach((opt) => {
-          if (!opt.value) return
-          opt.hidden = q !== '' && !opt.textContent?.toLowerCase().includes(q)
+    if (moveFilter) {
+      bindComposingSearch(moveFilter, (q) => {
+        const queryText = q.trim().toLowerCase()
+        bodyEl.querySelectorAll<HTMLSelectElement>('.calc-move').forEach((sel) => {
+          sel.querySelectorAll<HTMLOptionElement>('option').forEach((opt) => {
+            if (!opt.value) return
+            opt.hidden = queryText !== '' && !opt.textContent?.toLowerCase().includes(queryText)
+          })
         })
       })
-    })
+    }
     bodyEl.querySelectorAll<HTMLSelectElement>('.calc-move').forEach((sel) => {
       sel.addEventListener('change', () => {
         state.moves[Number(sel.dataset.slot)] = sel.value
@@ -397,7 +416,11 @@ function createPicker(host: HTMLElement, opts: PickerOptions): {
         typeof idOrName === 'number' ? detail.nameEn : String(idOrName),
       )
       state.formKey = detail.defaultFormKey
-      state.abilityEn = currentForm(detail, state.formKey)?.abilities[0]?.nameEn ?? ''
+      // 特性默认取首个（计算器原有行为）；可选填模式（我的配队）不清不填——
+      // 换宝可梦时特性回到未选，不把新形态的首个特性当成用户选的存下来。
+      state.abilityEn = opts.optionalNatureAbility
+        ? ''
+        : (currentForm(detail, state.formKey)?.abilities[0]?.nameEn ?? '')
       // 保留仍在新习得表里的招式，其余清除
       const legal = new Set(learnsetMoves(currentForm(detail, state.formKey)).map((m) => m.en))
       state.moves = prevMoves.map((m) => (m && legal.has(m) ? m : ''))
@@ -410,13 +433,15 @@ function createPicker(host: HTMLElement, opts: PickerOptions): {
 
   let suggestTimer: number | undefined
   let blurTimer: number | undefined
+  /** 当前正在搜的查询串（含组字中的拼音），见 src/lib/composition.ts。 */
+  let liveQuery = ''
 
   async function fetchSuggest(q: string): Promise<void> {
     try {
       // 先等种子中文名就绪再搜，否则全量名表还没并入、联想会漏中文名。
       await loadSeedNames()
       const results = await searchSpeciesCandidates(q, 8)
-      if (searchInput.value.trim() !== q) return
+      if (liveQuery !== q) return
       if (results.length === 0) {
         suggestBox.hidden = true
         suggestBox.innerHTML = ''
@@ -427,7 +452,7 @@ function createPicker(host: HTMLElement, opts: PickerOptions): {
         .map(
           (r) => `
             <button type="button" data-id="${r.id}">
-              <img src="${r.sprite}" alt="" loading="lazy" decoding="async">
+              <img src="${r.sprite}" alt="" loading="lazy" decoding="async" onerror="window.__dexImgFallback(this)">
               <span>${esc(r.nameZh ?? r.nameEn)}</span>
               <span class="calc-picker-sub">No.${r.id} · ${esc(r.nameEn)}</span>
             </button>`,
@@ -441,16 +466,17 @@ function createPicker(host: HTMLElement, opts: PickerOptions): {
     }
   }
 
-  searchInput.addEventListener('input', () => {
+  bindComposingSearch(searchInput, (q) => {
     window.clearTimeout(suggestTimer)
-    const q = searchInput.value.trim()
-    if (!q) {
+    const queryText = q.trim()
+    liveQuery = queryText
+    if (!queryText) {
       suggestBox.hidden = true
       suggestBox.innerHTML = ''
       return
     }
     suggestTimer = window.setTimeout(() => {
-      void fetchSuggest(q)
+      void fetchSuggest(queryText)
     }, 200)
   })
 
@@ -458,6 +484,7 @@ function createPicker(host: HTMLElement, opts: PickerOptions): {
     window.clearTimeout(blurTimer)
     const q = searchInput.value.trim()
     if (!q) return
+    liveQuery = q
     void fetchSuggest(q)
   })
 
@@ -503,8 +530,139 @@ function createPicker(host: HTMLElement, opts: PickerOptions): {
     })()
   })
 
+  function setMember(patch: Partial<PickerState>): void {
+    if (patch.detail !== undefined) state.detail = patch.detail
+    if (patch.formKey !== undefined) state.formKey = patch.formKey
+    if (patch.speciesSlug !== undefined) state.speciesSlug = patch.speciesSlug
+    if (patch.natureEn !== undefined) state.natureEn = patch.natureEn
+    if (patch.points !== undefined) state.points = { ...patch.points }
+    if (patch.itemEn !== undefined) state.itemEn = patch.itemEn
+    if (patch.abilityEn !== undefined) state.abilityEn = patch.abilityEn
+    if (patch.moves !== undefined) {
+      const next = patch.moves.slice(0, opts.moveSlots)
+      while (next.length < opts.moveSlots) next.push('')
+      state.moves = next
+    }
+    renderBody()
+  }
+
+  function clearSlot(): void {
+    state.detail = null
+    state.formKey = ''
+    state.speciesSlug = ''
+    state.natureEn = opts.optionalNatureAbility ? '' : 'Hardy'
+    state.points = { ...EMPTY_POINTS }
+    state.itemEn = ''
+    state.abilityEn = ''
+    state.moves = Array.from({ length: opts.moveSlots }, () => '')
+    renderBody()
+  }
+
   renderBody()
-  return { state, selectSpecies }
+  return { state, selectSpecies, setMember, clearSlot }
+}
+
+/** 队伍覆盖计算（打击面/联防）：盲点面板与队伍编辑共用；我的配队编辑器也复用同一套。
+ * 从 mountCalculator 里移到模块级（只依赖模块级导入），行为不变。 */
+export function gatherCoverageInput(pickers: Array<ReturnType<typeof createPicker>>): {
+  members: CoverageMember[]
+  pickedMoves: Array<{ memberIdx: number; moveEn: string }>
+} {
+  const members: CoverageMember[] = []
+  // 每只成员已选招式的英文展示名（按成员下标记，防重名成员串位）
+  const pickedMoves: Array<{ memberIdx: number; moveEn: string }> = []
+  for (const p of pickers) {
+    const form = currentForm(p.state.detail, p.state.formKey)
+    if (p.state.detail && form) {
+      const memberIdx = members.length
+      members.push({ nameZh: p.state.detail.nameZh ?? p.state.detail.nameEn, types: form.types })
+      for (const mv of p.state.moves) {
+        if (mv) pickedMoves.push({ memberIdx, moveEn: mv })
+      }
+    }
+  }
+  return { members, pickedMoves }
+}
+
+/** 覆盖计算 + 渲染 HTML（打击面/联防两张表，共用同一套公式与文案；
+ * 盲点面板与队伍编辑的实时覆盖块都走这里；isCurrent 变旧时返回 null）。 */
+export async function buildCoverageHtml(
+  input: {
+    members: CoverageMember[]
+    pickedMoves: Array<{ memberIdx: number; moveEn: string }>
+  },
+  isCurrent: () => boolean,
+): Promise<string | null> {
+  const { members, pickedMoves } = input
+  if (members.length === 0) {
+    return '<p class="calc-note">先在上方加入至少一只宝可梦。</p>'
+  }
+  // 防守端（联防）：同步算，不依赖招式
+  const rows = teamCoverage(members).sort((x, y) => y.maxMult - x.maxMult)
+  const quad = rows.filter((r) => r.maxMult >= 4)
+  const allWeak = rows.filter((r) => r.allWeak)
+  // 进攻端（打击面）：招式属性要查招式详情（带缓存），失败的招式跳过
+  const offenseMembers: OffenseMember[] = members.map((m) => ({ nameZh: m.nameZh, moves: [] }))
+  if (pickedMoves.length > 0) {
+    const resolved = await Promise.all(
+      pickedMoves.map(async (pm) => {
+        try {
+          const d = await getMoveDetail(pm.moveEn)
+          return { memberIdx: pm.memberIdx, type: d.type, label: d.nameZh ?? d.nameEn }
+        } catch {
+          return null
+        }
+      }),
+    )
+    for (const r of resolved) {
+      if (r) offenseMembers[r.memberIdx]?.moves.push({ type: r.type, label: r.label })
+    }
+  }
+  if (!isCurrent()) return null // 已有更新的渲染，丢弃本次结果
+  const offRows = teamOffense(offenseMembers).sort((x, y) => y.maxMult - x.maxMult)
+  const holes = offRows.filter((r) => r.maxMult <= 1)
+  const hasMoves = pickedMoves.length > 0
+  return `
+    <h3 class="calc-cov-title">打击面（进攻端）</h3>
+    ${
+      !hasMoves
+        ? '<p class="calc-note">先给队伍成员选招式，才能算打击面。</p>'
+        : `
+    ${holes.length > 0 ? `<div class="calc-result"><strong>打击漏洞：</strong>以下属性队伍打不出克制（最高只有 ×1 及以下）：${holes.map((r) => TYPE_ZH[r.defType] ?? r.defType).join('、')}。请补相应属性的招式。</div>` : '<div class="calc-result">全属性都能打出克制，打击面没有漏洞。</div>'}
+    <table class="calc-coverage-table">
+      <thead><tr><th>防守属性</th><th style="text-align:center">最高倍率</th><th>打出该倍率的招式</th></tr></thead>
+      <tbody>
+        ${offRows
+          .map(
+            (r) => `
+          <tr class="${r.maxMult <= 1 ? 'hole' : ''}">
+            <td>${typePillHtml(r.defType)}</td>
+            <td class="mult">×${r.maxMult}</td>
+            <td>${r.bestMoves.length ? esc(r.bestMoves.join('、')) : '—'}</td>
+          </tr>`,
+          )
+          .join('')}
+      </tbody>
+    </table>`
+    }
+    <h3 class="calc-cov-title">联防（防守端）</h3>
+    ${quad.length > 0 ? `<div class="calc-result"><strong>最高 ×4！</strong> 以下攻击属性能对队内某只造成 4 倍伤害：${quad.map((r) => `${TYPE_ZH[r.attackType] ?? r.attackType}（${esc(r.worstMembers.join('、'))}）`).join('、')}。请优先补联防。</div>` : '<div class="calc-result">没有 ×4 弱点，联防底子不错。</div>'}
+    ${allWeak.length > 0 ? `<p class="calc-note" style="margin-top:8px">全队弱点（全员都被 ≥2 倍克制）：${allWeak.map((r) => TYPE_ZH[r.attackType] ?? r.attackType).join('、')}。</p>` : ''}
+    <table class="calc-coverage-table">
+      <thead><tr><th>攻击属性</th><th style="text-align:center">最高倍率</th><th>最怕的成员</th></tr></thead>
+      <tbody>
+        ${rows
+          .map(
+            (r) => `
+          <tr class="${r.maxMult >= 4 ? 'quad' : ''}">
+            <td>${typePillHtml(r.attackType)}</td>
+            <td class="mult">×${r.maxMult}</td>
+            <td>${esc(r.worstMembers.join('、'))}</td>
+          </tr>`,
+          )
+          .join('')}
+      </tbody>
+    </table>`
 }
 
 /* ------------------------------------------------------------------ */
@@ -919,106 +1077,6 @@ export function mountCalculator(el: HTMLElement): void {
   }
 
   /** 从一组选择器里取覆盖计算的输入：成员（属性）+ 每只已选招式。 */
-  function gatherCoverageInput(pickers: Array<ReturnType<typeof createPicker>>): {
-    members: CoverageMember[]
-    pickedMoves: Array<{ memberIdx: number; moveEn: string }>
-  } {
-    const members: CoverageMember[] = []
-    // 每只成员已选招式的英文展示名（按成员下标记，防重名成员串位）
-    const pickedMoves: Array<{ memberIdx: number; moveEn: string }> = []
-    for (const p of pickers) {
-      const form = currentForm(p.state.detail, p.state.formKey)
-      if (p.state.detail && form) {
-        const memberIdx = members.length
-        members.push({ nameZh: p.state.detail.nameZh ?? p.state.detail.nameEn, types: form.types })
-        for (const mv of p.state.moves) {
-          if (mv) pickedMoves.push({ memberIdx, moveEn: mv })
-        }
-      }
-    }
-    return { members, pickedMoves }
-  }
-
-  /** 覆盖计算 + 渲染 HTML（打击面/联防两张表，共用同一套公式与文案；
-   * 盲点面板与队伍编辑的实时覆盖块都走这里；isCurrent 变旧时返回 null）。 */
-  async function buildCoverageHtml(
-    input: {
-      members: CoverageMember[]
-      pickedMoves: Array<{ memberIdx: number; moveEn: string }>
-    },
-    isCurrent: () => boolean,
-  ): Promise<string | null> {
-    const { members, pickedMoves } = input
-    if (members.length === 0) {
-      return '<p class="calc-note">先在上方加入至少一只宝可梦。</p>'
-    }
-    // 防守端（联防）：同步算，不依赖招式
-    const rows = teamCoverage(members).sort((x, y) => y.maxMult - x.maxMult)
-    const quad = rows.filter((r) => r.maxMult >= 4)
-    const allWeak = rows.filter((r) => r.allWeak)
-    // 进攻端（打击面）：招式属性要查招式详情（带缓存），失败的招式跳过
-    const offenseMembers: OffenseMember[] = members.map((m) => ({ nameZh: m.nameZh, moves: [] }))
-    if (pickedMoves.length > 0) {
-      const resolved = await Promise.all(
-        pickedMoves.map(async (pm) => {
-          try {
-            const d = await getMoveDetail(pm.moveEn)
-            return { memberIdx: pm.memberIdx, type: d.type, label: d.nameZh ?? d.nameEn }
-          } catch {
-            return null
-          }
-        }),
-      )
-      for (const r of resolved) {
-        if (r) offenseMembers[r.memberIdx]?.moves.push({ type: r.type, label: r.label })
-      }
-    }
-    if (!isCurrent()) return null // 已有更新的渲染，丢弃本次结果
-    const offRows = teamOffense(offenseMembers).sort((x, y) => y.maxMult - x.maxMult)
-    const holes = offRows.filter((r) => r.maxMult <= 1)
-    const hasMoves = pickedMoves.length > 0
-    return `
-      <h3 class="calc-cov-title">打击面（进攻端）</h3>
-      ${
-        !hasMoves
-          ? '<p class="calc-note">先给队伍成员选招式，才能算打击面。</p>'
-          : `
-      ${holes.length > 0 ? `<div class="calc-result"><strong>打击漏洞：</strong>以下属性队伍打不出克制（最高只有 ×1 及以下）：${holes.map((r) => TYPE_ZH[r.defType] ?? r.defType).join('、')}。请补相应属性的招式。</div>` : '<div class="calc-result">全属性都能打出克制，打击面没有漏洞。</div>'}
-      <table class="calc-coverage-table">
-        <thead><tr><th>防守属性</th><th style="text-align:center">最高倍率</th><th>打出该倍率的招式</th></tr></thead>
-        <tbody>
-          ${offRows
-            .map(
-              (r) => `
-            <tr class="${r.maxMult <= 1 ? 'hole' : ''}">
-              <td>${typePillHtml(r.defType)}</td>
-              <td class="mult">×${r.maxMult}</td>
-              <td>${r.bestMoves.length ? esc(r.bestMoves.join('、')) : '—'}</td>
-            </tr>`,
-            )
-            .join('')}
-        </tbody>
-      </table>`
-      }
-      <h3 class="calc-cov-title">联防（防守端）</h3>
-      ${quad.length > 0 ? `<div class="calc-result"><strong>最高 ×4！</strong> 以下攻击属性能对队内某只造成 4 倍伤害：${quad.map((r) => `${TYPE_ZH[r.attackType] ?? r.attackType}（${esc(r.worstMembers.join('、'))}）`).join('、')}。请优先补联防。</div>` : '<div class="calc-result">没有 ×4 弱点，联防底子不错。</div>'}
-      ${allWeak.length > 0 ? `<p class="calc-note" style="margin-top:8px">全队弱点（全员都被 ≥2 倍克制）：${allWeak.map((r) => TYPE_ZH[r.attackType] ?? r.attackType).join('、')}。</p>` : ''}
-      <table class="calc-coverage-table">
-        <thead><tr><th>攻击属性</th><th style="text-align:center">最高倍率</th><th>最怕的成员</th></tr></thead>
-        <tbody>
-          ${rows
-            .map(
-              (r) => `
-            <tr class="${r.maxMult >= 4 ? 'quad' : ''}">
-              <td>${typePillHtml(r.attackType)}</td>
-              <td class="mult">×${r.maxMult}</td>
-              <td>${esc(r.worstMembers.join('、'))}</td>
-            </tr>`,
-            )
-            .join('')}
-        </tbody>
-      </table>`
-  }
 
   let covGen = 0
   async function renderCoverage(): Promise<void> {

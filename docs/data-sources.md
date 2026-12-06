@@ -526,3 +526,28 @@ missing-asset case (fallback glyph / CSS) since no icon exists.
   (c) the 18 OP.GG type SVGs (or hotlink them — they are CORS-open and
   cached for a year). Live-fetch championsbattledata + PokeAPI deltas only
   when online.
+
+---
+
+## 9. 运行时队伍数据（v1.1.10 起：数据同步不再发版）
+
+2026-12-06 实测（curl，`-H "Origin: capacitor://localhost"`）：
+
+| 拉取源 | 状态 | CORS | 缓存头 | 用途 |
+|---|---|---|---|---|
+| `raw.githubusercontent.com/wjy930/s/main/src/data/seed/...` | 200 | ✅ `access-control-allow-origin: *` | `max-age=300` | **主源**：5 分钟就新鲜 |
+| `cdn.jsdelivr.net/gh/wjy930/s@main/src/data/seed/...` | 200 | ✅ `access-control-allow-origin: *` | `max-age=604800, s-maxage=43200` | **备用**：边上缓存最长 12 小时，只当主源失败时用 |
+| CloudBase 静态托管（PWA 同源） | 200 | 回显请求 Origin（如 `capacitor://localhost`） | `max-age=300` | 未选用：自动同步要往静态托管传文件得另配腾讯云密钥，改动大；上面两个零新增凭证就能用 |
+
+机制（见 `src/lib/remote-data.ts`）：App 启动时在后台先拉 3KB 的
+`_sync-status.json` 比 `generatedAt`，没变就不下载整份 `teams.json`
+（1.3MB）；变了再下载并写进 Cache Storage（`pca-data-v1`，不跟 App
+版本走，`public/sw.js` 的 activate 白名单留着它），下次打开（或切回
+队伍页）即生效。`usage.json` 顺带一起。拉不到（离线/失败）就用包里
+带的种子兜底；写缓存前整份校验（队伍数组非空且每支都过 `isTeam`），
+不合格绝不覆盖旧数据。
+
+自动同步工作流（`.github/workflows/auto-sync.yml`）从此只推种子文件
+到 main，不升版本号、不打 tag、不建 Release、不触发 APK 构建——
+推到 main 即生效，用户不用更新 App。版本号只在真正改代码/功能时
+才升（人工发版）。

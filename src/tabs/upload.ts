@@ -146,15 +146,27 @@ function megaFromItemName(itemEn: string): boolean {
   return /ite( [XY])?$/i.test(itemEn) || /mega stone/i.test(itemEn)
 }
 
-/** 解析一段 Showdown 文本为草稿数组（不足 6 只或格式错误时返回错误）。 */
-export function parseShowdown(text: string): { drafts: MemberDraft[]; error?: string } {
+/**
+ * 解析一段 Showdown 文本为草稿数组（不足 6 只或格式错误时返回错误）。
+ * allowPartial（我的配队粘贴导入用）：接受 1–6 只，队伍不必填满；
+ * 上传路径不传，仍要求恰好 6 只。
+ */
+export function parseShowdown(
+  text: string,
+  opts?: { allowPartial?: boolean },
+): { drafts: MemberDraft[]; error?: string } {
   const blocks = text
     .split(/\n\s*\n/)
     .map((b) => b.trim())
     .filter(Boolean)
   if (blocks.length === 0) return { drafts: [], error: '请先粘贴队伍配置文本' }
-  if (blocks.length !== 6) {
-    return { drafts: [], error: `解析到 ${blocks.length} 只宝可梦，队伍需要恰好 6 只（每只之间空一行）` }
+  if (opts?.allowPartial ? blocks.length > 6 : blocks.length !== 6) {
+    return {
+      drafts: [],
+      error: opts?.allowPartial
+        ? `解析到 ${blocks.length} 只宝可梦，一支队伍最多 6 只（每只之间空一行）`
+        : `解析到 ${blocks.length} 只宝可梦，队伍需要恰好 6 只（每只之间空一行）`,
+    }
   }
   const drafts: MemberDraft[] = []
   for (const block of blocks) {

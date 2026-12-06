@@ -1,22 +1,38 @@
 {
-  "generatedAt": "2026-12-06T00:43:12.105Z",
+  "generatedAt": "2026-12-06T03:52:50.032Z",
   "resolved": 278,
   "total": 278,
   "missing": [],
   "champions": 269,
-  "pixelFallback": 9,
+  "artworkFallbackCount": 9,
+  "pixelFallback": 0,
   "usageResolved": 288,
-  "usageChampions": 278,
-  "usagePixelFallback": [
-    "farfetch-d",
+  "usageChampions": 277,
+  "usagePixelFallback": [],
+  "artworkFallback": [
+    "Garchomp|超级进化Z",
+    "Tatsugiri Stretchy|超级进化",
+    "Maushold|",
+    "Lucario|超级进化Z",
+    "Pawmot|",
+    "Tauros Paldea Aqua|",
+    "Absol|超级进化Z",
+    "Toxtricity Low Key|",
+    "Mr. Rime|"
+  ],
+  "usageArtworkFallback": [
+    "greninja-bond",
     "maushold-four",
     "mr-rime",
+    "pawmot",
     "porygon-z",
-    "sirfetch-d",
     "squawkabilly-yellow",
     "tauros-paldea-aqua",
     "tauros-paldea-blaze",
     "tauros-paldea-combat",
+    "thievul",
     "toxtricity-low-key"
-  ]
+  ],
+  "undersized": [],
+  "minPikaDim": 96
 }

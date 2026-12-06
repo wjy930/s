@@ -683,6 +683,11 @@ export interface DexFormData {
   abilities: DexAbility[]
   sprite: string
   shinySprite: string
+  /** 96px 经典像素图（front_default / front_shiny）：详情大图原画加载
+   * 失败时的回落目标（见 dex.ts __dexDetailImgFallback）；原画本身不
+   * 存在时 sprite/shinySprite 就是它，此时不重复回落。 */
+  spritePixel: string
+  shinySpritePixel: string
   hasShiny: boolean
   /** 该形态的习得表（主系列；调用方必须标注来源）。 */
   learnset: LearnsetGroup[]
@@ -1550,6 +1555,11 @@ export async function getPokemonDetail(
       const oa = mon.sprites.other?.['official-artwork']
       const sprite = toJsDelivr(oa?.front_default ?? mon.sprites.front_default ?? '')
       const shinySprite = toJsDelivr(oa?.front_shiny ?? mon.sprites.front_shiny ?? '')
+      // 详情大图回落目标：96px 经典像素图（原画本身不存在时与 sprite 相同，
+      // 调用方比对后不重复回落）。亚形态经 ...main 展开继承主形态的像素图，
+      // 亚形态自己的种子立绘本身就是像素图，主形态像素是第二级回落。
+      const spritePixel = toJsDelivr(mon.sprites.front_default ?? '')
+      const shinySpritePixel = toJsDelivr(mon.sprites.front_shiny ?? '')
       const hasShiny = Boolean(oa?.front_shiny ?? mon.sprites.front_shiny)
       const { groups, versionGroupZh } = buildLearnset(mon.moves)
       const main: DexFormData = {
@@ -1564,6 +1574,8 @@ export async function getPokemonDetail(
         abilities,
         sprite,
         shinySprite,
+        spritePixel,
+        shinySpritePixel,
         hasShiny,
         learnset: groups,
         versionGroupZh,

@@ -2,6 +2,7 @@ import './styles.css'
 import { Capacitor } from '@capacitor/core'
 import { StatusBar } from '@capacitor/status-bar'
 import { registerSW } from './pwa'
+import { checkRemoteData } from './lib/remote-data'
 import { navigateTo } from './lib/router'
 import { loadSeedNames } from './lib/names'
 import { initTheme } from './lib/theme'
@@ -163,6 +164,11 @@ void loadSeedNames()
 
 // 更新提醒：只在安卓原生壳里查，PWA 里 checkForUpdate 自己会跳过。
 void checkForUpdate()
+
+// 队伍数据运行时拉取（v1.1.10）：启动时在后台问一次服务器有没有新队伍
+// 数据，有就缓存下来，下次打开（或切回队伍页）即生效；拉不到（离线/
+// 失败）就用包里带的种子兜底，绝不阻塞首屏、绝不报错。见 remote-data.ts。
+void checkRemoteData()
 
 // 更新公告：当前版本首次打开弹一次（同一版本只弹一次，PWA 与安卓壳都弹）。
 // 延后到首次渲染完成后再弹：render() 开头会清掉所有浮层，同步调用会被立即关掉。

@@ -4,14 +4,27 @@
  * 宝冠军游戏立绘地址，写入 src/data/seed/sprites.json；同时按 names.json
  * 的榜单 slug 生成 src/data/seed/usage-sprites.json，供使用率页用。
  * 与空间一致：立绘来自 Pikalytics 宝冠军立绘 CDN；Pikalytics 没有的
- * 才回落 PokeAPI 经典像素图；解析不到的不编造地址，运行时回落纯文字。
+ * 才回落 PokeAPI 官方原画；原画也没有的才回落 PokeAPI 经典像素图。
+ * 回落链：Pikalytics（3D 立绘，体积小加载快）→ 官方原画 475px →
+ * 96px 像素图（最后兜底）。
+ * 保持 Pikalytics 优先的原因（用户定）：官方原画 475px、单张约 118KB，
+ * 安卓 WebView 上加载很慢；3D 立绘体积小、加载快。需要回落的只是
+ * 少数成员（个位数到十位数），不是图鉴网格 151 张齐下，且 SW 图片
+ * 缓存第一次加载后就缓存，后续直接读缓存，所以回落到原画不冲突。
+ * 一行里 2D 原画与 3D 立绘混排是已知取舍（用户认可：原画清晰、统一，
+ * 比像素风好），不要为此再改回像素。
  *
  * 解析规则（照搬空间服务端 spriteCandidates / spriteUrlFor）：
  *  - 候选 slug：英文名小写、`-` → `_`；超级进化 X/Y 再试 `_megax/_megay`；
  *    `_female/_male` 再试 `_f/_m`；结尾 `_f/_m/_female/_male` 去掉再试一次；
  *    floette_eternal 再试 floette_eternal_mega。
- *  - 每个候选逐个调 CDN（HEAD，405/501 时改 GET）验证，200 才采用；
- *    全部 404 回落 PokeAPI front_default。
+ *  - 每个候选逐个调 CDN 验证，200 才采用；全部 404 回落 PokeAPI
+ *    front_default。
+ *  - Pikalytics 图必须够大才采用：只看 HTTP 200 不够——有的是 40×40
+ *    小图（如巴布土拨 pawmot.png），放大到队伍卡片约 64px 格子就糊
+ *    成像素风。下载后读 PNG IHDR 尺寸，任一边 < 96px 就当作缺失，
+ *    回落 PokeAPI 官方原画（原画也没有才回落 96px 像素图）；尺寸记入
+ *    缓存（pikaDim: 键），下次直接用，不重复下载。
  *  - 形态在 PokeAPI 里根本不存在的（如洗翠大狃拉的“洗翠的样子”），
  *    形态候选无意义，直接试基础形态立绘。
  *  - 并发 4，带 _sprite-cache.json 增量缓存（键带 pika:/poke: 前缀；
@@ -27,6 +40,7 @@ import { fileURLToPath } from 'node:url'
 const root = join(dirname(fileURLToPath(import.meta.url)), '..')
 const seedDir = join(root, 'src', 'data', 'seed')
 const SPRITE_BASE = 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon'
+const ARTWORK_BASE = 'https://cdn.jsdelivr.net/gh/PokeAPI/sprites@master/sprites/pokemon/other/official-artwork'
 const PIKA_BASE = 'https://cdn.pikalytics.com/images/championssprites'
 const POKEAPI = 'https://pokeapi.co/api/v2/pokemon'
 
@@ -60,6 +74,15 @@ const SPECIAL_SLUGS = {
   'tauros (paldea-aqua)': 'tauros-paldea-aqua-breed',
   // Maushold 在 PokeAPI 没有裸名条目，只有两个形态（默认四只家庭）。
   'maushold': 'maushold-family-of-four',
+  // names.json 的榜单 slug 与 PokeAPI slug 不一致的（直译带连字符，
+  // PokeAPI 用无连字符或 -breed/-plumage/-battle-bond 后缀）：
+  // 查不到时 /pokemon/{slug} 直接 404，像素回落只能靠 baseSprite，
+  // 原画回落更拿不到形态 id，所以必须先纠 slug。
+  'sirfetch-d': 'sirfetchd',
+  'farfetch-d': 'farfetchd',
+  'greninja-bond': 'greninja-battle-bond',
+  'maushold-four': 'maushold-family-of-four',
+  'squawkabilly-yellow': 'squawkabilly-yellow-plumage',
 }
 
 /** 宝冠军立绘候选 slug（照搬空间 spriteCandidates，另补 _female→_f / _male→_m）。 */
@@ -93,20 +116,36 @@ async function fetchJson(url, timeoutMs = 15000) {
   }
 }
 
-/** URL 是否存在：HEAD 优先（405/501 时改 GET）；网络异常时抛错。 */
-async function urlOk(url, timeoutMs = 15000) {
-  for (const method of ['HEAD', 'GET']) {
-    const ctrl = new AbortController()
-    const timer = setTimeout(() => ctrl.abort(), timeoutMs)
-    try {
-      const res = await fetch(url, { method, signal: ctrl.signal })
-      if (method === 'HEAD' && (res.status === 405 || res.status === 501)) continue
-      return res.ok
-    } finally {
-      clearTimeout(timer)
-    }
+/** Pikalytics 立绘最小边：任一边小于它就当作缺失，回落像素图。 */
+const MIN_PIKA_DIM = 96
+/** PNG 签名 + IHDR 宽高（大端 uint32，偏移 16/20）。 */
+const PNG_SIG = '89504e470d0a1a0a'
+
+/** 读 PNG 宽高；不是 PNG 或太短返回 null。 */
+function pngDimensions(buf) {
+  if (!buf || buf.length < 24) return null
+  if (Buffer.from(buf.slice(0, 8)).toString('hex') !== PNG_SIG) return null
+  return { w: buf.readUInt32BE(16), h: buf.readUInt32BE(20) }
+}
+
+/**
+ * 校验一张 Pikalytics 图：GET 下载后读尺寸。
+ * 返回 { ok, dims }：ok = 200 且两边都 >= MIN_PIKA_DIM；
+ * 网络异常时抛错（不缓存，下次重跑重试）；非 200 返回 { ok: false, dims: null }。
+ */
+async function checkPikaImage(url, timeoutMs = 15000) {
+  const ctrl = new AbortController()
+  const timer = setTimeout(() => ctrl.abort(), timeoutMs)
+  try {
+    const res = await fetch(url, { signal: ctrl.signal })
+    if (!res.ok) return { ok: false, dims: null }
+    const buf = Buffer.from(await res.arrayBuffer())
+    const dims = pngDimensions(buf)
+    if (!dims) return { ok: false, dims: null }
+    return { ok: dims.w >= MIN_PIKA_DIM && dims.h >= MIN_PIKA_DIM, dims }
+  } finally {
+    clearTimeout(timer)
   }
-  return false
 }
 
 const teams = JSON.parse(await readFile(join(seedDir, 'teams.json'), 'utf8'))
@@ -131,9 +170,10 @@ for (const [k, v] of Object.entries(SPECIAL_SLUGS)) specialNorm.set(normKey(k), 
 let cache = {}
 try {
   const raw = JSON.parse(await readFile(join(seedDir, '_sprite-cache.json'), 'utf8'))
-  // 迁移旧版缓存：无前缀键是 PokeAPI slug → front_default，改为 poke: 键。
+  // 迁移旧版缓存：无前缀键是 PokeAPI slug → front_default，改为 poke: 键；
+  // 带冒号的命名空间键（pika: / poke: / pokeId: / pikaDim: / art:）原样保留。
   for (const [k, v] of Object.entries(raw)) {
-    if (k.startsWith('pika:') || k.startsWith('poke:')) cache[k] = v
+    if (k.includes(':')) cache[k] = v
     else cache[`poke:${k}`] = v
   }
 } catch {
@@ -150,6 +190,13 @@ try {
 }
 
 let netErrors = 0
+/** Pikalytics 图因尺寸不足被拒的候选（写进 _sprite-status.json 备查）。 */
+const undersized = []
+function noteUndersized(cand, dims) {
+  if (dims && (dims.w < MIN_PIKA_DIM || dims.h < MIN_PIKA_DIM)) {
+    undersized.push({ cand, w: dims.w, h: dims.h })
+  }
+}
 
 /** PokeAPI /pokemon/{slug} 的 front_default（缓存 poke: 键；网络异常抛错）。 */
 async function pokeFront(slug) {
@@ -161,16 +208,83 @@ async function pokeFront(slug) {
   return sprite
 }
 
-/** 宝冠军立绘地址（缓存 pika: 键；全部候选 404 返回 null；网络异常抛错）。 */
+/**
+ * PokeAPI /pokemon/{slug} 的宝可梦 id（缓存 pokeId: 键；网络异常抛错）。
+ * 形态 id 与基础物种不同（如喷火龙 Mega X 是 10034），官方原画回落
+ * 必须用形态自己的 id 拼地址，不能拿基础 id。只在需要回落原画时调，
+ * 平时不额外发请求。
+ */
+async function pokeId(slug) {
+  const idKey = `pokeId:${slug}`
+  if (idKey in cache) return cache[idKey]
+  const data = await fetchJson(`${POKEAPI}/${slug}`)
+  const id = data?.id ?? null
+  cache[idKey] = id
+  if (data && !(`poke:${slug}` in cache)) {
+    cache[`poke:${slug}`] = data?.sprites?.front_default ?? null
+  }
+  return id
+}
+
+/** HEAD 验存：网络异常时抛错。 */
+async function headOk(url, timeoutMs = 15000) {
+  const ctrl = new AbortController()
+  const timer = setTimeout(() => ctrl.abort(), timeoutMs)
+  try {
+    const res = await fetch(url, { method: 'HEAD', signal: ctrl.signal })
+    return res.ok
+  } finally {
+    clearTimeout(timer)
+  }
+}
+
+/**
+ * 官方原画地址（只缓存肯定结果；HEAD 非 200 不缓存，下次重跑再试——
+ * 避免某次 jsDelivr 抖动把“没有原画”写死进缓存）。
+ * 原画按宝可梦 id 取（形态用形态自己的 id）。
+ */
+async function artworkUrl(id) {
+  const key = `art:${id}`
+  if (key in cache && cache[key]) return cache[key]
+  const url = `${ARTWORK_BASE}/${id}.png`
+  const ok = await headOk(url)
+  if (ok) cache[key] = url
+  return ok ? url : null
+}
+
+/** 回落到官方原画的队伍成员键（写进 _sprite-status.json 备查）。 */
+const artworkFallback = []
+/** 回落到官方原画的使用率榜单 slug（写进 _sprite-status.json 备查）。 */
+const usageArtworkFallback = []
+
+/** 宝冠军立绘地址（缓存 pika: 键 + pikaDim: 尺寸键；全部候选 404 或
+ *  尺寸不足返回 null；网络异常抛错）。 */
 async function pikaUrl(pokeSlug) {
   for (const cand of pikaCandidates(pokeSlug)) {
     const key = `pika:${cand}`
+    const dimKey = `pikaDim:${cand}`
+    const url = `${PIKA_BASE}/${cand}.png`
     if (key in cache) {
-      if (cache[key]) return cache[key]
-      continue
+      if (!cache[key]) continue // 之前已确认 404 / 尺寸不足
+      // 旧缓存只有地址没有尺寸：补测一次，记入 pikaDim 后再用。
+      if (!(dimKey in cache)) {
+        const { ok, dims } = await checkPikaImage(url)
+        if (dims) cache[dimKey] = [dims.w, dims.h]
+        if (!ok) {
+          noteUndersized(cand, dims)
+          cache[key] = null
+          continue
+        }
+      } else {
+        const [w, h] = cache[dimKey]
+        if (w < MIN_PIKA_DIM || h < MIN_PIKA_DIM) continue
+      }
+      return cache[key]
     }
-    const ok = await urlOk(`${PIKA_BASE}/${cand}.png`)
-    cache[key] = ok ? `${PIKA_BASE}/${cand}.png` : null
+    const { ok, dims } = await checkPikaImage(url)
+    if (dims) cache[dimKey] = [dims.w, dims.h]
+    if (!ok) noteUndersized(cand, dims)
+    cache[key] = ok ? url : null
     if (ok) return cache[key]
   }
   return null
@@ -188,6 +302,18 @@ console.log(`[resolve-sprites] distinct members: ${pairs.size}`)
 const out = {}
 const missing = []
 
+/** 回落链：Pikalytics → 官方原画 → 像素图。
+ * 返回 { url, kind }（kind: 'pika' | 'artwork' | 'pixel'），都没有返回 null。
+ * front 为该形态的 front_default（像素图，已由调用方查过存在性）。 */
+async function pickSprite(pokeSlug, front) {
+  const pika = await pikaUrl(pokeSlug)
+  if (pika) return { url: pika, kind: 'pika' }
+  const id = await pokeId(pokeSlug)
+  const art = id != null ? await artworkUrl(id) : null
+  if (art) return { url: art, kind: 'artwork' }
+  return front ? { url: front, kind: 'pixel' } : null
+}
+
 async function resolveOne([key, { speciesEn, form }]) {
   const lower = speciesEn.toLowerCase()
   const nk = normKey(speciesEn)
@@ -204,21 +330,19 @@ async function resolveOne([key, { speciesEn, form }]) {
     const pokeSlug = slug + suffix
     const front = await pokeFront(pokeSlug)
     if (!front) continue // 形态在 PokeAPI 里不存在，试下一个后缀
-    const pika = await pikaUrl(pokeSlug)
-    out[key] = pika ?? front
+    const picked = await pickSprite(pokeSlug, front)
+    if (!picked) continue
+    if (picked.kind === 'artwork') artworkFallback.push(key)
+    out[key] = picked.url
     return
   }
   // 无形态，或形态在 PokeAPI 里不存在（如洗翠大狃拉）：试基础形态立绘。
-  const pika = await pikaUrl(slug)
-  if (pika) {
-    out[key] = pika
-    return
-  }
-  // 形态 slug 与基础物种不同时（如帕底亚肯泰罗），先取形态自己的像素图，
+  // 形态 slug 与基础物种不同时（如帕底亚肯泰罗），先取形态自己的图，
   // 再回落基础形态图；裸物种直接取基础形态图。
-  const front = await pokeFront(slug)
-  if (front) {
-    out[key] = front
+  const picked = await pickSprite(slug, await pokeFront(slug))
+  if (picked) {
+    if (picked.kind === 'artwork') artworkFallback.push(key)
+    out[key] = picked.url
     return
   }
   if (baseSprite) {
@@ -233,13 +357,18 @@ async function resolveOne([key, { speciesEn, form }]) {
 const usageOut = {}
 const usagePixelFallback = []
 async function resolveUsage(p) {
-  const pika = await pikaUrl(p.slug)
-  if (pika) {
-    usageOut[p.slug] = pika
+  // 榜单 slug 先纠成 PokeAPI slug（同 resolveOne 的 specialNorm），
+  // 否则 sirfetch-d / greninja-bond 这类直接 404，拿不到形态 id，
+  // 原画回落无从拼地址；输出键仍用原来的榜单 slug。
+  const apiSlug = specialNorm.get(normKey(p.slug)) ?? p.slug
+  const picked = await pickSprite(apiSlug, await pokeFront(apiSlug))
+  if (picked) {
+    if (picked.kind === 'artwork') usageArtworkFallback.push(p.slug)
+    if (picked.kind === 'pixel') usagePixelFallback.push(p.slug)
+    usageOut[p.slug] = picked.url
     return
   }
-  const front = await pokeFront(p.slug)
-  usageOut[p.slug] = front ?? `${SPRITE_BASE}/${p.id}.png`
+  usageOut[p.slug] = `${SPRITE_BASE}/${p.id}.png`
   usagePixelFallback.push(p.slug)
 }
 
@@ -296,10 +425,17 @@ await writeFile(
       total: pairs.size,
       missing,
       champions: championsCount,
-      pixelFallback: Object.keys(out).length - championsCount,
+      artworkFallbackCount: artworkFallback.length,
+      pixelFallback: Object.keys(out).length - championsCount - artworkFallback.length,
       usageResolved: Object.keys(usageOut).length,
       usageChampions: usageChampionsCount,
       usagePixelFallback,
+      /** 回落到官方原画的队伍成员键 / 使用率榜单 slug。 */
+      artworkFallback,
+      usageArtworkFallback,
+      /** Pikalytics 图尺寸不足（任一边 < 96px）被拒、已回落原画/像素图的候选。 */
+      undersized,
+      minPikaDim: MIN_PIKA_DIM,
     },
     null,
     2,
@@ -307,7 +443,10 @@ await writeFile(
   'utf8',
 )
 console.log(
-  `[resolve-sprites] done: teams ${Object.keys(out).length}/${pairs.size}（宝冠军立绘 ${championsCount}，像素回落 ${Object.keys(out).length - championsCount}）, missing ${missing.length}; usage ${Object.keys(usageOut).length}（立绘 ${usageChampionsCount}，像素回落 ${usagePixelFallback.length}）; netErrors ${netErrors}`,
+  `[resolve-sprites] done: teams ${Object.keys(out).length}/${pairs.size}（宝冠军立绘 ${championsCount}，官方原画回落 ${artworkFallback.length}，像素回落 ${Object.keys(out).length - championsCount - artworkFallback.length}）, missing ${missing.length}; usage ${Object.keys(usageOut).length}（立绘 ${usageChampionsCount}，原画回落 ${usageArtworkFallback.length}，像素回落 ${usagePixelFallback.length}）; netErrors ${netErrors}`,
 )
 if (missing.length) console.log('[resolve-sprites] missing:', missing.join(', '))
 if (usagePixelFallback.length) console.log('[resolve-sprites] usage pixel fallback:', usagePixelFallback.join(', '))
+if (artworkFallback.length) console.log('[resolve-sprites] artwork fallback (teams):', artworkFallback.join(', '))
+if (usageArtworkFallback.length) console.log('[resolve-sprites] artwork fallback (usage):', usageArtworkFallback.join(', '))
+if (undersized.length) console.log('[resolve-sprites] undersized (pika < 96px, fell back to artwork/pixel):', undersized.map((u) => `${u.cand} ${u.w}x${u.h}`).join(', '))

@@ -14,6 +14,7 @@ import {
   premiumTeams,
 } from '../lib/premium'
 import { bestNameTier } from '../lib/search'
+import { bindComposingSearch } from '../lib/composition'
 import { displayTitle } from '../lib/title'
 import { getFavorites, toggleFavorite } from '../lib/store'
 import { getCopyCounts, logRentalCodeCopy } from '../lib/cloudbase'
@@ -22,6 +23,7 @@ import { resolveDexTarget } from '../lib/names'
 import { megaShortLabel } from '../lib/pokeapi'
 import { navigateTo } from '../lib/router'
 import { mountUpload } from './upload'
+import { mountMyTeams } from './my-teams'
 import type { Team, TeamMember } from '../lib/types'
 
 type SourceFilter = 'all' | 'metapulse' | 'poch' | 'pokemonchamp' | 'pokefeed' | 'user' | 'favorites'
@@ -479,6 +481,7 @@ export function mountTeams(el: HTMLElement): void {
           </div>
         </div>
         <button type="button" class="teams-upload"><span class="teams-upload-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4"/><path d="M12 4L7 9"/><path d="M12 4l5 5"/><path d="M4 20h16"/></svg></span><span class="teams-upload-text"><span class="teams-upload-title">上传我的队伍</span><span class="teams-upload-sub">逐只填写或粘贴配置，公开发布</span></span><svg class="teams-upload-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
+        <button type="button" class="teams-upload" data-my-teams><span class="teams-upload-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/></svg></span><span class="teams-upload-text"><span class="teams-upload-title">我的配队</span><span class="teams-upload-sub">本机保存，最多 16 支</span></span><svg class="teams-upload-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
         ${!seedOk ? '<p class="teams-warn">种子数据加载失败，仅显示玩家上传的队伍。请检查网络后刷新重试。</p>' : ''}
         <div class="teams-status-wrap">
           <button type="button" class="teams-status-toggle" data-status-toggle aria-expanded="${statusOpen ? 'true' : 'false'}">来源明细${updated ? ` · 更新于 ${updated}` : ''} ${statusOpen ? '▴' : '▾'}</button>
@@ -502,8 +505,8 @@ export function mountTeams(el: HTMLElement): void {
     `
 
     const searchInput = el.querySelector('.teams-search') as HTMLInputElement
-    searchInput.addEventListener('input', () => {
-      query = searchInput.value
+    bindComposingSearch(searchInput, (q) => {
+      query = q
       visibleCount = PAGE_SIZE
       renderListOnly()
     })
@@ -529,6 +532,12 @@ export function mountTeams(el: HTMLElement): void {
       mountUpload(el, {
         onDone: () => mountTeams(el),
         onCancel: () => mountTeams(el),
+      })
+    })
+
+    el.querySelector('[data-my-teams]')?.addEventListener('click', () => {
+      mountMyTeams(el, {
+        onBack: () => mountTeams(el),
       })
     })
 

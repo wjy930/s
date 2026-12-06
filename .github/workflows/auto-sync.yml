@@ -1,43 +1,43 @@
 name: Auto Sync Teams
 
-# 队伍数据自动同步 + 自动发版（宝冠军绘卷）
+# 队伍数据自动同步（v1.1.10 起：只同步数据，不再发版）
 #
 # 流程：每天定时跑 scripts/sync-data.mjs（MetaPulse / poch.ms /
 # pokemonchamp.club / PokeFeed 四个来源，复用已有脚本），有新队伍就提交
-# 种子文件、升 patch 版、打 tag、建 Release；然后显式触发下游流程：
-# pages.yml（PWA 部署）和 android-apk.yml（APK 构建，带上新 tag）。
-# 没变化就什么都不做。同步失败或抓回 0 支队伍时不提交、不发版。
+# 种子文件到 main。仅此而已——不升版本号、不打 tag、不建 Release、
+# 不触发 APK 构建、不触发 PWA 部署。
+#
+# 为什么不用发版了：App 从 v1.1.10 起启动时直接从 GitHub 仓库拉最新
+# 的种子文件（见 src/lib/remote-data.ts：主源 raw.githubusercontent.com，
+# 备用 cdn.jsdelivr.net，3KB 的 _sync-status.json 先比 generatedAt，
+# 变了才下载整份 teams.json，缓存进 Cache Storage；拉不到就用包里带
+# 的种子兜底）。数据同步推到 main 后，用户下次打开 App 就自动是最
+# 新的，不用下载新版本。版本号只在真正改代码/功能时才升（人工发版）。
+#
+# 种子文件仍要提交到仓库：一是它们是 App 的离线兜底（包里带的种子），
+# 下次发版时会一起打进去；二是 raw.githubusercontent / jsDelivr
+# 拉的就是仓库里的这些文件——不提交，运行时拉取就拉不到新数据。
 #
 # 触发：
 # - 定时：每天 19:00 UTC = 次日 03:00 北京时间（用户深夜，避开活跃时间）
 # - 手动：Actions 页点 Run workflow（workflow_dispatch）
 #
 # 为什么不需要任何 secret（必读）：
-# 用仓库默认 GITHUB_TOKEN 做的 push / 建 Release 不会触发其他工作流
-# （GitHub 的防循环规则），所以本流程不依赖 push / Release 去触发下游，
-# 而是建完 Release 后用 `gh api .../dispatches` 显式触发 pages.yml
-# 和 android-apk.yml。workflow_dispatch 是防循环规则的例外：用
-# GITHUB_TOKEN 调 dispatch 会真正跑起来。全程只用默认 GITHUB_TOKEN，
-# 不需要配 SYNC_PAT 之类的 secret，也没有会过期的 token。
-# 注意：调 dispatch 需要 token 有 actions: write 权限，本文件
-# permissions 里已声明。不会循环触发：pages.yml 和 android-apk.yml
-# 都不触发 auto-sync，而 GITHUB_TOKEN 的 push 本来也不会触发任何工作流。
-#
-# 版本规则：以最新 release tag（如 v1.0.0）为当前版本，patch +1。
-# 同步改三处：package.json、src/config.ts 的 APP_VERSION（App 内更新
-# 检查的比对基准）、android/app/build.gradle（versionCode +1，否则安卓
-# 拒绝覆盖安装；versionName 与新 tag 一致）。capacitor.config.ts 里
-# 没有版本字段，不用改。
+# 只用仓库默认 GITHUB_TOKEN 做 push；不建 Release、不调 dispatch，
+# 不需要 actions 权限。
 #
 # 变化判断：看 src/data/seed/teams.json 与四份种子（usage.json /
 # ball-details.json / egg-groups.json / game-dexes.json）有没有 diff。
 # _sync-status.json 里有 generatedAt 时间戳，每次跑都会变，不能用来判断。
 # 注意：使用率排名每天都在变，usage.json 几乎每天都有 diff——
-# 也就是说自动同步几乎每天都会发一个 patch 版，这是设计如此（种子要跟上
-# 官方排名）；精灵球 / 蛋群 / 游戏图鉴几乎不变，很少触发。
-# 精灵图同步（npm run sync-sprites，resolve-sprites.mjs）跟在队伍同步后跑，
-# 失败不阻断（continue-on-error，脚本本身失败时也不写文件）；只在
-# teams.json 有变化时才随同提交，发版判断仍只看 teams.json。
+# 也就是说自动同步几乎每天都会提交一次，这是设计如此（种子要跟上
+# 官方排名）；提交不等于发版，用户侧无感。精灵球 / 蛋群 / 游戏图鉴
+# 几乎不变，很少触发。精灵图同步（npm run sync-sprites，
+# resolve-sprites.mjs）跟在队伍同步后跑，失败不阻断（continue-on-error，
+# 脚本本身失败时也不写文件）；只在 teams.json 有变化时才随同提交。
+#
+# 防护：同步失败、抓回 0 支队伍、队伍总数骤降（不足旧总数一半）时
+# 不提交，请人工检查。
 
 on:
   schedule:
@@ -46,8 +46,6 @@ on:
 
 permissions:
   contents: write
-  # 调 workflow_dispatch 需要 actions: write（见顶部说明）。
-  actions: write
 
 concurrency:
   group: auto-sync
@@ -60,8 +58,6 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
         with:
-          # 默认 GITHUB_TOKEN 即可；后续的 push / 建 Release 不会触发
-          # 其他工作流（防循环规则），下游靠最后的 dispatch 步骤显式触发。
           fetch-depth: 0
 
       - name: Setup Node.js 20
@@ -79,7 +75,7 @@ jobs:
       - name: Sync usage / ball / egg / game seeds
         # 使用率、精灵球、蛋群、游戏图鉴四份种子（PokeAPI / championsbattledata）：
         # 失败不阻断队伍同步（continue-on-error；生成器失败时不写文件，
-        # 旧种子保留，下次再试）。成功时四份种子随本次同步一起提交、发版。
+        # 旧种子保留，下次再试）。成功时四份种子随本次同步一起提交。
         continue-on-error: true
         run: |
           npm run sync-usage
@@ -106,11 +102,11 @@ jobs:
               oldTotal = JSON.parse(old).totalTeams || 0;
             } catch { oldTotal = 0; }
             if (!total || total <= 0) {
-              console.error('::error::同步抓回 0 支队伍（totalTeams=' + total + '），疑似来源全部失败；不提交、不发版。');
+              console.error('::error::同步抓回 0 支队伍（totalTeams=' + total + '），疑似来源全部失败；不提交。');
               process.exit(1);
             }
             if (oldTotal > 0 && total < oldTotal * 0.5) {
-              console.error('::error::队伍总数从 ' + oldTotal + ' 骤降到 ' + total + '（不足旧总数一半），疑似某来源抓取异常；不提交、不发版，请人工检查。');
+              console.error('::error::队伍总数从 ' + oldTotal + ' 骤降到 ' + total + '（不足旧总数一半），疑似某来源抓取异常；不提交，请人工检查。');
               process.exit(1);
             }
             const s = status.sources || {};
@@ -128,36 +124,15 @@ jobs:
           "
           if git diff --quiet -- src/data/seed/teams.json src/data/seed/usage.json src/data/seed/ball-details.json src/data/seed/egg-groups.json src/data/seed/game-dexes.json; then
             echo "changed=false" >> "$GITHUB_OUTPUT"
-            echo "队伍与四份种子均无变化，本次不提交、不发版。"
+            echo "队伍与四份种子均无变化，本次不提交。"
           else
             echo "changed=true" >> "$GITHUB_OUTPUT"
-            echo "队伍或种子有变化，继续发版流程。"
+            echo "队伍或种子有变化，继续提交流程。"
           fi
 
-      - name: Bump patch version
-        id: version
-        if: steps.check.outputs.changed == 'true'
-        run: |
-          LATEST_TAG=$(git describe --tags --abbrev=0 2>/dev/null || echo "v1.0.0")
-          CURRENT=${LATEST_TAG#v}
-          IFS='.' read -r MAJOR MINOR PATCH <<< "$CURRENT"
-          NEW_VERSION="$MAJOR.$MINOR.$((PATCH + 1))"
-          echo "当前版本：$CURRENT → 新版本：$NEW_VERSION"
-          echo "new_version=$NEW_VERSION" >> "$GITHUB_OUTPUT"
-          node -e "
-            const fs = require('fs');
-            const p = JSON.parse(fs.readFileSync('package.json', 'utf8'));
-            p.version = '$NEW_VERSION';
-            fs.writeFileSync('package.json', JSON.stringify(p, null, 2) + '\n');
-          "
-          sed -i "s/export const APP_VERSION = '[^']*'/export const APP_VERSION = '$NEW_VERSION'/" src/config.ts
-          OLD_CODE=$(grep -oP 'versionCode \K[0-9]+' android/app/build.gradle)
-          NEW_CODE=$((OLD_CODE + 1))
-          sed -i "s/versionCode $OLD_CODE/versionCode $NEW_CODE/" android/app/build.gradle
-          sed -i "s/versionName \"[^\"]*\"/versionName \"$NEW_VERSION\"/" android/app/build.gradle
-          grep -n "APP_VERSION" src/config.ts
-          grep -n "versionCode\|versionName" android/app/build.gradle
-
+      # 只提交种子文件，不升版本号、不打 tag、不建 Release、不触发下游：
+      # v1.1.10 起 App 启动时直接从仓库拉最新种子（src/lib/remote-data.ts），
+      # 推到 main 即生效，用户不用更新 App。
       - name: Commit and push
         if: steps.check.outputs.changed == 'true'
         run: |
@@ -169,45 +144,6 @@ jobs:
             src/data/seed/egg-groups.json src/data/seed/game-dexes.json \
             src/data/seed/names.json src/data/seed/_zh-name-cache.json \
             src/data/seed/sprites.json src/data/seed/usage-sprites.json \
-            src/data/seed/_sprite-cache.json src/data/seed/_sprite-status.json \
-            package.json src/config.ts android/app/build.gradle
+            src/data/seed/_sprite-cache.json src/data/seed/_sprite-status.json
           git commit -m "chore(data): sync teams $DATE (+${{ steps.check.outputs.delta }}, total ${{ steps.check.outputs.total }})"
           git push origin HEAD:main
-
-      - name: Tag and create Release
-        if: steps.check.outputs.changed == 'true'
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          NEW_VERSION="${{ steps.version.outputs.new_version }}"
-          DATE=$(date +%F)
-          git tag "v$NEW_VERSION"
-          git push origin "v$NEW_VERSION"
-          gh release create "v$NEW_VERSION" \
-            --title "v$NEW_VERSION — 队伍数据同步" \
-            --notes "队伍数据自动同步（$DATE）
-
-          - 队伍总数：${{ steps.check.outputs.total }} 支（较上版 ${{ steps.check.outputs.delta }} 支，旧 ${{ steps.check.outputs.old_total }} 支）
-          - 各来源：${{ steps.check.outputs.breakdown }}
-
-          APK 构建与 PWA 部署由本次同步流程显式触发（workflow_dispatch），与本 Release 同一版本。"
-
-      # GITHUB_TOKEN 的 push / 建 Release 不会触发其他工作流（防循环规则），
-      # 所以这里显式 dispatch 下游：workflow_dispatch 是该规则的例外，
-      # 用 GITHUB_TOKEN 调也会真正跑起来。
-      - name: Dispatch PWA deploy
-        if: steps.check.outputs.changed == 'true'
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          gh api "repos/${{ github.repository }}/actions/workflows/pages.yml/dispatches" \
-            -f ref=main
-
-      - name: Dispatch APK build
-        if: always() && steps.check.outputs.changed == 'true'
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          gh api "repos/${{ github.repository }}/actions/workflows/android-apk.yml/dispatches" \
-            -f ref=main \
-            -f "inputs[tag]=v${{ steps.version.outputs.new_version }}"

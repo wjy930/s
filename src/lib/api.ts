@@ -10,7 +10,9 @@ import teamsUrl from '../data/seed/teams.json?url'
 import spritesUrl from '../data/seed/sprites.json?url'
 import usageSeedUrl from '../data/seed/usage.json?url'
 import { getRankedName } from './names'
+import { getBundledSyncStatus, loadRemoteTeams, loadRemoteUsage } from './remote-data'
 import type { DexEntry, Team, UsageEntry } from './types'
+import { isTeam } from './types'
 import { getAllUserTeams } from './user-teams'
 
 export interface DataStatus {
@@ -32,21 +34,7 @@ export function isCorsError(e: unknown): boolean {
 // 队伍配置
 // ---------------------------------------------------------------------------
 
-function isTeam(value: unknown): value is Team {
-  if (!value || typeof value !== 'object') return false
-  const t = value as Record<string, unknown>
-  return (
-    typeof t.id === 'string' &&
-    typeof t.title === 'string' &&
-    (t.format === 'double' || t.format === 'single') &&
-    typeof t.source === 'string' &&
-    Array.isArray(t.members) &&
-    t.members.length === 6 &&
-    typeof t.updatedAt === 'string'
-  )
-}
-
-let seedTeamsPromise: Promise<Team[]> | null = null
+let bundledTeamsPromise: Promise<Team[]> | null = null
 
 /** 构建时解析的成员精灵图（scripts/resolve-sprites.mjs 生成；缺失时为空对象，UI 回落纯文字）。 */
 let spriteMapPromise: Promise<Record<string, string>> | null = null
@@ -68,34 +56,51 @@ async function loadSpriteMap(): Promise<Record<string, string>> {
 }
 
 /** 打包进应用的种子队伍（只拉一次，失败时返回空数组并由调用方提示）。 */
-async function loadSeedTeams(): Promise<{ teams: Team[]; ok: boolean }> {
-  if (!seedTeamsPromise) {
-    seedTeamsPromise = (async () => {
+async function loadBundledTeams(): Promise<Team[]> {
+  if (!bundledTeamsPromise) {
+    bundledTeamsPromise = (async () => {
       try {
-        const [res, sprites] = await Promise.all([fetch(teamsUrl), loadSpriteMap()])
+        const res = await fetch(teamsUrl)
         if (!res.ok) return []
         const data: unknown = await res.json()
         if (!Array.isArray(data)) return []
-        return data.filter(isTeam).map((t) => ({
-          ...t,
-          members: t.members.map((m) => {
-            const sprite = sprites[`${m.speciesEn}|${m.form ?? ''}`]
-            return sprite ? { ...m, sprite } : m
-          }) as Team['members'],
-        }))
+        return data.filter(isTeam)
       } catch {
         return []
       }
     })()
   }
-  const teams = await seedTeamsPromise
-  return { teams, ok: teams.length > 0 }
+  return bundledTeamsPromise
+}
+
+/**
+ * 种子队伍（v1.1.10）：优先用启动时后台拉到的远端新数据（见 remote-data.ts），
+ * 没有（离线/还没拉到/拉取失败）就用包里带的种子兜底。两种来源都要过
+ * isTeam 校验、都要套精灵图。fetchedAt 取数据的 generatedAt（远端优先）。
+ */
+async function loadSeedTeams(): Promise<{ teams: Team[]; ok: boolean; generatedAt: string }> {
+  const [remote, bundled, sprites, bundledStatus] = await Promise.all([
+    loadRemoteTeams(),
+    loadBundledTeams(),
+    loadSpriteMap(),
+    getBundledSyncStatus(),
+  ])
+  const raw = remote?.teams ?? bundled
+  const generatedAt = remote?.generatedAt || bundledStatus?.generatedAt || ''
+  const teams = raw.map((t) => ({
+    ...t,
+    members: t.members.map((m) => {
+      const sprite = sprites[`${m.speciesEn}|${m.form ?? ''}`]
+      return sprite ? { ...m, sprite } : m
+    }) as Team['members'],
+  }))
+  return { teams, ok: teams.length > 0, generatedAt }
 }
 
 /** 拉取高手队伍配置：种子（MetaPulse / poch.ms / pokemonchamp.club）+
  * 玩家上传（云端 + 本机）。种子不可用时仍返回玩家上传的队伍。 */
 export async function fetchTeams(): Promise<{ teams: Team[]; status: DataStatus }> {
-  const [{ teams: seedTeams, ok }, userResult] = await Promise.all([
+  const [{ teams: seedTeams, ok, generatedAt }, userResult] = await Promise.all([
     loadSeedTeams(),
     getAllUserTeams(),
   ])
@@ -107,7 +112,9 @@ export async function fetchTeams(): Promise<{ teams: Team[]; status: DataStatus 
   ]
   return {
     teams,
-    status: ok ? { source: 'seed', fetchedAt: new Date().toISOString() } : { source: 'unavailable' },
+    status: ok
+      ? { source: 'seed', fetchedAt: generatedAt || new Date().toISOString() }
+      : { source: 'unavailable' },
   }
 }
 
@@ -274,24 +281,31 @@ export interface UsageSeed {
 
 let usageSeedPromise: Promise<UsageSeed | null> | null = null
 
-/** 打包进应用的使用率种子（只拉一次；失败返回 null，由调用方走联网逻辑）。 */
+/**
+ * 使用率种子（v1.1.10）：优先用启动时后台拉到的远端新数据，没有就用
+ * 包里带的（构建/同步时拉好的官方数据，随 App 一起发）。
+ */
 export function loadUsageSeed(): Promise<UsageSeed | null> {
-  if (!usageSeedPromise) {
-    usageSeedPromise = (async () => {
-      try {
-        const res = await fetch(usageSeedUrl)
-        if (!res.ok) return null
-        const data: unknown = await res.json()
-        if (!data || typeof data !== 'object') return null
-        const seed = data as UsageSeed
-        if (!seed.rankings || !seed.details) return null
-        return seed
-      } catch {
-        return null
-      }
-    })()
-  }
-  return usageSeedPromise
+  return (async () => {
+    const remote = await loadRemoteUsage()
+    if (remote) return remote
+    if (!usageSeedPromise) {
+      usageSeedPromise = (async () => {
+        try {
+          const res = await fetch(usageSeedUrl)
+          if (!res.ok) return null
+          const data: unknown = await res.json()
+          if (!data || typeof data !== 'object') return null
+          const seed = data as UsageSeed
+          if (!seed.rankings || !seed.details) return null
+          return seed
+        } catch {
+          return null
+        }
+      })()
+    }
+    return usageSeedPromise
+  })()
 }
 
 /** 种子里的赛季列表（联网失败时的兜底，供 season.ts 用）。 */

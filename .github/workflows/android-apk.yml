@@ -1,9 +1,10 @@
 name: Android APK
 
 # 用户发布 Release 时自动出 release APK（固定签名）；也可手动触发。
-# auto-sync 流程建完 Release 后会用 workflow_dispatch 显式触发本流程
-# （GITHUB_TOKEN 的 push / 建 Release 不会触发 release 事件），并把
-# 新 tag 当作 inputs.tag 传进来；上传步骤用该 tag 找到对应 Release。
+# v1.1.10 起自动同步不再发版（数据同步只推种子文件，见 auto-sync.yml），
+# 所以本流程只在人工发版（新建 Release）或手动触发时跑。
+# 手动触发时用 inputs.tag 指定要上传 APK 的 Release tag；留空则走
+# release 事件的 tag。
 #
 # 固定签名（v1.1.5）：之前打调试包，调试 keystore 每次在全新 runner 上现生成，
 # 签名每次都不同，安卓更新报“与已安装应用签名不同”（错误 -7），必须卸载重装。
@@ -18,7 +19,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: '要上传 APK 的 Release tag（如 v1.0.1；auto-sync 流程会传入。手动触发留空则走 release 事件的 tag）'
+        description: '要上传 APK 的 Release tag（如 v1.1.10；手动触发时填。留空则走 release 事件的 tag）'
         required: false
         type: string
         default: ''

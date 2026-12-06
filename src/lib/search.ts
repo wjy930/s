@@ -32,15 +32,16 @@ export function matchTier(query: string, text: string): number {
   return -1
 }
 
-/** 拼音匹配档位（按音节边界加权）：0 音节对齐的前缀 / 1 普通前缀或连续包含 / 2 跳字子序列 / -1 不匹配。 */
-export function matchPinyinTier(query: string, pinyin: string): number {
-  const q = query.replace(/\s+/g, '').toLowerCase()
-  if (!q) return -1
+/** 拼音预处理缓存：同一条拼音串（如 "lei qiu"）在每次查询里都会被
+ * 反复 split/join/toLowerCase 并重建音节边界集合；1388 条拼音是固定
+ * 的，算一次缓存起来，后续查询直接复用拍平后的小写全拼与边界。 */
+const pinyinPrepCache = new Map<string, { flat: string; boundaries: Set<number> }>()
+function prepPinyin(pinyin: string): { flat: string; boundaries: Set<number> } {
+  const hit = pinyinPrepCache.get(pinyin)
+  if (hit) return hit
   // pinyin 是按音节分开的字符串（如 "xi duo lan en"）；拼合后即全拼。
   const syllables = pinyin.split(/\s+/).filter(Boolean)
   const flat = syllables.join('').toLowerCase()
-  if (!flat) return -1
-  if (!flat.startsWith(q) && !flat.includes(q) && !isSubsequence(q, flat)) return -1
   // 音节边界：前缀长度恰好是前 k 个音节之和（或整串）。
   const boundaries = new Set<number>()
   let acc = 0
@@ -48,6 +49,18 @@ export function matchPinyinTier(query: string, pinyin: string): number {
     acc += s.length
     boundaries.add(acc)
   }
+  const prep = { flat, boundaries }
+  if (pinyinPrepCache.size < 8192) pinyinPrepCache.set(pinyin, prep)
+  return prep
+}
+
+/** 拼音匹配档位（按音节边界加权）：0 音节对齐的前缀 / 1 普通前缀或连续包含 / 2 跳字子序列 / -1 不匹配。 */
+export function matchPinyinTier(query: string, pinyin: string): number {
+  const q = query.replace(/\s+/g, '').toLowerCase()
+  if (!q) return -1
+  const { flat, boundaries } = prepPinyin(pinyin)
+  if (!flat) return -1
+  if (!flat.startsWith(q) && !flat.includes(q) && !isSubsequence(q, flat)) return -1
   if (flat.startsWith(q) && boundaries.has(q.length)) return 0
   if (flat.startsWith(q) || flat.includes(q)) return 1
   return 2

@@ -12,6 +12,7 @@ import { navigateTo } from '../lib/router'
 import { TYPE_CHART, TYPE_COLORS, TYPE_ZH, TYPES, formatStatChange, statLinesHtml, typePillHtml } from '../lib/reference-data'
 import { abilityStatLines } from '../lib/ability-stat-changes'
 import { bestNameTier } from '../lib/search'
+import { bindComposingSearch } from '../lib/composition'
 import type { Team } from '../lib/types'
 import {
   displayAbilityName,
@@ -69,6 +70,27 @@ function esc(s: string): string {
     } else {
       img.onerror = null
       img.style.display = 'none'
+    }
+  }
+
+/**
+ * 详情大图回落（供 img 内联 onerror 调用，挂在 window 上）：
+ * 官方原画 475px → 96px 经典精灵图（data-full；与原画相同时调用方不设
+ * 该属性，第一次失败就直接进占位）→ 隐藏图片并显示「暂无图片」占位。
+ * 网格图用 __dexImgFallback（只隐藏），详情大图要留占位不留破图图标。
+ */
+;(window as unknown as { __dexDetailImgFallback: (img: HTMLImageElement) => void }).__dexDetailImgFallback =
+  function (img: HTMLImageElement): void {
+    const stage = img.dataset.stage ?? '0'
+    if (stage === '0' && img.dataset.full) {
+      img.dataset.stage = '1'
+      img.src = img.dataset.full
+    } else {
+      img.onerror = null
+      const placeholder = document.createElement('div')
+      placeholder.className = 'dex-no-art'
+      placeholder.textContent = '暂无图片'
+      img.replaceWith(placeholder)
     }
   }
 
@@ -202,6 +224,9 @@ export function mountDex(el: HTMLElement): void {
   let genId: number | null = null
   let species: SpeciesListItem[] = []
   let query = ''
+  /** 当前正在搜的查询串（含组字中的拼音）：联想结果回来后拿它判旧，
+   * 组字中输入框 value 还是空串、不能拿 value 判（见 bindComposingSearch）。 */
+  let liveQuery = ''
   let typeFilter: string | null = null
   /** 图鉴浏览方式：按世代 / 按游戏（默认按世代；选择记 localStorage）。 */
   const BROWSE_MODE_KEY = 'pca:dex-browse-mode'
@@ -230,6 +255,20 @@ export function mountDex(el: HTMLElement): void {
   }
   /** 当前网格标题（世代名 / 游戏名，网格上方工具条显示）。 */
   let gridTitle = ''
+  /** 同页签内返回时恢复滚动位置（只恢复一次；按视图分键，避免串味）。
+   * 复用使用率页的 pendingScrollY 写法（usage.ts）：rAF 后 window.scrollTo。
+   * 网格格子图 56×56 固定尺寸 + content-visibility 预留 160px 块高，
+   * 懒加载图片不改变布局，单次 rAF 恢复即可，不会被顶走。 */
+  const pendingDexScroll = new Map<string, number>()
+  function rememberDexScroll(view: 'grid' | 'list' | 'egg'): void {
+    pendingDexScroll.set(view, window.scrollY)
+  }
+  function restoreDexScroll(view: 'grid' | 'list' | 'egg'): void {
+    const y = pendingDexScroll.get(view)
+    if (y === undefined) return
+    pendingDexScroll.delete(view)
+    requestAnimationFrame(() => window.scrollTo(0, y))
+  }
   let detail: DexDetail | null = null
   let formKey = ''
   let shiny = false
@@ -408,7 +447,10 @@ export function mountDex(el: HTMLElement): void {
             .join('')}
         </div>`
         body.querySelectorAll<HTMLButtonElement>('[data-game]').forEach((btn) => {
-          btn.addEventListener('click', () => void renderGameDex(btn.dataset.game ?? ''))
+          btn.addEventListener('click', () => {
+            rememberDexScroll('list')
+            void renderGameDex(btn.dataset.game ?? '')
+          })
         })
       } catch (e) {
         body.innerHTML = `<p class="dex-error">游戏列表加载失败：${esc(e instanceof Error ? e.message : String(e))}。请检查网络后重试。</p>
@@ -416,6 +458,8 @@ export function mountDex(el: HTMLElement): void {
         const retry = body.querySelector('#dexRetry') as HTMLButtonElement
         retry.addEventListener('click', () => void renderGenerations())
       }
+      // 从网格返回游戏列表时回到刚才滑到的位置（只恢复一次）。
+      restoreDexScroll('list')
       return
     }
     body.innerHTML = '<div class="dex-loading">正在加载世代列表…</div>'
@@ -442,6 +486,7 @@ export function mountDex(el: HTMLElement): void {
         </div>`
       body.querySelectorAll<HTMLButtonElement>('.dex-gen-row').forEach((btn) => {
         btn.addEventListener('click', () => {
+          rememberDexScroll('list')
           void renderGeneration(Number(btn.dataset.gen))
         })
       })
@@ -451,6 +496,8 @@ export function mountDex(el: HTMLElement): void {
       const retry = body.querySelector('#dexRetry') as HTMLButtonElement
       retry.addEventListener('click', () => void renderGenerations())
     }
+    // 从网格返回世代列表时回到刚才滑到的位置（只恢复一次）。
+    restoreDexScroll('list')
   }
 
   /* ---------------- 世代网格 ---------------- */
@@ -501,7 +548,10 @@ export function mountDex(el: HTMLElement): void {
       renderGrid()
     })
     body.querySelectorAll<HTMLButtonElement>('.dex-cell').forEach((btn) => {
-      btn.addEventListener('click', () => void openDetail(Number(btn.dataset.id)))
+      btn.addEventListener('click', () => {
+        rememberDexScroll('grid')
+        void openDetail(Number(btn.dataset.id))
+      })
     })
     // 空闲时预热下一屏原画进 SW 缓存：往下滚时秒出；只在浏览器空闲时跑，
     // 不抢首屏带宽（requestIdleCallback 不可用时 1.5s 后跑一次）。
@@ -517,6 +567,8 @@ export function mountDex(el: HTMLElement): void {
     } else {
       window.setTimeout(prefetch, 1500)
     }
+    // 从详情页返回时回到刚才滑到的位置（只恢复一次；初次进网格无待恢复值）。
+    restoreDexScroll('grid')
   }
 
   async function renderGeneration(id: number): Promise<void> {
@@ -638,8 +690,11 @@ export function mountDex(el: HTMLElement): void {
     const form = currentForm()
     if (!form) return
     /** 当前形态的大图：官方原画优先、像素兜底（与 sprite 回落链一致）；
-     * 4 个骑行形态（故勒顿/密勒顿各形态）两种图都没有，显示占位不破图。 */
+     * 4 个骑行形态（故勒顿/密勒顿各形态）两种图都没有，显示占位不破图。
+     * 像素图与原画相同时不设 data-full，第一次失败直接进「暂无图片」占位。 */
     const artSrc = shiny ? form.shinySprite : form.sprite
+    const pixelSrc = shiny ? form.shinySpritePixel : form.spritePixel
+    const fallbackAttr = pixelSrc && pixelSrc !== artSrc ? ` data-full="${pixelSrc}"` : ''
     const megaBadge = form.isMega ? '<span class="dex-mega-badge">MEGA</span>' : ''
     const statRows: Array<[string, number]> = [
       ['HP', form.baseStats.hp],
@@ -674,7 +729,7 @@ export function mountDex(el: HTMLElement): void {
     body.innerHTML = `
       <div class="card dex-detail-art">
         <div class="dex-detail-top">
-          ${artSrc ? `<img src="${artSrc}" decoding="async" alt="${esc(detail.nameZh ?? detail.nameEn)}${form.isMega ? '（超级进化）' : ''}">` : '<div class="dex-no-art">暂无图片</div>'}
+          ${artSrc ? `<img src="${artSrc}" decoding="async" onerror="window.__dexDetailImgFallback(this)"${fallbackAttr} alt="${esc(detail.nameZh ?? detail.nameEn)}${form.isMega ? '（超级进化）' : ''}">` : '<div class="dex-no-art">暂无图片</div>'}
           <div class="dex-detail-info">
             <h2>No.${detail.id} ${esc(detail.nameZh ?? detail.nameEn)}${megaBadge}</h2>
             <p>${esc(detail.nameEn)}${detail.genusZh ? ` · ${esc(detail.genusZh)}` : ''}</p>
@@ -958,12 +1013,27 @@ export function mountDex(el: HTMLElement): void {
       }
       shiny = false
       selectedMove = null
-      // 预取全部形态图片（普通 + 闪光），切换形态/闪光时不再等待加载。
-      for (const f of detail.forms) {
-        void preloadImage(f.sprite)
-        if (f.hasShiny) void preloadImage(f.shinySprite)
-      }
+      // 先渲染详情（当前形态大图立即开始加载），其它形态的图片空闲时再预取：
+      // 详情打开前把全部形态的图一次性预取完，会抢占带宽、把当前大图挤到
+      // 队尾——阿尔宙斯（18 形态 → 36 张预取）实测大图 3.8s 才出来，
+      // 而容器 225ms 就渲染好了。当前形态的图已在详情里加载，不重复预取。
       renderDetail()
+      const preloadOthers = () => {
+        if (!detail) return
+        for (const f of detail.forms) {
+          if (f.key === formKey) continue
+          void preloadImage(f.sprite)
+          if (f.hasShiny) void preloadImage(f.shinySprite)
+        }
+        // 当前形态的闪光图也空闲预取（切换闪光时秒出）。
+        const cur = currentForm()
+        if (cur?.hasShiny) void preloadImage(cur.shinySprite)
+      }
+      if (typeof requestIdleCallback === 'function') {
+        requestIdleCallback(preloadOthers, { timeout: 4000 })
+      } else {
+        window.setTimeout(preloadOthers, 1500)
+      }
     } catch (e) {
       body.innerHTML = `<p class="dex-error">详情加载失败：${esc(e instanceof Error ? e.message : String(e))}</p>
         <button type="button" class="secondary" id="dexRetry">重试</button>`
@@ -984,7 +1054,7 @@ export function mountDex(el: HTMLElement): void {
       // 否则吃吼霸 / 米立龙这类只在 names.json 里的名字搜不到。
       await loadSeedNames()
       const results = await searchSpeciesCandidates(q, 8)
-      if (searchInput.value.trim() !== q) return
+      if (liveQuery !== q) return
       if (results.length === 0) {
         suggestBox.hidden = true
         suggestBox.innerHTML = ''
@@ -995,7 +1065,7 @@ export function mountDex(el: HTMLElement): void {
         .map(
           (r) => `
             <button type="button" data-id="${r.id}" data-name="${esc(r.nameZh ?? r.nameEn)}">
-              <img src="${r.sprite}" alt="" loading="lazy" decoding="async">
+              <img src="${r.sprite}" alt="" loading="lazy" decoding="async" onerror="window.__dexImgFallback(this)">
               <span>${esc(r.nameZh ?? r.nameEn)}</span>
               <span class="dex-suggest-id">No.${r.id} · ${esc(r.nameEn)}</span>
             </button>`,
@@ -1009,7 +1079,9 @@ export function mountDex(el: HTMLElement): void {
           if (fullName) {
             searchInput.value = fullName
             query = fullName
+            liveQuery = fullName
           }
+          rememberDexScroll('grid')
           void openDetail(Number(btn.dataset.id))
         })
       })
@@ -1018,25 +1090,42 @@ export function mountDex(el: HTMLElement): void {
     }
   }
 
-  searchInput.addEventListener('input', () => {
-    query = searchInput.value
-    if ((genId !== null || gameSlug !== null) && detail === null) renderGrid()
+  /**
+   * 图鉴搜索查询入口（组字感知，见 src/lib/composition.ts）：
+   * - 组字中：只跑联想（用拼音串），不动网格、不改 query——网格不过滤
+   *   拼音，逐字重渲染只会把网格刷空还卡；
+   * - 组字结束 / 非组字输入：query = 输入框值，网格按需重渲染一次，
+   *   联想走同一套 200ms 防抖。
+   */
+  function handleDexQuery(q: string, composing: boolean): void {
     window.clearTimeout(suggestTimer)
-    const q = query.trim()
+    const queryText = q.trim()
     // 换词时先把旧联想清掉再等新结果：不等它回来，旧按钮还留在那里，
     // 点上去会跳回上一只宝可梦（搜完太乐巴戈斯再搜妙蛙种子就中招）。
     suggestBox.hidden = true
     suggestBox.innerHTML = ''
-    if (!q) return
+    liveQuery = queryText
+    if (composing) {
+      if (!queryText) return
+      suggestTimer = window.setTimeout(() => {
+        void fetchSuggestions(queryText)
+      }, 200)
+      return
+    }
+    query = q
+    if ((genId !== null || gameSlug !== null) && detail === null) renderGrid()
+    if (!queryText) return
     suggestTimer = window.setTimeout(() => {
-      void fetchSuggestions(q)
+      void fetchSuggestions(queryText)
     }, 200)
-  })
+  }
+  bindComposingSearch(searchInput, handleDexQuery)
 
   searchInput.addEventListener('focus', () => {
     window.clearTimeout(suggestBlurTimer)
     const q = searchInput.value.trim()
     if (!q) return
+    liveQuery = q
     void fetchSuggestions(q)
   })
 
@@ -1056,7 +1145,10 @@ export function mountDex(el: HTMLElement): void {
     }
     // 直接按图鉴号跳转
     const n = Number(query.trim())
-    if (Number.isInteger(n) && n > 0) void openDetail(n)
+    if (Number.isInteger(n) && n > 0) {
+      rememberDexScroll('grid')
+      void openDetail(n)
+    }
   }
 
   searchInput.addEventListener('keydown', (e) => {
@@ -1091,6 +1183,7 @@ export function mountDex(el: HTMLElement): void {
       const name = btn.dataset.quick ?? ''
       searchInput.value = name
       query = name
+      rememberDexScroll('grid')
       void (async () => {
         try {
           // 先等种子中文名就绪再搜：快点 chips 可能在挂载预热完成前触发。
@@ -1318,8 +1411,8 @@ export function mountDex(el: HTMLElement): void {
     }
   }
 
-  moveSearchInput.addEventListener('input', () => {
-    moveQuery = moveSearchInput.value
+  bindComposingSearch(moveSearchInput, (q) => {
+    moveQuery = q
     moveVisible = 60
     selectedDexMove = null
     void renderMoveDex()
@@ -1421,8 +1514,8 @@ export function mountDex(el: HTMLElement): void {
     }
   }
 
-  abilitySearchInput.addEventListener('input', () => {
-    abilityQuery = abilitySearchInput.value
+  bindComposingSearch(abilitySearchInput, (q) => {
+    abilityQuery = q
     abilityVisible = 60
     selectedDexAbility = null
     void renderAbilityDex()
@@ -1514,8 +1607,8 @@ export function mountDex(el: HTMLElement): void {
     box.scrollIntoView({ behavior: 'smooth', block: 'center' })
   }
 
-  ballSearchInput.addEventListener('input', () => {
-    ballQuery = ballSearchInput.value
+  bindComposingSearch(ballSearchInput, (q) => {
+    ballQuery = q
     ballVisible = 60
     selectedBall = null
     void renderBallDex()
@@ -1602,13 +1695,16 @@ export function mountDex(el: HTMLElement): void {
         }
         detailReturn = 'egg'
         setDexMode('species')
+        rememberDexScroll('egg')
         void openDetail(Number(btn.dataset.speciesId))
       })
     })
+    // 从详情页返回蛋群时回到刚才滑到的位置（只恢复一次）。
+    restoreDexScroll('egg')
   }
 
-  eggSearchInput.addEventListener('input', () => {
-    eggQuery = eggSearchInput.value
+  bindComposingSearch(eggSearchInput, (q) => {
+    eggQuery = q
     expandedEgg = null
     void renderEggDex()
   })
@@ -1633,6 +1729,38 @@ export function mountDex(el: HTMLElement): void {
     await openDetail(item.id)
   }
 
+  /** 第一世代首屏原画空闲预取（v1.1.10 任务 F）：世代目录出来后、用户点进
+   * 第一世代之前，把首屏 18 张原画先下到 SW 图片缓存里。点进去时首屏
+   * 不用再等网络逐张下（6× 节流实测首屏 18 张约 1.8s → 约 0.2s）。
+   * 只预取第一世代（目录首行、最常点的入口）；有跳详情时不预取，
+   * 免得跟详情的图抢带宽。走 preloadImage（SW 缓存优先，已缓存的不再
+   * 发请求）；空闲时跑，不抢首屏渲染与搜索的带宽。约 18×118KB，
+   * 只在联网且不是 2G 慢网时跑。 */
+  function prefetchGen1FirstScreen(): void {
+    try {
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) return
+      const conn = (navigator as Navigator & { connection?: { effectiveType?: string } }).connection
+      if (conn && (conn.effectiveType === 'slow-2g' || conn.effectiveType === '2g')) return
+    } catch {
+      /* 读不到网络状态时继续 */
+    }
+    const run = async () => {
+      try {
+        const list = await getGenerationSpeciesList(1)
+        for (const s of list.slice(0, 18)) {
+          void preloadImage(s.sprite)
+        }
+      } catch {
+        /* 预取失败静默：网格照常加载 */
+      }
+    }
+    if (typeof requestIdleCallback === 'function') {
+      requestIdleCallback(() => void run(), { timeout: 3000 })
+    } else {
+      window.setTimeout(() => void run(), 1200)
+    }
+  }
+
   // 每次挂载都从世代目录开始（不恢复上次浏览的世代）；队伍页队员 /
   // 使用率页跳过来时直接打开该宝可梦的详情页（带形态提示），悬浮按钮为
   // “← 返回队伍”/“← 返回使用率”。
@@ -1645,6 +1773,7 @@ export function mountDex(el: HTMLElement): void {
     // （旧代码是跳过来时只开详情、不渲染列表，详情一卡整个图鉴页就空了）。
     await renderGenerations()
     const jump = consumeDexJump()
+    if (!jump) prefetchGen1FirstScreen()
     if (jump) {
       activeJump = jump
       await openDetail(jump.speciesSlug, {

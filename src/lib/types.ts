@@ -66,6 +66,21 @@ export interface Team {
 /** 玩家上传的队伍：与 Team 同形，但来源固定为 'user'。 */
 export type UserTeam = Omit<Team, 'source'> & { source: 'user' }
 
+/** 队伍形状守卫（种子 JSON / 远端拉取的数据都先过它，不合格绝不进列表）。 */
+export function isTeam(value: unknown): value is Team {
+  if (!value || typeof value !== 'object') return false
+  const t = value as Record<string, unknown>
+  return (
+    typeof t.id === 'string' &&
+    typeof t.title === 'string' &&
+    (t.format === 'double' || t.format === 'single') &&
+    typeof t.source === 'string' &&
+    Array.isArray(t.members) &&
+    t.members.length === 6 &&
+    typeof t.updatedAt === 'string'
+  )
+}
+
 export interface ShareItem {
   nameZh: string
   /** 占比（0–100 的百分比数字）。 */

@@ -1,0 +1,126 @@
+/* 「我的配队」列表 + 编辑器（v1.1.10 任务 H）。 */
+
+.myteams-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.myteams-head h2 {
+  margin: 0;
+}
+
+.myteams-search input {
+  width: 100%;
+}
+
+.myteams-count {
+  color: var(--muted);
+  font-size: 13px;
+  margin: 10px 0;
+}
+
+.myteams-import {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.myteams-import-row {
+  display: flex;
+  gap: 8px;
+}
+
+.myteams-import-row input {
+  flex: 1;
+  min-width: 0;
+}
+
+.myteams-import textarea {
+  width: 100%;
+}
+
+.myteams-msg {
+  color: var(--muted);
+  font-size: 13px;
+  margin: 0;
+}
+
+.myteams-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.myteam-row {
+  display: flex;
+  gap: 8px;
+  align-items: stretch;
+}
+
+.myteam-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  padding: 10px;
+  cursor: pointer;
+  color: var(--text);
+  text-align: left;
+}
+
+.myteam-sprites {
+  display: flex;
+  gap: 2px;
+}
+
+.myteam-sprite {
+  width: 40px;
+  height: 40px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.myteam-sprite img {
+  width: 40px;
+  height: 40px;
+  object-fit: contain;
+}
+
+.myteam-empty img {
+  opacity: 0.45;
+}
+
+.myteam-title {
+  font-weight: 700;
+  font-size: 15px;
+}
+
+.myteam-meta {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.myteam-copy,
+.myteam-del {
+  align-self: center;
+  flex: none;
+}
+
+.myteam-clear {
+  margin-top: 6px;
+}
+
+.myteams-format {
+  display: flex;
+  gap: 8px;
+  margin: 10px 0;
+}
