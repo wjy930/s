@@ -183,8 +183,8 @@ void checkRemoteData()
 // 延后到首次渲染完成后再弹：render() 开头会清掉所有浮层，同步调用会被立即关掉。
 setTimeout(() => maybeShowChangelogModal(), 500)
 
-// “作者的话”改版后弹一次：作者改完文案后，用户下次打开弹一次，关掉后不再弹，
-// 直到文案再改。更新公告正在弹时这次顺延到下次启动（弹窗里自己会判断）。
+// “作者的话”每次打开都弹（v1.2.5）：云端有文案就弹，勾了“不再提醒”才停，
+// 文案改了再弹一次。更新公告正在弹时这次顺延到下次启动（弹窗里自己会判断）。
 setTimeout(() => void maybeShowAuthorMessageModal(), 500)
 
 window.addEventListener('hashchange', render)

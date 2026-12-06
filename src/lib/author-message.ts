@@ -23,21 +23,26 @@ export function hashAuthorMessage(text: string): string {
   return h.toString(16)
 }
 
-const SEEN_HASH_KEY = 'pca:author-message-seen-hash'
+/**
+ * “不再提醒”（v1.2.5）：按文案哈希存，勾选后当前这条文案不再弹；
+ * 作者改了文案（哈希变了）会再弹一次——新内容用户还没表过态。
+ * 注意：不是“勾一次永久屏蔽所有未来文案”。
+ */
+const MUTED_HASH_KEY = 'pca:author-message-muted-hash'
 
-/** 已看过的文案哈希（没看过返回 null）。 */
-export function getSeenAuthorMessageHash(): string | null {
+/** 被用户勾过“不再提醒”的文案哈希（没勾过返回 null）。 */
+export function getMutedAuthorMessageHash(): string | null {
   try {
-    return localStorage.getItem(SEEN_HASH_KEY)
+    return localStorage.getItem(MUTED_HASH_KEY)
   } catch {
     return null
   }
 }
 
-/** 把当前文案哈希记为已看过。 */
-export function markAuthorMessageSeen(hash: string): void {
+/** 把当前文案哈希记为“不再提醒”。 */
+export function muteAuthorMessage(hash: string): void {
   try {
-    localStorage.setItem(SEEN_HASH_KEY, hash)
+    localStorage.setItem(MUTED_HASH_KEY, hash)
   } catch {
     /* 忽略 */
   }

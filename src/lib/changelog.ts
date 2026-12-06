@@ -12,6 +12,12 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.2.5',
+    notes: [
+      '“作者的话”改成每次打开都弹：只要作者写了话，打开 App 就弹出来看，不用等文案改了才弹；弹窗里加了“不再提醒”，勾上再关掉就不再弹这条，作者改了新文案会再弹一次',
+    ],
+  },
+  {
     version: '1.2.4',
     notes: [
       '官方配信表改排序了：每组里进行中的都排在前面、已结束的排在后面，各自内部还是最新的在前，不用再往下翻找还能领的',

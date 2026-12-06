@@ -24,9 +24,9 @@ import {
   AUTHOR_MESSAGE_MAX,
   AUTHOR_MESSAGE_PLACEHOLDER,
   getAuthorMessage,
-  getSeenAuthorMessageHash,
+  getMutedAuthorMessageHash,
   hashAuthorMessage,
-  markAuthorMessageSeen,
+  muteAuthorMessage,
   saveAuthorMessage,
 } from './lib/author-message'
 import { getThemePreference, setThemePreference, type ThemePreference } from './lib/theme'
@@ -154,7 +154,9 @@ export function maybeShowChangelogModal(): void {
   openChangelogModal([entry])
 }
 
-/** “作者的话”弹窗：文案全文 + “知道了”按钮，两种关闭都记为已看过。 */
+/** “作者的话”弹窗（v1.2.5）：文案全文 + “不再提醒”勾选 + “知道了”按钮。
+ * 勾选后关闭：当前这条文案以后不再弹；不勾选：下次打开还弹。
+ * 两种关闭（✕ / 知道了）都按勾选状态处理。 */
 export function openAuthorMessageModal(text: string, hash: string): void {
   const overlay = makeOverlay()
   overlay.classList.add('sheet-overlay--modal')
@@ -165,10 +167,13 @@ export function openAuthorMessageModal(text: string, hash: string): void {
         <button type="button" class="modal-close" aria-label="关闭">✕</button>
       </div>
       <p class="author-message-modal-text">${esc(text)}</p>
+      <label class="author-message-mute"><input type="checkbox" class="author-message-mute-check" /> 不再提醒</label>
       <div class="btn-row"><button type="button" class="author-message-ok">知道了</button></div>
     </div>`
   const close = (): void => {
-    markAuthorMessageSeen(hash)
+    if (overlay.querySelector<HTMLInputElement>('.author-message-mute-check')?.checked) {
+      muteAuthorMessage(hash)
+    }
     overlay.remove()
   }
   overlay.querySelector('.modal-close')?.addEventListener('click', close)
@@ -176,9 +181,10 @@ export function openAuthorMessageModal(text: string, hash: string): void {
 }
 
 /**
- * 启动时调用一次（v1.1.8）：作者改了文案后，用户下次打开弹一次；关掉后
- * 不再弹，直到文案再改。已有浮层时（更新公告正在弹）这次跳过、不记已看过，
- * 下次启动再弹；拉取失败/离线时静默跳过；作者本机不弹自己的文案。
+ * 启动时调用一次（v1.2.5）：云端有文案就每次打开都弹一次，直到用户勾了
+ * “不再提醒”；作者改了文案（哈希变了）会再弹一次。已有浮层时（更新公告
+ * 正在弹）这次跳过，下次启动再弹；拉取失败/离线时静默跳过；作者本机不弹
+ * 自己的文案。
  */
 export async function maybeShowAuthorMessageModal(): Promise<void> {
   if (isAuthorUnlocked()) return
@@ -191,7 +197,7 @@ export async function maybeShowAuthorMessageModal(): Promise<void> {
   }
   if (!text) return
   const hash = hashAuthorMessage(text)
-  if (getSeenAuthorMessageHash() === hash) return
+  if (getMutedAuthorMessageHash() === hash) return
   if (document.querySelector('.sheet-overlay')) return // 拉取期间冒出的浮层同样顺延
   openAuthorMessageModal(text, hash)
 }

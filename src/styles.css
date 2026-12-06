@@ -514,6 +514,24 @@ a:focus-visible {
   word-break: break-word;
 }
 
+/* “作者的话”弹窗“不再提醒”勾选（v1.2.5）：跟弹窗其余次要文字同款灰色小字。 */
+.author-message-mute {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 16px;
+  color: var(--muted);
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.author-message-mute input {
+  width: 16px;
+  height: 16px;
+  accent-color: var(--brand);
+  cursor: pointer;
+}
+
 .changelog-entry h3 {
   margin: 16px 0 8px;
   font-size: 15px;
