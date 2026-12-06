@@ -248,13 +248,15 @@ function openPickerSheet(p: PickerHandle): void {
   overlay.innerHTML = `
     <div class="sheet calc-sheet" role="dialog" aria-label="${esc(p.title)}">
       <div class="calc-sheet-head">
-        <h2>${esc(p.title)}</h2>
-        <button type="button" class="calc-sheet-done">完成</button>
-      </div>
-      <div class="calc-sheet-search">
-        <div class="calc-search-wrap">
-          <input type="search" class="calc-poke-search" autocomplete="off" aria-label="${esc(p.title)}">
-          <div class="calc-suggest" hidden></div>
+        <div class="calc-sheet-head-row">
+          <h2>${esc(p.title)}</h2>
+          <button type="button" class="calc-sheet-done">完成</button>
+        </div>
+        <div class="calc-sheet-search">
+          <div class="calc-search-wrap">
+            <input type="search" class="calc-poke-search" autocomplete="off" aria-label="${esc(p.title)}">
+            <div class="calc-suggest" hidden></div>
+          </div>
         </div>
       </div>
       <div class="calc-sheet-body"></div>
@@ -336,7 +338,7 @@ export function createPicker(host: HTMLElement, opts: PickerOptions): PickerHand
     moves: Array.from({ length: opts.moveSlots }, () => ''),
   }
 
-  // 格子：已选显示图 + 名（+ 形态），未选显示红白球占位（+ 空位文案，如“攻击方”）。
+  // 格子：已选显示图，未选显示灰白球占位。
   host.innerHTML = `<button type="button" class="member-chip calc-cell" aria-label="${esc(opts.title)}"></button>`
   const cellBtn = host.querySelector('.calc-cell') as HTMLButtonElement
 

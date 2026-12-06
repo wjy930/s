@@ -89,7 +89,7 @@ export function mountMyTeams(el: HTMLElement): void {
     return t.members.filter(Boolean).length
   }
 
-  /** 队员格：只留宝可梦图（v1.2.0 定：不显示名字和形态文字）；没图先放红白球占位，
+  /** 队员格：只留宝可梦图（v1.2.0 定：不显示名字和形态文字）；没图先放灰白球占位，
    * 渲染后由 fillPendingTeamSprites 按需补图，查不到就留球，不留空白。 */
   function memberChipHtml(m: MyTeamMember | null): string {
     if (!m) {

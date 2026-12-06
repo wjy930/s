@@ -11,8 +11,8 @@
 import { getSeedSpriteUrl, spriteMapKey } from './api'
 import { getPokemonDetail, type DexDetail, type DexFormData } from './pokeapi'
 
-/** 红白球（朱紫官方包包图 160×160，透明底）：未选格子 / 空槽位的占位图。 */
-export const HD_BALL_URL = '/icons/poke-ball-sv.png'
+/** 灰白球（用户参考图直接抠出 160×160，透明底）：未选格子 / 空槽位的占位图（v1.2.1：用户要空槽位用灰白球，照抄参考图；红白球只留在球图鉴里）。 */
+export const HD_BALL_URL = '/icons/poke-ball-grey.png'
 
 function esc(s: string): string {
   return s

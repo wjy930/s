@@ -281,7 +281,7 @@
 
 .team-card h3 {
   margin: 0;
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 600;
   line-height: 1.4;
   overflow-wrap: anywhere;
@@ -468,6 +468,16 @@
   padding: 0;
   cursor: pointer;
   text-align: left;
+}
+
+/* 队伍配置页队员名（v1.2.1 恢复显示）：只显示名字、不显示形态文字；
+ * 9px + 不折行——五字名 9px 约 45px，360px 下格子约 43px，每边溢出
+ * 约 1px 落进 4px 间隙，不重叠；390px 下完全放得下。 */
+.member-name {
+  font-size: 9px;
+  font-weight: 600;
+  line-height: 1.3;
+  white-space: nowrap;
 }
 
 .member-sprite {

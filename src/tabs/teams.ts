@@ -262,7 +262,7 @@ function teamCardHtml(
       <div class="team-members">
         ${team.members
           .map(
-            (m) => `<button type="button" class="member-chip" data-jump-species="${escapeHtml(m.speciesEn)}" data-jump-form="${escapeHtml(m.form ?? '')}" aria-label="查看${escapeHtml(memberDisplayName(m))}的图鉴">${memberSpriteHtml(m, 'member-sprite')}</button>`,
+            (m) => `<button type="button" class="member-chip" data-jump-species="${escapeHtml(m.speciesEn)}" data-jump-form="${escapeHtml(m.form ?? '')}" aria-label="查看${escapeHtml(memberDisplayName(m))}的图鉴">${memberSpriteHtml(m, 'member-sprite')}<span class="member-name">${highlight(m.speciesZh, query)}</span></button>`,
           )
           .join('')}
       </div>
