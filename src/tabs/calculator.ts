@@ -164,6 +164,8 @@ let sheetPicker: PickerHandle | null = null
 let sheetClearBtn: HTMLButtonElement | null = null
 let sheetKeyHandler: ((e: KeyboardEvent) => void) | null = null
 let sheetSuggestTimer: number | undefined
+/** visualViewport 同步回调（iOS 键盘顶起时让弹层跟随可见区域，见 openPickerSheet）。 */
+let sheetViewportSync: (() => void) | null = null
 /** 当前正在搜的查询串（含组字中的拼音），见 src/lib/composition.ts。 */
 let sheetLiveQuery = ''
 
@@ -173,6 +175,14 @@ function closePickerSheet(): void {
   if (sheetKeyHandler) {
     document.removeEventListener('keydown', sheetKeyHandler)
     sheetKeyHandler = null
+  }
+  if (sheetViewportSync) {
+    const vv = window.visualViewport
+    if (vv) {
+      vv.removeEventListener('resize', sheetViewportSync)
+      vv.removeEventListener('scroll', sheetViewportSync)
+    }
+    sheetViewportSync = null
   }
   sheetOverlay?.remove()
   sheetOverlay = null
@@ -270,6 +280,38 @@ function openPickerSheet(p: PickerHandle): void {
   sheetSuggestBox = overlay.querySelector('.calc-suggest')
   sheetClearBtn = overlay.querySelector('.calc-sheet-clear')
   sheetPicker = p
+  // iOS 键盘弹起时 visual viewport 缩小，但 fixed 弹层按 layout viewport
+  // 定位，底部会被键盘盖住（v1.2.1 用户实拍：键盘出来后弹层不在视野里，
+  // 得自己往下翻才看到）。跟随 visualViewport 定位弹层，让它始终贴在
+  // 可见区域底部（键盘上方）；键盘收起时 resize 事件把它带回全屏。
+  // 无键盘时 visualViewport 与窗口同高，等同于 inset: 0，桌面端无影响。
+  // 全部计算器面板 + 单个选择器都走 openPickerSheet，共用这一处。
+  const vv = window.visualViewport
+  if (vv) {
+    sheetViewportSync = () => {
+      if (!sheetOverlay || !sheetOverlay.isConnected) {
+        // 弹层已被外部路径移除：解绑，避免泄漏。
+        if (sheetViewportSync) {
+          vv.removeEventListener('resize', sheetViewportSync)
+          vv.removeEventListener('scroll', sheetViewportSync)
+          sheetViewportSync = null
+        }
+        return
+      }
+      sheetOverlay.style.top = `${vv.offsetTop}px`
+      sheetOverlay.style.height = `${vv.height}px`
+      // 弹层自身 max-height 只认 100dvh，不同 iOS 版本键盘弹起时 dvh
+      // 是否缩小并不一致；按可见高度直接设死，保证弹层一定塞进可见区，
+      // 表单再长也只在弹层内部滚、检索吸顶不动。
+      const sheet = sheetOverlay.querySelector('.calc-sheet')
+      if (sheet instanceof HTMLElement) {
+        sheet.style.maxHeight = `${Math.max(vv.height - 24, 160)}px`
+      }
+    }
+    sheetViewportSync()
+    vv.addEventListener('resize', sheetViewportSync)
+    vv.addEventListener('scroll', sheetViewportSync)
+  }
   overlay.querySelector('.calc-sheet-done')?.addEventListener('click', () => closePickerSheet())
   sheetClearBtn?.addEventListener('click', () => {
     sheetPicker?.clearSlot()

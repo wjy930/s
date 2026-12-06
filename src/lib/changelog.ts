@@ -12,6 +12,13 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.2.2',
+    notes: [
+      '点格子打开弹层，不用再自己往下翻了：键盘弹出来弹层也自动贴在键盘上方，检索框一打开就在视野里',
+      '空槽位的灰白球换成清晰版了：之前那张是从截图抠出来放大的、有点糊，现在是重新画的清晰版',
+    ],
+  },
+  {
     version: '1.2.1',
     notes: [
       '空槽位的球换成灰白球了：没选宝可梦的格子显示灰白球，红白球只留在精灵球图鉴里',
