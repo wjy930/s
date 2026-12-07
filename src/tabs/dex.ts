@@ -35,6 +35,7 @@ import {
   resolveDetailTarget,
   searchSpeciesCandidates,
   spriteUrl,
+  Z_MOVE_SLUGS,
   type AbilityDetail,
   type DexBasics,
   type DexDetail,
@@ -300,6 +301,7 @@ export function mountDex(el: HTMLElement): void {
         </div>
         <div class="dex-filter-row" id="dexMoveTypeFilter"></div>
         <div class="dex-filter-row" id="dexMoveCatFilter"></div>
+        <div class="dex-filter-row" id="dexMoveZFilter"></div>
       </section>
       <div id="dexMoveList" style="margin-top:12px"></div>
     </div>
@@ -1263,6 +1265,8 @@ export function mountDex(el: HTMLElement): void {
   let moveQuery = ''
   let moveTypeFilter: string | null = null
   let moveCatFilter: string | null = null
+  /** Z 招式筛选（v1.2.7）：只列 Z 招式，再点恢复全部。 */
+  let moveZFilter = false
   let moveVisible = 60
   let abilityQuery = ''
   let abilityVisible = 60
@@ -1337,7 +1341,8 @@ export function mountDex(el: HTMLElement): void {
 
   function filteredMoves(): Array<[string, SeedMoveDetail]> {
     const q = moveQuery.trim().toLowerCase()
-    return (moveDexData ?? []).filter(([, m]) => {
+    return (moveDexData ?? []).filter(([slug, m]) => {
+      if (moveZFilter && !Z_MOVE_SLUGS.has(slug)) return false
       if (moveTypeFilter && m.type !== moveTypeFilter) return false
       if (moveCatFilter && m.category !== moveCatFilter) return false
       if (!q) return true
@@ -1390,6 +1395,16 @@ export function mountDex(el: HTMLElement): void {
           catFilter.querySelectorAll('.dex-filter-chip').forEach((c) => c.classList.toggle('active', c === btn))
           void renderMoveDex()
         })
+      })
+      // Z 招式开关（v1.2.7）：单个切换按钮，点一下只列 Z 招式，再点恢复全部。
+      const zFilter = el.querySelector('#dexMoveZFilter') as HTMLElement
+      zFilter.innerHTML = `<button type="button" class="dex-filter-chip" data-z="1">Z招式</button>`
+      zFilter.querySelector<HTMLButtonElement>('[data-z]')?.addEventListener('click', (e) => {
+        moveZFilter = !moveZFilter
+        moveVisible = 60
+        selectedDexMove = null
+        ;(e.currentTarget as HTMLElement).classList.toggle('active', moveZFilter)
+        void renderMoveDex()
       })
     }
     const list = filteredMoves()

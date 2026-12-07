@@ -159,7 +159,9 @@ function slugifyEnglish(name: string): string {
   return name
     .toLowerCase()
     .replace(/[’']/g, '')
-    .replace(/[^a-z0-9]+/g, '-')
+    // 与 pokeapi.ts 的 toSlug 同理：横线原样保留，Z 招式 '--physical' /
+    // '--special' 这类双横线 slug 不能压成单横线（v1.2.7）。
+    .replace(/[^a-z0-9-]+/g, '-')
     .replace(/^-+|-+$/g, '')
 }
 

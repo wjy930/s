@@ -228,7 +228,11 @@ export function toSlug(nameEn: string): string {
   return nameEn
     .toLowerCase()
     .replace(/['’.]/g, '')
-    .replace(/[^a-z0-9]+/g, '-')
+    // 横线原样保留，只把非字母数字且非横线的字符段换成 '-'：
+    // PokeAPI 里究极巨龙震天地这类通用 Z 招式是 '--physical' / '--special'
+    // 两个独立招式（devastating-drake--physical / --special），旧正则
+    // [^a-z0-9]+ 会把 '--' 压成 '-'，种子查不到、PokeAPI 也 404（v1.2.7）。
+    .replace(/[^a-z0-9-]+/g, '-')
     .replace(/^-|-$/g, '')
 }
 
@@ -1001,11 +1005,14 @@ function buildLearnset(
   return { groups, versionGroupZh: VERSION_GROUP_ZH[bestGroup] ?? bestGroup }
 }
 
-/** PokeAPI 招式 slug 转展示英文名（wood-hammer → Wood Hammer 近似；详情以 move 接口为准）。 */
+/** PokeAPI 招式 slug 转展示英文名（wood-hammer → Wood Hammer 近似；详情以 move 接口为准）。
+ * 空段过滤掉：devastating-drake--special → Devastating Drake Special，
+ * 不留双空格（v1.2.7）。 */
 export function displayMoveName(slug: string): string {
   return slug
     .split('-')
-    .map((w) => (w ? w[0].toUpperCase() + w.slice(1) : w))
+    .filter((w) => w.length > 0)
+    .map((w) => w[0].toUpperCase() + w.slice(1))
     .join(' ')
 }
 
@@ -2004,6 +2011,68 @@ export interface SeedAbilityOwner {
   hidden: boolean
 }
 
+/** Z 招式（v1.2.7）：招式图鉴「Z招式」筛选的依据。
+ * 35 个 Z 招式在种子表里是 53 条：18 个属性 Z 招式各分物理/特殊两条
+ * （PokeAPI 里就是两个独立招式，如 devastating-drake--physical /
+ * --special），17 个专属 Z 招式各一条。全部 53 条已逐条核对：PokeAPI
+ * 200、pp=1、第七世代，种子表里全有。注意 pp==1 不能当判定条件——
+ * 复生祈祷、写生、挣扎也是 pp=1，但不是 Z 招式。 */
+export const Z_MOVE_SLUGS: ReadonlySet<string> = new Set([
+  '10-000-000-volt-thunderbolt',
+  'acid-downpour--physical',
+  'acid-downpour--special',
+  'all-out-pummeling--physical',
+  'all-out-pummeling--special',
+  'black-hole-eclipse--physical',
+  'black-hole-eclipse--special',
+  'bloom-doom--physical',
+  'bloom-doom--special',
+  'breakneck-blitz--physical',
+  'breakneck-blitz--special',
+  'catastropika',
+  'clangorous-soulblaze',
+  'continental-crush--physical',
+  'continental-crush--special',
+  'corkscrew-crash--physical',
+  'corkscrew-crash--special',
+  'devastating-drake--physical',
+  'devastating-drake--special',
+  'extreme-evoboost',
+  'genesis-supernova',
+  'gigavolt-havoc--physical',
+  'gigavolt-havoc--special',
+  'guardian-of-alola',
+  'hydro-vortex--physical',
+  'hydro-vortex--special',
+  'inferno-overdrive--physical',
+  'inferno-overdrive--special',
+  'lets-snuggle-forever',
+  'light-that-burns-the-sky',
+  'malicious-moonsault',
+  'menacing-moonraze-maelstrom',
+  'never-ending-nightmare--physical',
+  'never-ending-nightmare--special',
+  'oceanic-operetta',
+  'pulverizing-pancake',
+  'savage-spin-out--physical',
+  'savage-spin-out--special',
+  'searing-sunraze-smash',
+  'shattered-psyche--physical',
+  'shattered-psyche--special',
+  'sinister-arrow-raid',
+  'soul-stealing-7-star-strike',
+  'splintered-stormshards',
+  'stoked-sparksurfer',
+  'subzero-slammer--physical',
+  'subzero-slammer--special',
+  'supersonic-skystrike--physical',
+  'supersonic-skystrike--special',
+  'tectonic-rage--physical',
+  'tectonic-rage--special',
+  'twinkle-tackle--physical',
+  'twinkle-tackle--special',
+])
+
 export interface SeedAbilityDetail {
   zh?: string | null
   effect?: string | null
@@ -2288,7 +2357,15 @@ export async function getMoveDetail(moveEn: string): Promise<MoveDetail> {
         statChanges: entry.statChanges ?? [],
       }
     }
-    const move = await fetchJson<ApiMove>(`${BASE}/move/${slug}/`)
+    // 种子没有才实时取 PokeAPI。一次抖动不直接报错：等 800ms 再试一次，
+    // 第二次还失败才抛给调用方显示加载失败（v1.2.7）。
+    let move: ApiMove
+    try {
+      move = await fetchJson<ApiMove>(`${BASE}/move/${slug}/`)
+    } catch {
+      await new Promise((r) => setTimeout(r, 800))
+      move = await fetchJson<ApiMove>(`${BASE}/move/${slug}/`)
+    }
     const nameZh = pickZhName(move.names)
     if (nameZh) rememberZhName(displayMoveName(move.name), nameZh)
     // effect_entries 没有中文：回落到最新的中文风味文本（优先朱紫），
