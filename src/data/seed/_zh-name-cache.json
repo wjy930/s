@@ -67,6 +67,7 @@
     "380": "拉帝亚斯",
     "381": "拉帝欧斯",
     "389": "土台龟",
+    "392": "烈焰猴",
     "395": "帝王拿波",
     "398": "姆克鹰",
     "405": "伦琴猫",
@@ -539,7 +540,8 @@
     "yache-berry": "番荔果",
     "ampharosite": "电龙进化石",
     "babiri-berry": "霹霹果",
-    "mirror-herb": "模仿香草"
+    "mirror-herb": "模仿香草",
+    "starminite": "宝石海星进化石"
   },
   "ability": {
     "grassy-surge": "青草制造者",
@@ -722,7 +724,8 @@
     "berserk": "怒火冲天",
     "gluttony": "贪吃鬼",
     "quick-feet": "飞毛腿",
-    "costar": "同台共演"
+    "costar": "同台共演",
+    "guard-dog": "看门犬"
   },
   "nature": {
     "adamant": "固执",
