@@ -232,6 +232,66 @@ export function toSlug(nameEn: string): string {
     .replace(/^-|-$/g, '')
 }
 
+/**
+ * 形态 slug → 基础物种 + 形态 key（v1.2.6）：
+ * 这些 slug 在 PokeAPI 里不是独立物种（/pokemon-species/ 404），
+ * 队伍/使用率数据却拿它们当物种名用，详情页直接查物种就会 404。
+ * - A 组：形态是独立宝可梦条目（/pokemon/ 200），如米立龙三种形态、
+ *   洛托姆五种形态、代欧奇希斯攻击形态等——只收种子数据里实际出现
+ *   的 10 个，其余同类（如 shaymin-sky、charizard-mega-x）走
+ *   getPokemonDetail 里的 pokemon.species 通用回落；
+ * - B 组：App/队伍数据自用的简写（/pokemon/ 也 404），只能静态映射，
+ *   如 indeedee-f → indeedee-female、sirfetch-d → sirfetchd。
+ * 地区形态在 PokeAPI 里是基础物种的 variety，走 getPokemonDetail
+ * 的 pokemon.species 通用回落，不在这里。
+ */
+const FORM_SLUG_ALIASES: Record<string, { species: string; form: string }> = {
+  // A 组：种子数据里实际出现的形态 slug
+  'tatsugiri-curly': { species: 'tatsugiri', form: 'tatsugiri-curly' },
+  'tatsugiri-droopy': { species: 'tatsugiri', form: 'tatsugiri-droopy' },
+  'tatsugiri-stretchy': { species: 'tatsugiri', form: 'tatsugiri-stretchy' },
+  'rotom-heat': { species: 'rotom', form: 'rotom-heat' },
+  'rotom-wash': { species: 'rotom', form: 'rotom-wash' },
+  'toxtricity-low-key': { species: 'toxtricity', form: 'toxtricity-low-key' },
+  'deoxys-attack': { species: 'deoxys', form: 'deoxys-attack' },
+  'giratina-origin': { species: 'giratina', form: 'giratina-origin' },
+  'floette-eternal': { species: 'floette', form: 'floette-eternal' },
+  'lycanroc-dusk': { species: 'lycanroc', form: 'lycanroc-dusk' },
+  'gourgeist-large': { species: 'gourgeist', form: 'gourgeist-large' },
+  // B 组：App 侧简写（pokemon/ 与 pokemon-species/ 都 404）
+  'basculegion-f': { species: 'basculegion', form: 'basculegion-female' },
+  'farfetch-d': { species: 'farfetchd', form: 'farfetchd' },
+  'greninja-bond': { species: 'greninja', form: 'greninja-battle-bond' },
+  'indeedee-f': { species: 'indeedee', form: 'indeedee-female' },
+  'maushold-four': { species: 'maushold', form: 'maushold-family-of-four' },
+  'maushold-three': { species: 'maushold', form: 'maushold-family-of-three' },
+  'meowstic-f': { species: 'meowstic', form: 'meowstic-female' },
+  'sirfetch-d': { species: 'sirfetchd', form: 'sirfetchd' },
+  'squawkabilly-yellow': { species: 'squawkabilly', form: 'squawkabilly-yellow-plumage' },
+  'squawkabilly-green': { species: 'squawkabilly', form: 'squawkabilly-green-plumage' },
+  'squawkabilly-blue': { species: 'squawkabilly', form: 'squawkabilly-blue-plumage' },
+  'squawkabilly-white': { species: 'squawkabilly', form: 'squawkabilly-white-plumage' },
+  'tauros-paldea-aqua': { species: 'tauros', form: 'tauros-paldea-aqua-breed' },
+  'tauros-paldea-blaze': { species: 'tauros', form: 'tauros-paldea-blaze-breed' },
+  'tauros-paldea-combat': { species: 'tauros', form: 'tauros-paldea-combat-breed' },
+  'vivillon-fancy': { species: 'vivillon', form: 'vivillon-fancy' },
+}
+
+/**
+ * 详情目标解析：形态 slug → 基础物种 + 形态 key。
+ * 表里没有的原样返回（物种 404 时 getPokemonDetail 再用宝可梦条目
+ * 的 species 字段兜底）。数字 id 原样返回。
+ */
+export function resolveDetailTarget(key: string | number): {
+  speciesKey: string
+  formKey?: string
+} {
+  const slug = typeof key === 'number' ? String(key) : toSlug(String(key))
+  const alias = FORM_SLUG_ALIASES[slug]
+  if (alias) return { speciesKey: alias.species, formKey: alias.form }
+  return { speciesKey: slug }
+}
+
 /* ------------------------------------------------------------------ */
 /* 原始 API 形状（只取用到的字段）                                         */
 /* ------------------------------------------------------------------ */
@@ -260,6 +320,8 @@ interface ApiSprites {
 interface ApiPokemon {
   id: number
   name: string
+  /** 所属物种（形态 slug 回落到基础物种时用，如 tatsugiri-stretchy → tatsugiri）。 */
+  species: ApiNamed
   height: number
   weight: number
   /** 基础经验值（击败后获得；不同形态可能不同）。 */
@@ -1453,21 +1515,301 @@ function buildBasics(species: ApiSpecies): DexBasics {
 
 /** 图鉴详情内存缓存：同一只宝可梦来回点开不再重新请求（会话内有效）。 */
 const detailCache = new Map<string, DexDetail>()
+/** 已拉全形态的详情（WeakSet：同一对象多 key 共享，不会漏判）。 */
+const detailComplete = new WeakSet<DexDetail>()
+/** 在途的详情构建（同物种并发只建一次）。 */
+const detailInflight = new Map<string, Promise<DexDetail>>()
+/** 渐进回调订阅（同物种多处同时打开时都通知到）。 */
+const detailProgressSubs = new Map<string, Set<(d: DexDetail, complete: boolean) => void>>()
 
-export async function getPokemonDetail(
-  nameOrId: string | number,
+function notifyDetailProgress(key: string, d: DexDetail, complete: boolean): void {
+  const subs = detailProgressSubs.get(key)
+  if (!subs) return
+  for (const fn of [...subs]) {
+    try {
+      fn(d, complete)
+    } catch {
+      /* 回调异常不影响主流程 */
+    }
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/* 详情页磁盘缓存（v1.2.6）：建好的 DexDetail 直接存 localStorage，      */
+/* 二次打开（跨会话）零请求直接渲染。宝可梦本体约 350KB 不适合进磁盘，   */
+/* 建好的详情只有约 10–15KB。24h TTL，总量约 2MB、按时间淘汰最旧的。     */
+/* ------------------------------------------------------------------ */
+const DETAIL_DISK_KEY = 'pca:dex-detail-cache:v1'
+const DETAIL_DISK_BUDGET_BYTES = 2 * 1024 * 1024
+
+interface DetailDiskEntry {
+  t: number
+  data: DexDetail
+}
+
+let detailDiskCache: Record<string, DetailDiskEntry> | null = null
+
+function readDetailDiskCache(): Record<string, DetailDiskEntry> {
+  try {
+    const raw = localStorage.getItem(DETAIL_DISK_KEY)
+    if (!raw) return {}
+    const parsed = JSON.parse(raw) as Record<string, DetailDiskEntry>
+    return parsed && typeof parsed === 'object' ? parsed : {}
+  } catch {
+    return {}
+  }
+}
+
+/** 磁盘里的详情（24h 内有效；数字 id 按全国图鉴号扫一遍）。 */
+function getDetailDiskEntry(key: string): DexDetail | null {
+  try {
+    if (!detailDiskCache) detailDiskCache = readDetailDiskCache()
+    const now = Date.now()
+    const hit = detailDiskCache[key]
+    if (hit && now - hit.t < CACHE_TTL_MS) return hit.data as DexDetail
+    if (/^\d+$/.test(key)) {
+      const id = Number(key)
+      for (const e of Object.values(detailDiskCache)) {
+        if (e?.data && e.data.id === id && now - e.t < CACHE_TTL_MS) return e.data as DexDetail
+      }
+    }
+    return null
+  } catch {
+    return null
+  }
+}
+
+function writeDetailDiskCache(key: string, detail: DexDetail): void {
+  try {
+    if (!detailDiskCache) detailDiskCache = readDetailDiskCache()
+    detailDiskCache[key] = { t: Date.now(), data: detail }
+    const raw = JSON.stringify(detailDiskCache)
+    if (raw.length <= DETAIL_DISK_BUDGET_BYTES) {
+      localStorage.setItem(DETAIL_DISK_KEY, raw)
+      return
+    }
+    // 超预算：最新的优先保留，最旧的先淘汰；刚写进来的这一条一定保留。
+    const entries = Object.entries(detailDiskCache).sort((a, b) => b[1].t - a[1].t)
+    const kept: Record<string, DetailDiskEntry> = {}
+    let size = 2 // {}
+    for (const [k, v] of entries) {
+      const s = JSON.stringify(v).length + k.length + 3
+      if (size + s > DETAIL_DISK_BUDGET_BYTES) continue
+      kept[k] = v
+      size += s
+    }
+    if (!kept[key]) kept[key] = detailDiskCache[key]
+    detailDiskCache = kept
+    localStorage.setItem(DETAIL_DISK_KEY, JSON.stringify(detailDiskCache))
+  } catch {
+    // 配额满等：清掉磁盘详情缓存，下次再写（内存缓存不受影响）。
+    try {
+      localStorage.removeItem(DETAIL_DISK_KEY)
+    } catch {
+      /* 忽略 */
+    }
+    detailDiskCache = {}
+  }
+}
+
+/**
+ * 多形态物种的默认形态（即该 variety 立绘对应的 form；见 scripts/gen-sub-forms-seed.mjs）：
+ * PokeAPI 里一个 variety 下挂多个 form 的共 28 个物种（彩粉蝶花纹、未知图腾字母、
+ * 霜奶仙奶油×糖饰、阿尔宙斯/银伴战兽属性、盖诺赛克特卡带、花色、四季、蓑衣、
+ * 东海/西海、雌雄、刺耳皮丘、哲尔尼亚斯模式、赝品/真品等），亚形态不是独立
+ * variety，只列 varieties 会漏掉它们。默认形态本身就是 variety 入口，不重复列。
+ */
+const DEFAULT_FORM_BY_VARIETY: Record<string, string> = {
+  alcremie: 'alcremie-vanilla-cream-strawberry-sweet',
+  unown: 'unown-a',
+  vivillon: 'vivillon-meadow',
+  scatterbug: 'scatterbug-icy-snow',
+  spewpa: 'spewpa-icy-snow',
+  arceus: 'arceus-normal',
+  silvally: 'silvally-normal',
+  furfrou: 'furfrou-natural',
+  floette: 'floette-red',
+  florges: 'florges-red',
+  genesect: 'genesect',
+  flabebe: 'flabebe-red',
+  sawsbuck: 'sawsbuck-spring',
+  deerling: 'deerling-spring',
+  burmy: 'burmy-plant',
+  mothim: 'mothim-plant',
+  pichu: 'pichu',
+  gastrodon: 'gastrodon-west',
+  cherrim: 'cherrim-overcast',
+  shellos: 'shellos-west',
+  'jellicent-male': 'jellicent-male',
+  'pyroar-male': 'pyroar-male',
+  'frillish-male': 'frillish-male',
+  xerneas: 'xerneas-active',
+  sinistea: 'sinistea-phony',
+  polteageist: 'polteageist-phony',
+  sinistcha: 'sinistcha-unremarkable',
+  poltchageist: 'poltchageist-counterfeit',
+}
+
+/** 一个 variety 的全部形态（含亚形态）：种族值/属性/特性/招式只算一次。 */
+async function buildVarietyForms(mon: ApiPokemon, species: ApiSpecies): Promise<DexFormData[]> {
+  // 多形态物种：主入口的标签用默认形态的中文名（如彩粉蝶→草原花纹、
+  // 阿尔宙斯→一般属性），而不是含糊的“通常”。
+  // 另有 3 个单形态物种（索财灵/故勒顿/密勒顿），其唯一形态名与
+  // variety 名不同（宝箱形态/完全形态/完全模式），主入口也用形态名，
+  // 否则“通常”会把它和真正的无形态混淆。
+  const defaultFormName = DEFAULT_FORM_BY_VARIETY[mon.name]
+  const singleFormName =
+    mon.forms && mon.forms.length === 1 && mon.forms[0].name !== mon.name
+      ? mon.forms[0].name
+      : undefined
+  const { labelZh, isMega } =
+    mon.forms && mon.forms.length > 1 && defaultFormName
+      ? formLabelZh(defaultFormName, species.name)
+      : singleFormName
+        ? formLabelZh(singleFormName, species.name)
+        : formLabelZh(mon.name, species.name)
+  const statsMap: Record<string, number> = {}
+  for (const s of mon.stats) statsMap[s.stat.name] = s.base_stat
+  const baseStats = {
+    hp: statsMap['hp'] ?? 0,
+    atk: statsMap['attack'] ?? 0,
+    def: statsMap['defense'] ?? 0,
+    spa: statsMap['special-attack'] ?? 0,
+    spd: statsMap['special-defense'] ?? 0,
+    spe: statsMap['speed'] ?? 0,
+  }
+  const abilities: DexAbility[] = await Promise.all(
+    mon.abilities.map(async (a) => ({
+      slug: a.ability.name,
+      nameEn: displayAbilityName(a.ability.name),
+      nameZh: (await fetchAbilityZh(a.ability.name)) ?? undefined,
+      isHidden: a.is_hidden,
+    })),
+  )
+  const oa = mon.sprites.other?.['official-artwork']
+  const sprite = toJsDelivr(oa?.front_default ?? mon.sprites.front_default ?? '')
+  const shinySprite = toJsDelivr(oa?.front_shiny ?? mon.sprites.front_shiny ?? '')
+  // 详情大图回落目标：96px 经典像素图（原画本身不存在时与 sprite 相同，
+  // 调用方比对后不重复回落）。亚形态经 ...main 展开继承主形态的像素图，
+  // 亚形态自己的种子立绘本身就是像素图，主形态像素是第二级回落。
+  const spritePixel = toJsDelivr(mon.sprites.front_default ?? '')
+  const shinySpritePixel = toJsDelivr(mon.sprites.front_shiny ?? '')
+  const hasShiny = Boolean(oa?.front_shiny ?? mon.sprites.front_shiny)
+  const { groups, versionGroupZh } = buildLearnset(mon.moves)
+  const main: DexFormData = {
+    key: mon.name,
+    labelZh,
+    isMega,
+    pokemonId: mon.id,
+    heightM: mon.height / 10,
+    weightKg: mon.weight / 10,
+    types: mon.types.map((t) => t.type.name),
+    baseStats,
+    abilities,
+    sprite,
+    shinySprite,
+    spritePixel,
+    shinySpritePixel,
+    hasShiny,
+    learnset: groups,
+    versionGroupZh,
+    baseExperience: typeof mon.base_experience === 'number' ? mon.base_experience : null,
+  }
+  // 亚形态：与主形态共用种族值/属性/特性/招式，只换标签与立绘
+  // （立绘取亚形态种子；PokeAPI 没有单独立绘的 40 个——粉蝶虫/粉蝶蛹花纹、
+  // 结草儿蓑衣——用主形态立绘兜底，本来长得也一样）。
+  const subs: DexFormData[] = []
+  if (mon.forms && mon.forms.length > 1 && defaultFormName) {
+    for (const f of mon.forms) {
+      if (f.name === defaultFormName) continue
+      const subLabel = formLabelZh(f.name, species.name).labelZh
+      const seed = getSeedSubForm(f.name)
+      subs.push({
+        ...main,
+        key: f.name,
+        labelZh: subLabel,
+        isMega: false,
+        isSubForm: true,
+        sprite: seed?.sprite ?? main.sprite,
+        shinySprite: seed?.shiny ?? main.shinySprite,
+        hasShiny: Boolean(seed?.shiny ?? main.shinySprite),
+      })
+    }
+  }
+  return [main, ...subs]
+}
+
+/** 第二阶段构建状态：物种 + 已建成形态（供补齐与重排用）。 */
+interface DetailBuildState {
+  species: ApiSpecies
+  built: Set<string>
+  formsByVariety: Map<string, DexFormData[]>
+}
+
+const detailBuildStates = new Map<string, DetailBuildState>()
+
+/**
+ * 补齐剩余形态并按物种 varieties 的顺序重排（首形态先出时顺序是打乱的）。
+ * 单个形态失败只跳过它（下次打开再补），不拖垮整只宝可梦。
+ * 返回是否已拉全。
+ */
+async function completeDetailForms(speciesKey: string, detail: DexDetail): Promise<boolean> {
+  const state = detailBuildStates.get(speciesKey)
+  if (!state) return false
+  const remaining = state.species.varieties.filter((v) => !state.built.has(v.pokemon.name))
+  if (remaining.length === 0) return true
+  const results = await Promise.all(
+    remaining.map(async (v) => {
+      try {
+        const mon = await fetchJson<ApiPokemon>(v.pokemon.url)
+        return { name: v.pokemon.name, forms: await buildVarietyForms(mon, state.species) }
+      } catch {
+        return null
+      }
+    }),
+  )
+  for (const r of results) {
+    if (!r) continue
+    state.formsByVariety.set(r.name, r.forms)
+    state.built.add(r.name)
+  }
+  detail.forms = state.species.varieties.flatMap((v) => state.formsByVariety.get(v.pokemon.name) ?? [])
+  return state.built.size === state.species.varieties.length
+}
+
+/**
+ * 详情构建（两阶段）：
+ * - 第一阶段：物种 + 首选宝可梦条目并行拉，首形态一出就通知调用方先渲染；
+ * - 第二阶段：剩余形态并行拉完，按序重排、写磁盘缓存、再通知一次。
+ * 形态 slug 当物种名查会 404（如 tatsugiri-stretchy）：用宝可梦条目的
+ * species 字段找回真正物种再拉一次；静态表里没有的同类形态（如
+ * shaymin-sky、charizard-mega-x）都走这条通用回落。
+ */
+async function buildPokemonDetail(
+  speciesKey: string,
+  preferredFormKey?: string,
 ): Promise<DexDetail> {
-  const key =
-    typeof nameOrId === 'number' ? String(nameOrId) : toSlug(String(nameOrId))
-  const cached = detailCache.get(key)
-  if (cached) return cached
-  // 特性中文名种子表与种族请求并行预热：fetchAbilityZh 先查种子，
-  // 表没加载好时它会回落网络请求，所以这里先并行拉一次。
-  const [species] = await Promise.all([
-    fetchJson<ApiSpecies>(`${BASE}/pokemon-species/${key}/`),
+  const preferredGuess = preferredFormKey ?? speciesKey
+  const seedWarm = Promise.all([
     loadSeedAbilityDetails().catch(() => ({})),
     loadSeedSubForms().catch(() => ({})),
   ])
+  const guessedMonP: Promise<ApiPokemon | null> = fetchJson<ApiPokemon>(
+    `${BASE}/pokemon/${preferredGuess}/`,
+  ).catch(() => null)
+  let species: ApiSpecies
+  try {
+    species = await fetchJson<ApiSpecies>(`${BASE}/pokemon-species/${speciesKey}/`)
+  } catch (e) {
+    const guessed = await guessedMonP
+    if (guessed?.species?.name) {
+      species = await fetchJson<ApiSpecies>(`${BASE}/pokemon-species/${guessed.species.name}/`)
+    } else {
+      throw e
+    }
+  }
+  const guessedMon = await guessedMonP
+  await seedWarm
   const nameZh = pickZhName(species.names)
   if (nameZh) rememberZhName(species.name, nameZh)
   // 属：优先简体中文（zh-hans），没有再回落繁体（zh-hant）。
@@ -1475,152 +1817,133 @@ export async function getPokemonDetail(
   const genusZh =
     species.genera?.find((g) => g.language.name === 'zh-hans')?.genus ??
     species.genera?.find((g) => g.language.name === 'zh-hant')?.genus
-
-  /**
-   * 多形态物种的默认形态（即该 variety 立绘对应的 form；见 scripts/gen-sub-forms-seed.mjs）：
-   * PokeAPI 里一个 variety 下挂多个 form 的共 28 个物种（彩粉蝶花纹、未知图腾字母、
-   * 霜奶仙奶油×糖饰、阿尔宙斯/银伴战兽属性、盖诺赛克特卡带、花色、四季、蓑衣、
-   * 东海/西海、雌雄、刺耳皮丘、哲尔尼亚斯模式、赝品/真品等），亚形态不是独立
-   * variety，只列 varieties 会漏掉它们。默认形态本身就是 variety 入口，不重复列。
-   */
-  const DEFAULT_FORM_BY_VARIETY: Record<string, string> = {
-    alcremie: 'alcremie-vanilla-cream-strawberry-sweet',
-    unown: 'unown-a',
-    vivillon: 'vivillon-meadow',
-    scatterbug: 'scatterbug-icy-snow',
-    spewpa: 'spewpa-icy-snow',
-    arceus: 'arceus-normal',
-    silvally: 'silvally-normal',
-    furfrou: 'furfrou-natural',
-    floette: 'floette-red',
-    florges: 'florges-red',
-    genesect: 'genesect',
-    flabebe: 'flabebe-red',
-    sawsbuck: 'sawsbuck-spring',
-    deerling: 'deerling-spring',
-    burmy: 'burmy-plant',
-    mothim: 'mothim-plant',
-    pichu: 'pichu',
-    gastrodon: 'gastrodon-west',
-    cherrim: 'cherrim-overcast',
-    shellos: 'shellos-west',
-    'jellicent-male': 'jellicent-male',
-    'pyroar-male': 'pyroar-male',
-    'frillish-male': 'frillish-male',
-    xerneas: 'xerneas-active',
-    sinistea: 'sinistea-phony',
-    polteageist: 'polteageist-phony',
-    sinistcha: 'sinistcha-unremarkable',
-    poltchageist: 'poltchageist-counterfeit',
+  const varieties = species.varieties
+  // 首选形态：调用方指定的形态 > 猜中的宝可梦条目 > 默认形态
+  let preferredVariety =
+    preferredFormKey !== undefined
+      ? varieties.find((v) => v.pokemon.name === preferredFormKey)
+      : undefined
+  if (!preferredVariety && guessedMon && guessedMon.species?.name === species.name) {
+    preferredVariety = varieties.find((v) => v.pokemon.name === guessedMon.name)
   }
-
-  const forms: DexFormData[] = (
-    await Promise.all(
-      species.varieties.map(async (variety) => {
-        const mon = await fetchJson<ApiPokemon>(variety.pokemon.url)
-        // 多形态物种：主入口的标签用默认形态的中文名（如彩粉蝶→草原花纹、
-        // 阿尔宙斯→一般属性），而不是含糊的“通常”。
-        // 另有 3 个单形态物种（索财灵/故勒顿/密勒顿），其唯一形态名与
-        // variety 名不同（宝箱形态/完全形态/完全模式），主入口也用形态名，
-        // 否则“通常”会把它和真正的无形态混淆。
-        const defaultFormName = DEFAULT_FORM_BY_VARIETY[mon.name]
-        const singleFormName =
-          mon.forms && mon.forms.length === 1 && mon.forms[0].name !== mon.name
-            ? mon.forms[0].name
-            : undefined
-        const { labelZh, isMega } =
-          mon.forms && mon.forms.length > 1 && defaultFormName
-            ? formLabelZh(defaultFormName, species.name)
-            : singleFormName
-              ? formLabelZh(singleFormName, species.name)
-              : formLabelZh(mon.name, species.name)
-      const statsMap: Record<string, number> = {}
-      for (const s of mon.stats) statsMap[s.stat.name] = s.base_stat
-      const baseStats = {
-        hp: statsMap['hp'] ?? 0,
-        atk: statsMap['attack'] ?? 0,
-        def: statsMap['defense'] ?? 0,
-        spa: statsMap['special-attack'] ?? 0,
-        spd: statsMap['special-defense'] ?? 0,
-        spe: statsMap['speed'] ?? 0,
-      }
-      const abilities: DexAbility[] = await Promise.all(
-        mon.abilities.map(async (a) => ({
-          slug: a.ability.name,
-          nameEn: displayAbilityName(a.ability.name),
-          nameZh: (await fetchAbilityZh(a.ability.name)) ?? undefined,
-          isHidden: a.is_hidden,
-        })),
-      )
-      const oa = mon.sprites.other?.['official-artwork']
-      const sprite = toJsDelivr(oa?.front_default ?? mon.sprites.front_default ?? '')
-      const shinySprite = toJsDelivr(oa?.front_shiny ?? mon.sprites.front_shiny ?? '')
-      // 详情大图回落目标：96px 经典像素图（原画本身不存在时与 sprite 相同，
-      // 调用方比对后不重复回落）。亚形态经 ...main 展开继承主形态的像素图，
-      // 亚形态自己的种子立绘本身就是像素图，主形态像素是第二级回落。
-      const spritePixel = toJsDelivr(mon.sprites.front_default ?? '')
-      const shinySpritePixel = toJsDelivr(mon.sprites.front_shiny ?? '')
-      const hasShiny = Boolean(oa?.front_shiny ?? mon.sprites.front_shiny)
-      const { groups, versionGroupZh } = buildLearnset(mon.moves)
-      const main: DexFormData = {
-        key: mon.name,
-        labelZh,
-        isMega,
-        pokemonId: mon.id,
-        heightM: mon.height / 10,
-        weightKg: mon.weight / 10,
-        types: mon.types.map((t) => t.type.name),
-        baseStats,
-        abilities,
-        sprite,
-        shinySprite,
-        spritePixel,
-        shinySpritePixel,
-        hasShiny,
-        learnset: groups,
-        versionGroupZh,
-        baseExperience: typeof mon.base_experience === 'number' ? mon.base_experience : null,
-      }
-      // 亚形态：与主形态共用种族值/属性/特性/招式，只换标签与立绘
-      // （立绘取亚形态种子；PokeAPI 没有单独立绘的 40 个——粉蝶虫/粉蝶蛹花纹、
-      // 结草儿蓑衣——用主形态立绘兜底，本来长得也一样）。
-      const subs: DexFormData[] = []
-      if (mon.forms && mon.forms.length > 1 && defaultFormName) {
-        for (const f of mon.forms) {
-          if (f.name === defaultFormName) continue
-          const subLabel = formLabelZh(f.name, species.name).labelZh
-          const seed = getSeedSubForm(f.name)
-          subs.push({
-            ...main,
-            key: f.name,
-            labelZh: subLabel,
-            isMega: false,
-            isSubForm: true,
-            sprite: seed?.sprite ?? main.sprite,
-            shinySprite: seed?.shiny ?? main.shinySprite,
-            hasShiny: Boolean(seed?.shiny ?? main.shinySprite),
-          })
-        }
-      }
-      return [main, ...subs]
-      }),
-    )
-  ).flat()
-
+  if (!preferredVariety) {
+    preferredVariety = varieties.find((v) => v.is_default) ?? varieties[0]
+  }
+  const state: DetailBuildState = { species, built: new Set(), formsByVariety: new Map() }
+  detailBuildStates.set(speciesKey, state)
+  const firstMon = await fetchJson<ApiPokemon>(preferredVariety.pokemon.url)
+  const firstForms = await buildVarietyForms(firstMon, species)
+  state.built.add(preferredVariety.pokemon.name)
+  state.formsByVariety.set(preferredVariety.pokemon.name, firstForms)
   const defaultFormKey =
-    species.varieties.find((v) => v.is_default)?.pokemon.name ?? forms[0]?.key ?? key
+    varieties.find((v) => v.is_default)?.pokemon.name ?? firstForms[0]?.key ?? speciesKey
   const detail: DexDetail = {
     id: species.id,
     nameEn: displaySpeciesName(species.name),
     nameZh,
     genusZh,
-    forms,
+    forms: firstForms,
     defaultFormKey,
     basics: buildBasics(species),
   }
-  detailCache.set(key, detail)
+  // 缓存双写：请求 key（可能是形态 slug）与物种名都指向同一份详情，
+  // 下次任一入口打开都命中。
+  detailCache.set(speciesKey, detail)
+  if (species.name !== speciesKey) detailCache.set(species.name, detail)
   detailCache.set(String(species.id), detail)
+  // 第一阶段完成：先通知调用方渲染首形态
+  notifyDetailProgress(speciesKey, detail, false)
+  // 第二阶段：剩余形态补齐（单个失败不抛错，下次打开再补）
+  const complete = await completeDetailForms(speciesKey, detail)
+  if (complete) {
+    detailComplete.add(detail)
+    writeDetailDiskCache(speciesKey, detail)
+    if (species.name !== speciesKey) writeDetailDiskCache(species.name, detail)
+  }
+  notifyDetailProgress(speciesKey, detail, true)
   return detail
+}
+
+/** 内存里只有首形态的详情（上次第二阶段失败）：补齐剩余形态。 */
+async function finishDetailBuild(speciesKey: string, detail: DexDetail): Promise<DexDetail> {
+  const complete = await completeDetailForms(speciesKey, detail)
+  if (complete) {
+    detailComplete.add(detail)
+    writeDetailDiskCache(speciesKey, detail)
+    const resolved = detailBuildStates.get(speciesKey)?.species.name
+    if (resolved && resolved !== speciesKey) writeDetailDiskCache(resolved, detail)
+  }
+  notifyDetailProgress(speciesKey, detail, true)
+  return detail
+}
+
+export interface PokemonDetailOptions {
+  /** 优先先出的形态 key（如米立龙的 tatsugiri-stretchy）；没有则用默认形态。 */
+  preferredFormKey?: string
+  /**
+   * 渐进回调：首形态就绪时先调一次（complete=false，可先渲染），
+   * 全部形态就绪后再调一次（complete=true，只刷新形态行）。
+   */
+  onDetail?: (detail: DexDetail, complete: boolean) => void
+}
+
+export async function getPokemonDetail(
+  nameOrId: string | number,
+  opts?: PokemonDetailOptions,
+): Promise<DexDetail> {
+  const { speciesKey, formKey: aliasFormKey } = resolveDetailTarget(nameOrId)
+  const preferredFormKey = opts?.preferredFormKey ?? aliasFormKey
+  if (opts?.onDetail) {
+    let subs = detailProgressSubs.get(speciesKey)
+    if (!subs) {
+      subs = new Set()
+      detailProgressSubs.set(speciesKey, subs)
+    }
+    subs.add(opts.onDetail)
+  }
+  try {
+    // 1) 内存缓存：完整的直接返回；没拉全的先通知已有部分、后台补齐。
+    const memHit = detailCache.get(speciesKey)
+    if (memHit && detailComplete.has(memHit)) return memHit
+    if (memHit) {
+      if (opts?.onDetail) {
+        try {
+          opts.onDetail(memHit, false)
+        } catch {
+          /* 忽略 */
+        }
+      }
+      const inflight = detailInflight.get(speciesKey)
+      if (inflight) return inflight
+      const p = finishDetailBuild(speciesKey, memHit)
+      detailInflight.set(speciesKey, p)
+      try {
+        return await p
+      } finally {
+        detailInflight.delete(speciesKey)
+      }
+    }
+    // 2) 磁盘缓存（跨会话）：建好的详情直接用，零请求。
+    const diskHit = getDetailDiskEntry(speciesKey)
+    if (diskHit) {
+      detailCache.set(speciesKey, diskHit)
+      detailCache.set(String(diskHit.id), diskHit)
+      detailComplete.add(diskHit)
+      return diskHit
+    }
+    // 3) 在途去重：同物种并发只建一次。
+    const inflight = detailInflight.get(speciesKey)
+    if (inflight) return inflight
+    const p = buildPokemonDetail(speciesKey, preferredFormKey)
+    detailInflight.set(speciesKey, p)
+    try {
+      return await p
+    } finally {
+      detailInflight.delete(speciesKey)
+    }
+  } finally {
+    if (opts?.onDetail) detailProgressSubs.get(speciesKey)?.delete(opts.onDetail)
+  }
 }
 
 export function displayAbilityName(slug: string): string {

@@ -32,6 +32,7 @@ import {
   loadSeedMoveDetails,
   megaShortLabel,
   preloadImage,
+  resolveDetailTarget,
   searchSpeciesCandidates,
   spriteUrl,
   type AbilityDetail,
@@ -657,6 +658,52 @@ export function mountDex(el: HTMLElement): void {
     }`
   }
 
+  /** 形态行（形态按钮 + 闪光按钮）：renderDetail 与第二阶段补齐共用。 */
+  let lastFormRowKeys = ''
+  function formRowHtml(): string {
+    const form = currentForm()
+    if (!detail || !form) return ''
+    return `${detail.forms
+      .map(
+        (f) =>
+          `<button type="button" data-form="${esc(f.key)}" class="${f.key === form.key ? '' : 'secondary'}">${esc(megaShortLabel(f.labelZh))}${f.isMega ? ' ★' : ''}</button>`,
+      )
+      .join('')}${
+      form.hasShiny
+        ? `<button type="button" class="dex-shiny-btn ${shiny ? 'active' : ''}" id="dexShinyBtn" aria-label="闪光"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M9 7 L10 13 L16 14 L10 15 L9 21 L8 15 L2 14 L8 13 Z M16 4 L16.6 7.4 L20 8 L16.6 8.6 L16 12 L15.4 8.6 L12 8 L15.4 7.4 Z"/></svg></button>`
+        : ''
+    }`
+  }
+  function bindFormRow(): void {
+    body.querySelectorAll<HTMLButtonElement>('[data-form]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        formKey = btn.dataset.form ?? ''
+        // 形态切换只重绘详情卡，不重置闪光开关；新形态无闪光图时自动回落普通。
+        const next = currentForm()
+        if (next && !next.hasShiny) shiny = false
+        renderDetail()
+      })
+    })
+    const shinyBtn = body.querySelector('#dexShinyBtn') as HTMLButtonElement | null
+    shinyBtn?.addEventListener('click', () => {
+      shiny = !shiny
+      renderDetail()
+    })
+  }
+  /**
+   * 第二阶段形态到齐后只刷新形态行：不重绘整页、不换形态、不动滚动。
+   * 形态没变时直接跳过（单形态宝可梦第二阶段无事可做）。
+   */
+  function refreshFormRow(): void {
+    const row = body.querySelector('.dex-form-row')
+    if (!row || !detail) return
+    const keys = detail.forms.map((f) => f.key).join('|')
+    if (keys === lastFormRowKeys) return
+    lastFormRowKeys = keys
+    row.innerHTML = formRowHtml()
+    bindFormRow()
+  }
+
   function renderDetail(): void {
     if (!detail) return
     const form = currentForm()
@@ -709,19 +756,7 @@ export function mountDex(el: HTMLElement): void {
             <div class="dex-type-chips">${form.types.map((t) => typeBadge(t)).join('')}</div>
           </div>
         </div>
-        <div class="dex-form-row">
-          ${detail.forms
-            .map(
-              (f) =>
-                `<button type="button" data-form="${esc(f.key)}" class="${f.key === form.key ? '' : 'secondary'}">${esc(megaShortLabel(f.labelZh))}${f.isMega ? ' ★' : ''}</button>`,
-            )
-            .join('')}
-          ${
-            form.hasShiny
-              ? `<button type="button" class="dex-shiny-btn ${shiny ? 'active' : ''}" id="dexShinyBtn" aria-label="闪光"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M9 7 L10 13 L16 14 L10 15 L9 21 L8 15 L2 14 L8 13 Z M16 4 L16.6 7.4 L20 8 L16.6 8.6 L16 12 L15.4 8.6 L12 8 L15.4 7.4 Z"/></svg></button>`
-              : ''
-          }
-        </div>
+        <div class="dex-form-row" id="dexFormRow">${formRowHtml()}</div>
       </div>
       <div class="card">
         <h2>种族值（${esc(form.labelZh)}）</h2>
@@ -785,20 +820,8 @@ export function mountDex(el: HTMLElement): void {
           .join('') || '<p class="dex-note">该形态暂无习得表数据。</p>'}
       </div>`
 
-    body.querySelectorAll<HTMLButtonElement>('[data-form]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        formKey = btn.dataset.form ?? ''
-        // 形态切换只重绘详情卡，不重置闪光开关；新形态无闪光图时自动回落普通。
-        const next = currentForm()
-        if (next && !next.hasShiny) shiny = false
-        renderDetail()
-      })
-    })
-    const shinyBtn = body.querySelector('#dexShinyBtn') as HTMLButtonElement | null
-    shinyBtn?.addEventListener('click', () => {
-      shiny = !shiny
-      renderDetail()
-    })
+    lastFormRowKeys = detail.forms.map((f) => f.key).join('|')
+    bindFormRow()
     const countEl = body.querySelector('#dexTeamsCount') as HTMLElement | null
     const dNameZh = detail.nameZh
     const dNameEn = detail.nameEn
@@ -951,17 +974,27 @@ export function mountDex(el: HTMLElement): void {
   }
 
   /**
-   * 打开宝可梦详情。idOrSlug 可以是全国图鉴号或 PokeAPI 种族 slug。
+   * 打开宝可梦详情。idOrSlug 可以是全国图鉴号、PokeAPI 种族 slug 或
+   * 形态 slug（如 tatsugiri-stretchy——先解析回基础物种再拉详情）。
    * opts.fromTeams：从队伍页队员跳过来时，悬浮返回按钮改成“← 返回队伍”，
    * 点它回到队伍页刚才那支队伍的位置；opts.fromUsage：从使用率页跳过来时
    * 改成“← 返回使用率”，点它回到使用率页刚才那一行的位置；
    * opts.formKey：队员的形态提示（如 charizard-mega-x），详情里有该形态
    * 才选中，没有就用默认形态。
+   *
+   * 每次打开都从顶部开始（滚动归零、展开的招式/特性收起），不恢复上次的
+   * 详情内位置与展开态——v1.2.5 的 bug 是暖缓存打开太快、加载态来不及
+   * 把滚动压回顶部，重进就停在上次的招式/特性那里。图鉴网格本身的
+   * 滚动恢复（pendingDexScroll）不受影响。
+   * 详情分两阶段出：首形态一到就先渲染（图 + 基础信息），剩余形态到齐
+   * 后只刷新形态行，不重绘、不换形态、不动滚动。
    */
+  let detailOpenToken = 0
   async function openDetail(
     idOrSlug: string | number,
     opts?: { formKey?: string; fromTeams?: boolean; fromUsage?: boolean },
   ): Promise<void> {
+    const token = ++detailOpenToken
     if (opts?.fromTeams) {
       showFab('← 返回队伍', () => {
         if (activeJump?.returnTo) requestTeamsReturn(activeJump.returnTo)
@@ -977,21 +1010,61 @@ export function mountDex(el: HTMLElement): void {
       showDetailFab()
     }
     body.innerHTML = '<div class="dex-loading">正在加载宝可梦详情（含全部形态）…</div>'
-    try {
-      detail = await getPokemonDetail(idOrSlug)
-      formKey = detail.defaultFormKey
-      if (opts?.formKey && detail.forms.some((f) => f.key === opts.formKey)) {
-        formKey = opts.formKey
+    // 新开一页：立刻回顶部，不继承网格/上次详情的滚动位置。
+    window.scrollTo(0, 0)
+    // 形态 slug 先解析回基础物种（如 tatsugiri-stretchy → tatsugiri + 形态）。
+    const target = resolveDetailTarget(String(idOrSlug))
+    const preferredFormKey = opts?.formKey ?? target.formKey
+    const rawSlug = String(idOrSlug)
+    // 选形态：调用方指定的形态 > 请求的 slug 本身就是形态 key > 默认形态。
+    // 第一阶段（首形态先出）时 forms 里只有首选形态，直接取 forms[0]。
+    const pickFormKey = (d: DexDetail, firstOnly: boolean): string => {
+      if (preferredFormKey && d.forms.some((f) => f.key === preferredFormKey)) {
+        return preferredFormKey
       }
+      if (firstOnly) return d.forms[0]?.key ?? d.defaultFormKey
+      if (d.forms.some((f) => f.key === rawSlug)) return rawSlug
+      return d.defaultFormKey
+    }
+    const resetDetailState = (d: DexDetail, firstOnly: boolean): void => {
+      formKey = pickFormKey(d, firstOnly)
       shiny = false
       selectedMove = null
+      selectedAbility = null
+    }
+    let renderedFirst = false
+    try {
+      detail = await getPokemonDetail(target.speciesKey, {
+        preferredFormKey,
+        onDetail: (d, complete) => {
+          // 连续点开两只时，旧的回调不准碰新的详情。
+          if (token !== detailOpenToken) return
+          detail = d
+          if (!complete) {
+            // 首形态先出：图 + 基础信息先渲染，剩下的形态随后补。
+            resetDetailState(d, true)
+            renderDetail()
+            window.scrollTo(0, 0)
+            renderedFirst = true
+          } else {
+            // 全部形态到齐：只刷新形态行。
+            refreshFormRow()
+          }
+        },
+      })
+      if (token !== detailOpenToken) return
+      if (!renderedFirst) {
+        // 缓存命中（无渐进回调）：正常渲染一次。
+        resetDetailState(detail, false)
+        renderDetail()
+        window.scrollTo(0, 0)
+      }
       // 先渲染详情（当前形态大图立即开始加载），其它形态的图片空闲时再预取：
       // 详情打开前把全部形态的图一次性预取完，会抢占带宽、把当前大图挤到
       // 队尾——阿尔宙斯（18 形态 → 36 张预取）实测大图 3.8s 才出来，
       // 而容器 225ms 就渲染好了。当前形态的图已在详情里加载，不重复预取。
-      renderDetail()
       const preloadOthers = () => {
-        if (!detail) return
+        if (!detail || token !== detailOpenToken) return
         for (const f of detail.forms) {
           if (f.key === formKey) continue
           void preloadImage(f.sprite)
@@ -1007,6 +1080,7 @@ export function mountDex(el: HTMLElement): void {
         window.setTimeout(preloadOthers, 1500)
       }
     } catch (e) {
+      if (token !== detailOpenToken) return
       body.innerHTML = `<p class="dex-error">详情加载失败：${esc(e instanceof Error ? e.message : String(e))}</p>
         <button type="button" class="secondary" id="dexRetry">重试</button>`
       const retry = body.querySelector('#dexRetry') as HTMLButtonElement

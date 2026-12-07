@@ -262,6 +262,14 @@ const FORM_SUFFIX: Record<string, string> = {
 }
 
 /**
+ * 地区形态后缀：PokeAPI 里地区形态是基础物种的 variety（不是独立物种，
+ * 如 pokemon-species/arcanine-hisui 404、宝可梦条目的 species 是 arcanine），
+ * 解析时保留全名、由详情层回落处理；剥掉后缀最终也指向同一物种，
+ * 这里不剥是为了让跳转携带完整的形态信息。
+ */
+const REGIONAL_SUFFIXES = new Set(['hisui', 'galar', 'alola', 'paldea'])
+
+/**
  * 展示名里带的形态后缀（按长度降序，免得 '-mega' 先截断 '-mega-x'）。
  * 如 "Arcanine Hisui" → arcanine-hisui，"Basculegion Female" → basculegion-female。
  */
@@ -345,13 +353,27 @@ export async function resolveDexTarget(
   const formSuffix = formZh ? FORM_SUFFIX[formZh] : undefined
   // 1) 展示名本身就是种族（如 Rillaboom、Charizard）。
   if (await getRankedName(slug)) {
+    // 但形态 slug 也进了上榜表（如 tatsugiri-stretchy）：它是形态不是物种，
+    // 物种取剥掉后缀的 base，形态 key 仍是展示名本身（+ 形态中文名后缀）。
+    // 地区形态保留全名（见 REGIONAL_SUFFIXES 说明）。
+    for (const suf of VARIETY_SUFFIXES) {
+      if (REGIONAL_SUFFIXES.has(suf)) continue
+      if (slug.endsWith(`-${suf}`)) {
+        const base = slug.slice(0, slug.length - suf.length - 1)
+        if (base && (await getRankedName(base))) {
+          return { speciesSlug: base, formKey: formSuffix ? slug + formSuffix : slug }
+        }
+      }
+    }
     return {
       speciesSlug: slug,
       formKey: formSuffix ? slug + formSuffix : undefined,
     }
   }
   // 2) 展示名带形态后缀：剥掉后缀再查种子，形态 key 就是展示名本身。
+  // 地区后缀不剥（保留全名走详情层回落）。
   for (const suf of VARIETY_SUFFIXES) {
+    if (REGIONAL_SUFFIXES.has(suf)) continue
     if (slug.endsWith(`-${suf}`)) {
       const base = slug.slice(0, slug.length - suf.length - 1)
       if (base && (await getRankedName(base))) {
