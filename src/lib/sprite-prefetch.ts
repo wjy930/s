@@ -18,6 +18,7 @@
  * 不打包进 APK：图只进 SW 运行时缓存，包大小不受影响（见 150MB 约束）。
  */
 import { waitForSWReady } from './dex-prefetch'
+import { isPrefetchPaused } from './prefetch-pause'
 import spritesUrl from '../data/seed/sprites.json?url'
 import spriteFallbacksUrl from '../data/seed/sprite-fallbacks.json?url'
 import usageSpritesUrl from '../data/seed/usage-sprites.json?url'
@@ -114,6 +115,8 @@ const jobs = new Map<string, PrefetchJob>()
 
 async function pump(job: PrefetchJob): Promise<void> {
   const startedAt = Date.now()
+  // 暂停的时间不计入运行预算：用户一直打字时预算不被悄悄吃掉。
+  let pausedMs = 0
   let saveTimer: number | null = null
   const saveSoon = () => {
     if (saveTimer !== null) return
@@ -127,7 +130,14 @@ async function pump(job: PrefetchJob): Promise<void> {
       await new Promise((r) => window.setTimeout(r, 2000))
       continue
     }
-    if (Date.now() - startedAt > RUN_BUDGET_MS) break
+    // v1.3.4：用户正在打字/滚动时暂停，停下 1.5s 后续跑。
+    if (isPrefetchPaused()) {
+      const p0 = Date.now()
+      await new Promise((r) => window.setTimeout(r, 500))
+      pausedMs += Date.now() - p0
+      continue
+    }
+    if (Date.now() - startedAt - pausedMs > RUN_BUDGET_MS) break
     const batch = job.queue.splice(0, CONCURRENCY)
     await Promise.all(
       batch.map(async (url) => {

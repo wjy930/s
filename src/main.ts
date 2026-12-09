@@ -6,6 +6,7 @@ import { checkRemoteData } from './lib/remote-data'
 import { clearTeamsReturn, clearUsageReturn } from './lib/nav-handoff'
 import { navigateTo } from './lib/router'
 import { loadSeedNames } from './lib/names'
+import { installPrefetchPauseListeners } from './lib/prefetch-pause'
 import { initTheme } from './lib/theme'
 import { checkForUpdate } from './lib/update'
 import { maybeShowChangelogModal, maybeShowAuthorMessageModal, mountAbout, mountDistributions, openMoreSheet } from './more'
@@ -54,6 +55,9 @@ const DEFAULT_TAB: TabId = 'teams'
 // 深色模式（v1.1.4）：index.html 里的预涂脚本已在首屏绘制前落过一次主题，
 // 这里再按保存的选择（或系统）落一次，并挂上系统切换监听与状态栏同步。
 void initTheme()
+
+// v1.3.4：后台图片预取暂停信号——用户打字/滚动/点按时停下预取，停下 1.5s 后续跑。
+installPrefetchPauseListeners()
 
 const app = document.getElementById('app')
 if (!app) throw new Error('#app element missing')

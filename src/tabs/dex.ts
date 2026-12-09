@@ -1178,6 +1178,11 @@ export function mountDex(el: HTMLElement): void {
 
   let suggestTimer: number | undefined
   let suggestBlurTimer: number | undefined
+  /** 网格重渲染防抖定时器（v1.3.4：见 handleDexQuery）。 */
+  let gridTimer: number | undefined
+  /** 联想图占位（1×1 透明 GIF）：下拉先出文字，图空闲时再填真实地址。 */
+  const PLACEHOLDER_IMG =
+    'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7'
 
   /** 拉一次联想并渲染（input 防抖后与 focus 时共用）。 */
   async function fetchSuggestions(q: string): Promise<void> {
@@ -1197,12 +1202,28 @@ export function mountDex(el: HTMLElement): void {
         .map(
           (r) => `
             <button type="button" data-id="${r.id}" data-name="${esc(r.nameZh ?? r.nameEn)}">
-              <img src="${r.sprite}" alt="" loading="lazy" decoding="async" onerror="window.__dexImgFallback(this)">
+              <img src="${PLACEHOLDER_IMG}" data-src="${r.sprite}" alt="" loading="lazy" decoding="async" onerror="window.__dexImgFallback(this)">
               <span>${esc(r.nameZh ?? r.nameEn)}</span>
               <span class="dex-suggest-id">No.${r.id} · ${esc(r.nameEn)}</span>
             </button>`,
         )
         .join('')
+      // v1.3.4：联想图空闲时再加载——下拉一出来 8 张图就一起现拉，会跟输入
+      // 抢带宽；先出文字，图等空闲时填（下拉已关掉就不填）。
+      const fillSuggestImgs = () => {
+        if (suggestBox.hidden || !suggestBox.isConnected) return
+        suggestBox.querySelectorAll<HTMLImageElement>('img[data-src]').forEach((img) => {
+          const src = img.dataset.src
+          if (!src) return
+          img.removeAttribute('data-src')
+          img.src = src
+        })
+      }
+      if (typeof requestIdleCallback === 'function') {
+        requestIdleCallback(fillSuggestImgs, { timeout: 600 })
+      } else {
+        window.setTimeout(fillSuggestImgs, 300)
+      }
       suggestBox.querySelectorAll<HTMLButtonElement>('button').forEach((btn) => {
         btn.addEventListener('click', () => {
           suggestBox.hidden = true
@@ -1226,7 +1247,8 @@ export function mountDex(el: HTMLElement): void {
    * 图鉴搜索查询入口（组字感知，见 src/lib/composition.ts）：
    * - 组字中：只跑联想（用拼音串），不动网格、不改 query——网格不过滤
    *   拼音，逐字重渲染只会把网格刷空还卡；
-   * - 组字结束 / 非组字输入：query = 输入框值，网格按需重渲染一次，
+   * - 组字结束 / 非组字输入：query = 输入框值，网格按需重渲染一次
+   *   （v1.3.4：防抖 150ms，快打字只在停下后渲染一次），
    *   联想走同一套 200ms 防抖。
    */
   function handleDexQuery(q: string, composing: boolean): void {
@@ -1245,7 +1267,14 @@ export function mountDex(el: HTMLElement): void {
       return
     }
     query = q
-    if ((genId !== null || gameSlug !== null) && detail === null) renderGrid()
+    if ((genId !== null || gameSlug !== null) && detail === null) {
+      // v1.3.4：网格重渲染防抖 150ms——之前每敲一个字就同步重建整个网格
+      // （151 只格子带图），是输入卡顿的主因之一；快打字只在停下后渲染
+      // 一次，清空搜索框时立即渲染（单次动作，不用等）。
+      window.clearTimeout(gridTimer)
+      if (!queryText) renderGrid()
+      else gridTimer = window.setTimeout(() => renderGrid(), 150)
+    }
     if (!queryText) return
     suggestTimer = window.setTimeout(() => {
       void fetchSuggestions(queryText)

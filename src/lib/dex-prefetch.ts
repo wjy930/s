@@ -14,6 +14,7 @@
  * 3000 条（public/sw.js），不会把原画挤出去。
  */
 import { dexArtworkUrl, getBundledSpeciesIds } from './pokeapi'
+import { isPrefetchPaused } from './prefetch-pause'
 
 const DONE_KEY = 'pca:dexArtworkDone'
 const CONCURRENCY = 4
@@ -147,13 +148,22 @@ async function isArtworkCached(id: number): Promise<boolean> {
 
 async function pump(): Promise<void> {
   const startedAt = Date.now()
+  // 暂停的时间不计入运行预算：用户一直打字时预算不被悄悄吃掉。
+  let pausedMs = 0
   while (queue.length > 0) {
     if (document.hidden || !canPrefetch()) {
       await new Promise((r) => window.setTimeout(r, 2000))
       continue
     }
+    // v1.3.4：用户正在打字/滚动时暂停，停下 1.5s 后续跑。
+    if (isPrefetchPaused()) {
+      const p0 = Date.now()
+      await new Promise((r) => window.setTimeout(r, 500))
+      pausedMs += Date.now() - p0
+      continue
+    }
     // 本次运行预算用完就停，下次进图鉴页续跑（避免一次占带宽太久）。
-    if (Date.now() - startedAt > RUN_BUDGET_MS) break
+    if (Date.now() - startedAt - pausedMs > RUN_BUDGET_MS) break
     const batch = queue.splice(0, CONCURRENCY)
     await Promise.all(
       batch.map(async (id) => {

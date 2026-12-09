@@ -80,6 +80,37 @@ function toDisplayNames(map: Record<string, string | null>): Record<string, stri
   return out
 }
 
+/** 全量中文名 + 拼音表（all-species-names.json）：覆盖全部 1025 个物种及形态，
+ * 联想搜索从此不再有只剩英文的宝可梦。只补缺失项，不覆盖已有值。
+ * 拉一次并缓存：loadSeedNames 每次调用都重新拉取是 v1.3.4 之前联想卡顿的
+ * 原因之一（见 loadAllSpeciesNamesOnce 注释）。 */
+let allSpeciesNamesPromise: Promise<void> | null = null
+function loadAllSpeciesNamesOnce(): Promise<void> {
+  if (!allSpeciesNamesPromise) {
+    allSpeciesNamesPromise = (async () => {
+      try {
+        const res = await fetch(allSpeciesNamesUrl)
+        if (res.ok) {
+          const data = (await res.json()) as {
+            names?: Record<string, { zh?: string; pinyin?: string }>
+          }
+          const zhPart: Record<string, string | null> = {}
+          const pyPart: Record<string, string> = {}
+          for (const [slug, v] of Object.entries(data.names ?? {})) {
+            if (v?.zh) zhPart[slug] = v.zh
+            if (v?.pinyin) pyPart[slug] = v.pinyin
+          }
+          importZhNames(zhPart)
+          importPinyin(pyPart)
+        }
+      } catch {
+        // 种子不可用时联想回落到原有映射
+      }
+    })()
+  }
+  return allSpeciesNamesPromise
+}
+
 /** 预热种子中文名与中文名字典（页签挂载时调用一次）。 */
 export async function loadSeedNames(): Promise<void> {
   const ranked = await loadRankedNames()
@@ -104,26 +135,10 @@ export async function loadSeedNames(): Promise<void> {
     if (entry.nameZh) rankedZh[slug] = entry.nameZh
   }
   importZhNames(rankedZh)
-  // 全量中文名 + 拼音表（all-species-names.json）：覆盖全部 1025 个物种及形态，
-  // 联想搜索从此不再有只剩英文的宝可梦。只补缺失项，不覆盖已有值。
-  try {
-    const res = await fetch(allSpeciesNamesUrl)
-    if (res.ok) {
-      const data = (await res.json()) as {
-        names?: Record<string, { zh?: string; pinyin?: string }>
-      }
-      const zhPart: Record<string, string | null> = {}
-      const pyPart: Record<string, string> = {}
-      for (const [slug, v] of Object.entries(data.names ?? {})) {
-        if (v?.zh) zhPart[slug] = v.zh
-        if (v?.pinyin) pyPart[slug] = v.pinyin
-      }
-      importZhNames(zhPart)
-      importPinyin(pyPart)
-    }
-  } catch {
-    // 种子不可用时联想回落到原有映射
-  }
+  // 全量中文名 + 拼音表只拉一次并入（v1.3.4）：之前 loadSeedNames 每次调用
+  // 都重新拉 all-species-names.json（116KB）再解析、再并入 1400 多条，
+  // 联想搜索每敲一个字就重复跑一遍；现在第一次拉完缓存，后面只等同一个 promise。
+  await loadAllSpeciesNamesOnce()
   // 官方名纠错（MOVE_ZH_CORRECTIONS，v1.3.0）：种子/PokeAPI zh-hans 里个别招式
   // 中文名错用台版旧名（如 Will-O-Wisp“磷火”），早年版本已持久化进映射；
   // importZhNames 只补缺失项，覆盖不掉旧值，这里强制写回，修好老用户本地映射。

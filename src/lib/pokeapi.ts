@@ -688,6 +688,20 @@ let allSpeciesCache: SpeciesListItem[] | null = null
 
 export async function getAllSpecies(): Promise<SpeciesListItem[]> {
   if (allSpeciesCache) return allSpeciesCache
+  // v1.3.4：用包内 species.json 种子建表，不再现网调 PokeAPI 的物种列表。
+  // 联想搜索每次都要等这个列表，国内 4G 下 pokeapi.co 慢/超时（20s）
+  // 会直接卡住输入；种子是构建期从同一份 PokeAPI 数据生成的，slug、
+  // 编号与中文名与现网列表一致，种子不可用时才回落现网。
+  const seed = await loadSpeciesSeed()
+  if (seed.length > 0) {
+    allSpeciesCache = seed.map((s) => ({
+      id: s.id,
+      nameEn: s.slug,
+      nameZh: s.zh || getZhMap()[s.slug],
+      sprite: spriteUrl(s.id),
+    }))
+    return allSpeciesCache
+  }
   const list = await fetchJson<{ count: number; results: ApiNamed[] }>(
     `${BASE}/pokemon-species?limit=2000`,
   )
