@@ -13,7 +13,7 @@
  * 量：1025 只 × ~100KB ≈ 100MB，全量进缓存；SW 图片缓存上限已提到
  * 3000 条（public/sw.js），不会把原画挤出去。
  */
-import { dexArtworkUrl, getAllSpecies } from './pokeapi'
+import { dexArtworkUrl, getBundledSpeciesIds } from './pokeapi'
 
 const DONE_KEY = 'pca:dexArtworkDone'
 const CONCURRENCY = 4
@@ -97,7 +97,7 @@ function canPrefetch(): boolean {
  *（ready 只表示 SW 已激活，claim 可能还没生效）。最多等 15s，超时
  * 也继续（直连能加载图，只是本次不保证进缓存）。
  */
-async function waitForSWReady(timeoutMs = 15000): Promise<void> {
+export async function waitForSWReady(timeoutMs = 15000): Promise<void> {
   if (!('serviceWorker' in navigator)) return
   const start = Date.now()
   while (Date.now() - start < timeoutMs) {
@@ -109,10 +109,13 @@ async function waitForSWReady(timeoutMs = 15000): Promise<void> {
   }
 }
 
-async function buildQueue(priorityIds: number[]): Promise<void> {  let all: number[]
+async function buildQueue(priorityIds: number[]): Promise<void> {
+  // v1.3.3：队列用包内 species.json 种子建，不现网调 PokeAPI 的物种
+  // 列表；种子不可用才回落 1–1025 固定列表。
+  let all: number[]
   try {
-    const species = await getAllSpecies()
-    all = species.map((s) => s.id)
+    all = await getBundledSpeciesIds()
+    if (all.length === 0) throw new Error('empty species seed')
   } catch {
     all = Array.from({ length: 1025 }, (_, i) => i + 1)
   }

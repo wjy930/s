@@ -22,6 +22,7 @@ import { loadSeedNames, resolveDexTarget, zhForMany } from '../lib/names'
 import { consumeUsageReturn, requestDexJump } from '../lib/nav-handoff'
 import { navigateTo } from '../lib/router'
 import { spriteUrl } from '../lib/pokeapi'
+import { prefetchUsageSprites } from '../lib/sprite-prefetch'
 import usageSpritesUrl from '../data/seed/usage-sprites.json?url'
 import {
   FALLBACK_CURRENT_SEASON,
@@ -95,6 +96,23 @@ function shareBarHtml(name: string, share: number): string {
     </div>
   `
 }
+
+/**
+ * 榜单立绘失败回落（v1.3.3，全站图片面统一）：主图（Pikalytics 3D 立绘）
+ * 失败换 96px 像素图，像素图也失败就隐藏，绝不留破图。
+ */
+function usageSpriteFallback(img: HTMLImageElement): void {
+  const pixel = img.dataset.pixel ?? ''
+  if (pixel && img.getAttribute('src') !== pixel) {
+    img.src = pixel
+    return
+  }
+  img.onerror = null
+  img.style.display = 'none'
+}
+
+;(window as unknown as { __usageSpriteFallback: (img: HTMLImageElement) => void }).__usageSpriteFallback =
+  usageSpriteFallback
 
 /** 使用率页挂载代次（见 mountUsage 里的说明：el.isConnected 不能当守卫）。 */
 let usageMountSeq = 0
@@ -192,7 +210,7 @@ export function mountUsage(el: HTMLElement): void {
                       <div class="usage-row ${slugOf(e) === selectedSlug ? 'active' : ''} ${e.rank <= 3 ? 'top3' : ''}">
                         <button type="button" class="usage-jump" data-jump-slug="${escapeHtml(slugOf(e))}" data-jump-id="${e.id}" aria-label="查看${escapeHtml(e.nameZh)}的图鉴">
                           <span class="usage-rank">#${e.rank}</span>
-                          ${usageSprite(e) ? `<img class="usage-sprite" src="${usageSprite(e)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer">` : ''}
+                          ${usageSprite(e) ? `<img class="usage-sprite" src="${usageSprite(e)}" ${e.id && usageSprite(e) !== spriteUrl(e.id) ? `data-pixel="${spriteUrl(e.id)}" ` : ''}onerror="window.__usageSpriteFallback(this)" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer">` : ''}
                           <span class="usage-name">${escapeHtml(e.nameZh)}${e.nameZh !== e.nameEn ? ` <span class="member-en">${escapeHtml(e.nameEn)}</span>` : ''}</span>
                           ${e.id ? `<span class="usage-id">#${e.id}</span>` : ''}
                         </button>
@@ -419,6 +437,9 @@ export function mountUsage(el: HTMLElement): void {
     usageSprites = m
     if (isCurrentMount()) render()
   })
+  // 使用率立绘后台预取（v1.3.3）：首屏渲染完、空闲时把榜单立绘拉进
+  // SW 图片缓存，下次离线打开也有图；不阻塞首屏、不打进包里。
+  void prefetchUsageSprites()
   // 赛季列表与当前赛季号按接口返回生成（M10 来了自动变）；先渲染兜底列表，拿到后再刷新一次。
   void getSeasonList().then((list) => {
     SEASONS = list

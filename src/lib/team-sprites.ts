@@ -8,7 +8,7 @@
  * 带缓存）再回落；已存的无图队伍渲染时同样兜底。
  */
 
-import { getSeedSpriteUrl, spriteMapKey } from './api'
+import { getSeedSpriteFallback, getSeedSpriteUrl, spriteMapKey } from './api'
 import { getPokemonDetail, type DexDetail, type DexFormData } from './pokeapi'
 
 /** 灰白球（用户参考图直接抠出 160×160，透明底）：未选格子 / 空槽位的占位图（v1.2.1：用户要空槽位用灰白球，照抄参考图；红白球只留在球图鉴里）。 */
@@ -177,7 +177,10 @@ export function teamSpriteImgHtml(o: TeamSpriteImgOpts): string {
   return `<img ${attrs.join(' ')}>`
 }
 
-/** 一只成员的完整立绘地址：种子立绘（Pikalytics 3D）+ 原画/像素回落。 */
+/** 一只成员的完整立绘地址：种子立绘（Pikalytics 3D）+ 原画/像素回落。
+ * 回落地址优先用构建期预解析的 sprite-fallbacks.json；种子里没有的
+ * 成员（玩家上传的生僻形态）才按需查一次图鉴（v1.3.3：有种子立绘时
+ * 不再同时调图鉴，渲染时不给现网加请求）。 */
 const spriteCache = new Map<
   string,
   Promise<{ sprite?: string; artwork?: string; pixel?: string }>
@@ -192,12 +195,18 @@ export function resolveTeamSprite(
   const hit = spriteCache.get(key)
   if (hit) return hit
   const p = (async () => {
-    const [sprite, { artwork, pixel }] = await Promise.all([
-      getSeedSpriteUrl(speciesEn, form, isMega),
-      resolveMemberArtwork(speciesEn, form, isMega),
-    ])
+    const sprite = await getSeedSpriteUrl(speciesEn, form, isMega)
+    const fb = await getSeedSpriteFallback(speciesEn, form, isMega)
+    if (sprite || fb.artwork || fb.pixel) {
+      return {
+        ...(sprite ? { sprite } : {}),
+        ...(fb.artwork ? { artwork: fb.artwork } : {}),
+        ...(fb.pixel ? { pixel: fb.pixel } : {}),
+      }
+    }
+    // 种子里没有的成员才按需查一次图鉴（玩家上传的生僻形态）。
+    const { artwork, pixel } = await resolveMemberArtwork(speciesEn, form, isMega)
     return {
-      ...(sprite ? { sprite } : {}),
       ...(artwork ? { artwork } : {}),
       ...(pixel ? { pixel } : {}),
     }

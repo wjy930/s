@@ -8,6 +8,7 @@
 
 import teamsUrl from '../data/seed/teams.json?url'
 import spritesUrl from '../data/seed/sprites.json?url'
+import spriteFallbacksUrl from '../data/seed/sprite-fallbacks.json?url'
 import usageSeedUrl from '../data/seed/usage.json?url'
 import { getRankedName } from './names'
 import { getBundledSyncStatus, loadRemoteTeams, loadRemoteUsage } from './remote-data'
@@ -42,6 +43,17 @@ export function spriteMapKey(speciesEn: string, form?: string, isMega?: boolean)
   return `${speciesEn}|${form ?? (isMega ? '超级进化' : '')}`
 }
 
+/**
+ * 立绘键归一化（v1.3.3）：来源里的物种写法不统一（"Ninetales (Alola)" /
+ * "Ninetales Alola" / "Ninetales-Alola"、"Tatsugiri (Droopy)" /
+ * "Tatsugiri Droopy"），归一化后都对上同一条。只留小写字母数字，
+ * 形态中文标签原样保留（中文标签本身是统一的）。
+ */
+export function normalizeSpriteKey(speciesEn: string, form?: string, isMega?: boolean): string {
+  const norm = speciesEn.toLowerCase().replace(/[^a-z0-9]+/g, '')
+  return `${norm}|${form ?? (isMega ? '超级进化' : '')}`
+}
+
 /** 构建时解析的成员精灵图（scripts/resolve-sprites.mjs 生成；缺失时为空对象，UI 回落纯文字）。 */
 let spriteMapPromise: Promise<Record<string, string>> | null = null
 
@@ -61,6 +73,38 @@ async function loadSpriteMap(): Promise<Record<string, string>> {
   return spriteMapPromise
 }
 
+/**
+ * 归一化别名索引（v1.3.3）：种子立绘表按原始写法建键，另按归一化键
+ * 建一份别名索引，写法漂移（括号/空格/连字符）时也能命中；两个不同
+ * 物种归一化撞键时（理论上只有雌雄同名这种极端情况）该别名作废，
+ * 以原始键为准，绝不指错图。
+ */
+function buildSpriteNormIndex<T>(map: Record<string, T>): Map<string, T> {
+  const index = new Map<string, T>()
+  const conflicted = new Set<string>()
+  for (const [key, value] of Object.entries(map)) {
+    const [speciesEn, form] = key.split('|')
+    const norm = normalizeSpriteKey(speciesEn, form === '' ? undefined : form)
+    if (conflicted.has(norm)) continue
+    const existing = index.get(norm)
+    if (existing === undefined) index.set(norm, value)
+    else if (existing !== value) {
+      index.delete(norm)
+      conflicted.add(norm)
+    }
+  }
+  return index
+}
+
+let spriteNormIndexPromise: Promise<Map<string, string>> | null = null
+
+function loadSpriteNormIndex(): Promise<Map<string, string>> {
+  if (!spriteNormIndexPromise) {
+    spriteNormIndexPromise = loadSpriteMap().then(buildSpriteNormIndex)
+  }
+  return spriteNormIndexPromise
+}
+
 /** 种子立绘地址（Pikalytics 3D）；没有返回 null，由调用方回落原画/像素图。 */
 export async function getSeedSpriteUrl(
   speciesEn: string,
@@ -68,7 +112,100 @@ export async function getSeedSpriteUrl(
   isMega?: boolean,
 ): Promise<string | null> {
   const map = await loadSpriteMap()
-  return map[spriteMapKey(speciesEn, form, isMega)] ?? null
+  const exact = map[spriteMapKey(speciesEn, form, isMega)]
+  if (exact) return exact
+  const norm = await loadSpriteNormIndex()
+  return norm.get(normalizeSpriteKey(speciesEn, form, isMega)) ?? null
+}
+
+export interface SpriteFallback {
+  artwork?: string
+  pixel?: string
+}
+
+/** 构建期预解析的回落地址（scripts/resolve-sprites.mjs 生成 sprite-fallbacks.json）。 */
+let spriteFallbacksPromise: Promise<Record<string, SpriteFallback>> | null = null
+
+async function loadSpriteFallbacks(): Promise<Record<string, SpriteFallback>> {
+  if (!spriteFallbacksPromise) {
+    spriteFallbacksPromise = (async () => {
+      try {
+        const res = await fetch(spriteFallbacksUrl)
+        if (!res.ok) return {}
+        const data: unknown = await res.json()
+        return data && typeof data === 'object'
+          ? (data as Record<string, SpriteFallback>)
+          : {}
+      } catch {
+        return {}
+      }
+    })()
+  }
+  return spriteFallbacksPromise
+}
+
+/** 某成员的官方原画/像素回落地址（构建期预解析，不现网查）；没有返回空对象。 */
+export async function getSeedSpriteFallback(
+  speciesEn: string,
+  form?: string,
+  isMega?: boolean,
+): Promise<SpriteFallback> {
+  const map = await loadSpriteFallbacks()
+  const key = spriteMapKey(speciesEn, form, isMega)
+  if (map[key]) return map[key]
+  // 归一化别名：回落表同样可能因写法漂移对不上原始键。
+  const normIndex = await loadSpriteFallbackNormIndex()
+  return normIndex.get(normalizeSpriteKey(speciesEn, form, isMega)) ?? {}
+}
+
+let spriteFallbackNormIndexPromise: Promise<Map<string, SpriteFallback>> | null = null
+
+function loadSpriteFallbackNormIndex(): Promise<Map<string, SpriteFallback>> {
+  if (!spriteFallbackNormIndexPromise) {
+    spriteFallbackNormIndexPromise = loadSpriteFallbacks().then((map) =>
+      buildSpriteNormIndex(map),
+    )
+  }
+  return spriteFallbackNormIndexPromise
+}
+
+/**
+ * 给一批队员套上种子立绘 + 构建期回落地址（v1.3.3）：主图查不到时
+ * 归一化别名再查一次；回落地址（官方原画/像素图）直接写进队员，
+ * 渲染时的回落链不用现网调图鉴。
+ */
+function attachSeedSprites(
+  members: Team['members'],
+  sprites: Record<string, string>,
+  fallbacks: Record<string, SpriteFallback>,
+): Team['members'] {
+  const spriteNorm = buildSpriteNormIndex(sprites)
+  const fallbackNorm = buildSpriteNormIndex(fallbacks)
+  return members.map((m) => {
+    const key = spriteMapKey(m.speciesEn, m.form, m.isMega)
+    const normKey = normalizeSpriteKey(m.speciesEn, m.form, m.isMega)
+    // 已存的图优先保留（玩家上传队伍入库时存的图），只补缺失的。
+    const sprite = m.sprite ?? sprites[key] ?? spriteNorm.get(normKey)
+    const fb = fallbacks[key] ?? fallbackNorm.get(normKey)
+    const artwork = m.spriteArtwork ?? fb?.artwork
+    const pixel = m.spritePixel ?? fb?.pixel
+    return {
+      ...m,
+      ...(sprite ? { sprite } : {}),
+      ...(artwork ? { spriteArtwork: artwork } : {}),
+      ...(pixel ? { spritePixel: pixel } : {}),
+    }
+  }) as Team['members']
+}
+
+/** 种子立绘全表（预取用）：键 → 地址。 */
+export async function getAllSeedSpriteUrls(): Promise<Record<string, string>> {
+  return loadSpriteMap()
+}
+
+/** 种子回落全表（预取用）：键 → { artwork?, pixel? }。 */
+export async function getAllSeedSpriteFallbacks(): Promise<Record<string, SpriteFallback>> {
+  return loadSpriteFallbacks()
 }
 
 /** 打包进应用的种子队伍（只拉一次，失败时返回空数组并由调用方提示）。 */
@@ -95,20 +232,18 @@ async function loadBundledTeams(): Promise<Team[]> {
  * isTeam 校验、都要套精灵图。fetchedAt 取数据的 generatedAt（远端优先）。
  */
 async function loadSeedTeams(): Promise<{ teams: Team[]; ok: boolean; generatedAt: string }> {
-  const [remote, bundled, sprites, bundledStatus] = await Promise.all([
+  const [remote, bundled, sprites, fallbacks, bundledStatus] = await Promise.all([
     loadRemoteTeams(),
     loadBundledTeams(),
     loadSpriteMap(),
+    loadSpriteFallbacks(),
     getBundledSyncStatus(),
   ])
   const raw = remote?.teams ?? bundled
   const generatedAt = remote?.generatedAt || bundledStatus?.generatedAt || ''
   const teams = raw.map((t) => ({
     ...t,
-    members: t.members.map((m) => {
-      const sprite = sprites[spriteMapKey(m.speciesEn, m.form, m.isMega)]
-      return sprite ? { ...m, sprite } : m
-    }) as Team['members'],
+    members: attachSeedSprites(t.members, sprites, fallbacks),
   }))
   return { teams, ok: teams.length > 0, generatedAt }
 }
@@ -125,13 +260,10 @@ export async function fetchTeams(): Promise<{ teams: Team[]; status: DataStatus 
   // 玩家上传的队伍入库时没存图（v1.2.0 前）：渲染前同样套一次种子立绘，
   // 已存的无图队伍在主列表也能显示成员图；上传校验与其它逻辑不动。
   const sprites = await loadSpriteMap()
+  const fallbacks = await loadSpriteFallbacks()
   const userTeamsWithSprites = userTeams.map((t) => ({
     ...t,
-    members: t.members.map((m) => {
-      if (m.sprite) return m
-      const sprite = sprites[spriteMapKey(m.speciesEn, m.form, m.isMega)]
-      return sprite ? { ...m, sprite } : m
-    }) as Team['members'],
+    members: attachSeedSprites(t.members, sprites, fallbacks),
   }))
   const teams: Team[] = [
     ...userTeamsWithSprites,

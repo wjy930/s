@@ -74,6 +74,10 @@ const SPECIAL_SLUGS = {
   'tauros (paldea-aqua)': 'tauros-paldea-aqua-breed',
   // Maushold 在 PokeAPI 没有裸名条目，只有两个形态（默认四只家庭）。
   'maushold': 'maushold-family-of-four',
+  // pokemonchamp.club 把超级进化列阵兵叫 "Phalanx"（"Mega Phalanx" 队，
+  // 道具 Falinks Mega Stone、特性不服输、招式近身战/突袭/毒击/舍身冲撞，
+  // 与列阵兵一致），PokeAPI 里没有这个名字，先纠成 falinks。
+  'phalanx': 'falinks',
   // names.json 的榜单 slug 与 PokeAPI slug 不一致的（直译带连字符，
   // PokeAPI 用无连字符或 -breed/-plumage/-battle-bond 后缀）：
   // 查不到时 /pokemon/{slug} 直接 404，像素回落只能靠 baseSprite，
@@ -226,6 +230,22 @@ async function pokeId(slug) {
   return id
 }
 
+/**
+ * 多形态物种的默认 variety 名（v1.3.3）：裸物种名在 /pokemon/ 里经常
+ * 不存在——默认 variety 的名字带后缀，如 tatsugiri → tatsugiri-curly、
+ * pyroar → pyroar-male、palafin → palafin-zero、indeedee → indeedee-male。
+ * 裸名 404 时原画/像素回落要走默认 variety，否则 15 只多形态物种永远
+ * 拿不到回落地址（实测 2026-12-09）。缓存 pokeSpecies: 键。
+ */
+async function defaultVariety(slug) {
+  const key = `pokeSpecies:${slug}`
+  if (key in cache) return cache[key]
+  const data = await fetchJson(`${POKEAPI}-species/${slug}`)
+  const name = data?.varieties?.find((v) => v.is_default)?.pokemon?.name ?? null
+  cache[key] = name
+  return name
+}
+
 /** HEAD 验存：网络异常时抛错。 */
 async function headOk(url, timeoutMs = 15000) {
   const ctrl = new AbortController()
@@ -291,16 +311,45 @@ async function pikaUrl(pokeSlug) {
 }
 
 const pairs = new Map() // "speciesEn|form" -> { speciesEn, form }
+// 键与运行时 spriteMapKey（src/lib/api.ts）同构：form 缺失时 isMega 补
+// “超级进化”，否则种子里超进化队员的键会对不上（v1.3.3）。
 for (const team of teams) {
   for (const m of team.members) {
-    const key = `${m.speciesEn}|${m.form ?? ''}`
-    if (!pairs.has(key)) pairs.set(key, { speciesEn: m.speciesEn, form: m.form ?? '' })
+    const form = m.form ?? (m.isMega ? '超级进化' : '')
+    const key = `${m.speciesEn}|${form}`
+    if (!pairs.has(key)) pairs.set(key, { speciesEn: m.speciesEn, form })
   }
 }
 console.log(`[resolve-sprites] distinct members: ${pairs.size}`)
 
 const out = {}
 const missing = []
+/**
+ * 每组队员的回落地址（v1.3.3，写进 sprite-fallbacks.json 供运行时用）：
+ * 主图是 Pikalytics 3D 立绘时，回落到官方原画（jsDelivr，与图鉴预取
+ * 同一地址、同一 SW 图片缓存）再回落 96px 像素图——全部构建期预解析，
+ * 渲染时不再现网调 PokeAPI，弱网下也有图。主图本身就是原画/像素图时
+ * 同样记录（原画主图仍记像素回落，像素主图只记自身）。
+ */
+const fallbacks = {}
+async function recordFallback(key, pokeSlug, front) {
+  // 裸名在 PokeAPI 里不存在的多形态物种，用默认 variety 的原画/像素图。
+  let effSlug = pokeSlug
+  let effFront = front
+  if (!effFront) {
+    const dv = await defaultVariety(pokeSlug)
+    if (dv && dv !== pokeSlug) {
+      effSlug = dv
+      effFront = await pokeFront(dv)
+    }
+  }
+  const id = await pokeId(effSlug)
+  const art = id != null ? await artworkUrl(id) : null
+  const fb = {}
+  if (art) fb.artwork = art
+  if (effFront) fb.pixel = effFront
+  if (Object.keys(fb).length > 0) fallbacks[key] = fb
+}
 
 /** 回落链：Pikalytics → 官方原画 → 像素图。
  * 返回 { url, kind }（kind: 'pika' | 'artwork' | 'pixel'），都没有返回 null。
@@ -308,10 +357,20 @@ const missing = []
 async function pickSprite(pokeSlug, front) {
   const pika = await pikaUrl(pokeSlug)
   if (pika) return { url: pika, kind: 'pika' }
-  const id = await pokeId(pokeSlug)
+  // 多形态物种裸名在 PokeAPI 里不存在：原画/像素回落用默认 variety。
+  let effSlug = pokeSlug
+  let effFront = front
+  if (!effFront) {
+    const dv = await defaultVariety(pokeSlug)
+    if (dv && dv !== pokeSlug) {
+      effSlug = dv
+      effFront = await pokeFront(dv)
+    }
+  }
+  const id = await pokeId(effSlug)
   const art = id != null ? await artworkUrl(id) : null
   if (art) return { url: art, kind: 'artwork' }
-  return front ? { url: front, kind: 'pixel' } : null
+  return effFront ? { url: effFront, kind: 'pixel' } : null
 }
 
 async function resolveOne([key, { speciesEn, form }]) {
@@ -327,13 +386,27 @@ async function resolveOne([key, { speciesEn, form }]) {
   const baseSprite = baseId ? `${SPRITE_BASE}/${baseId}.png` : null
   const suffixes = FORM_SUFFIXES[form] ?? []
   for (const suffix of suffixes) {
-    const pokeSlug = slug + suffix
-    const front = await pokeFront(pokeSlug)
+    let pokeSlug = slug + suffix
+    let front = await pokeFront(pokeSlug)
+    if (!front) {
+      // 超进化形态：多形态物种的默认形态名带后缀（如 meowstic →
+      // meowstic-male-mega，PokeAPI 里有），裸名 + -mega 查不到。
+      const dv = await defaultVariety(slug)
+      if (dv && dv !== slug) {
+        const dvSlug = dv + suffix
+        const dvFront = await pokeFront(dvSlug)
+        if (dvFront) {
+          pokeSlug = dvSlug
+          front = dvFront
+        }
+      }
+    }
     if (!front) continue // 形态在 PokeAPI 里不存在，试下一个后缀
     const picked = await pickSprite(pokeSlug, front)
     if (!picked) continue
     if (picked.kind === 'artwork') artworkFallback.push(key)
     out[key] = picked.url
+    await recordFallback(key, pokeSlug, front)
     return
   }
   // 无形态，或形态在 PokeAPI 里不存在（如洗翠大狃拉）：试基础形态立绘。
@@ -343,10 +416,15 @@ async function resolveOne([key, { speciesEn, form }]) {
   if (picked) {
     if (picked.kind === 'artwork') artworkFallback.push(key)
     out[key] = picked.url
+    await recordFallback(key, slug, await pokeFront(slug))
     return
   }
   if (baseSprite) {
     out[key] = baseSprite
+    const art = baseId != null ? await artworkUrl(baseId) : null
+    const fb = { pixel: baseSprite }
+    if (art) fb.artwork = art
+    fallbacks[key] = fb
     return
   }
   missing.push(key)
@@ -414,6 +492,7 @@ const usageChampionsCount = Object.values(usageOut).filter((u) => u.startsWith(P
 
 await mkdir(seedDir, { recursive: true })
 await writeFile(join(seedDir, 'sprites.json'), JSON.stringify(out, null, 0) + '\n', 'utf8')
+await writeFile(join(seedDir, 'sprite-fallbacks.json'), JSON.stringify(fallbacks, null, 0) + '\n', 'utf8')
 await writeFile(join(seedDir, 'usage-sprites.json'), JSON.stringify(usageOut, null, 0) + '\n', 'utf8')
 await writeFile(join(seedDir, '_sprite-cache.json'), JSON.stringify(cache, null, 0) + '\n', 'utf8')
 await writeFile(
@@ -424,6 +503,7 @@ await writeFile(
       resolved: Object.keys(out).length,
       total: pairs.size,
       missing,
+      fallbacks: Object.keys(fallbacks).length,
       champions: championsCount,
       artworkFallbackCount: artworkFallback.length,
       pixelFallback: Object.keys(out).length - championsCount - artworkFallback.length,
@@ -443,7 +523,7 @@ await writeFile(
   'utf8',
 )
 console.log(
-  `[resolve-sprites] done: teams ${Object.keys(out).length}/${pairs.size}（宝冠军立绘 ${championsCount}，官方原画回落 ${artworkFallback.length}，像素回落 ${Object.keys(out).length - championsCount - artworkFallback.length}）, missing ${missing.length}; usage ${Object.keys(usageOut).length}（立绘 ${usageChampionsCount}，原画回落 ${usageArtworkFallback.length}，像素回落 ${usagePixelFallback.length}）; netErrors ${netErrors}`,
+  `[resolve-sprites] done: teams ${Object.keys(out).length}/${pairs.size}（宝冠军立绘 ${championsCount}，官方原画回落 ${artworkFallback.length}，像素回落 ${Object.keys(out).length - championsCount - artworkFallback.length}）, missing ${missing.length}, fallbacks ${Object.keys(fallbacks).length}; usage ${Object.keys(usageOut).length}（立绘 ${usageChampionsCount}，原画回落 ${usageArtworkFallback.length}，像素回落 ${usagePixelFallback.length}）; netErrors ${netErrors}`,
 )
 if (missing.length) console.log('[resolve-sprites] missing:', missing.join(', '))
 if (usagePixelFallback.length) console.log('[resolve-sprites] usage pixel fallback:', usagePixelFallback.join(', '))

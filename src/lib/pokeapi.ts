@@ -584,6 +584,16 @@ function loadSpeciesSeed(): Promise<Array<{ id: number; slug: string; zh: string
   return speciesSeedPromise
 }
 
+/**
+ * 包内图鉴种子里的全部物种编号（v1.3.3）：构建期生成、随 App 一起发，
+ * 离线可用。图鉴原画预取的队列用它建，不再现网调 PokeAPI 的物种列表
+ * （之前 buildQueue 先调 getAllSpecies()，弱网下预取启动就卡住）。
+ */
+export async function getBundledSpeciesIds(): Promise<number[]> {
+  const list = await loadSpeciesSeed()
+  return list.map((s) => s.id).sort((a, b) => a - b)
+}
+
 export async function getGenerationSpeciesList(genId: number): Promise<SpeciesListItem[]> {
   const range = GEN_RANGES_STATIC.find(([id]) => id === genId)
   const [seed, artwork] = await Promise.all([loadSpeciesSeed(), loadDexArtworkIds()])

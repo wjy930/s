@@ -55,6 +55,15 @@ export function consumeTeamsReturn(): TeamsReturn | null {
   return r
 }
 
+/**
+ * 丢弃待用的队伍回跳（v1.3.3）：从图鉴详情里走别的路离开时（点顶栏去
+ * 其他页签、回图鉴网格、切招式/道具等子页签、又打开一只图鉴内宝可梦），
+ * 之后再进队伍页不应再滚回那支旧队伍。
+ */
+export function clearTeamsReturn(): void {
+  teamsReturn = null
+}
+
 /** 图鉴详情页返回 → 使用率页（回到刚才那一行的位置）。 */
 export function requestUsageReturn(r: UsageReturn): void {
   usageReturn = r
@@ -64,6 +73,11 @@ export function consumeUsageReturn(): UsageReturn | null {
   const r = usageReturn
   usageReturn = null
   return r
+}
+
+/** 丢弃待用的使用率回跳（v1.3.3，与 clearTeamsReturn 同理）。 */
+export function clearUsageReturn(): void {
+  usageReturn = null
 }
 
 /** 图鉴详情页“看带它的队伍”→ 队伍页搜索词。 */

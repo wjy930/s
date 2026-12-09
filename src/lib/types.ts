@@ -29,6 +29,10 @@ export interface TeamMember {
   movesEn: string[]
   /** 构建时解析的精灵图地址（scripts/resolve-sprites.mjs）；解析不到时省略，UI 回落纯文字。 */
   sprite?: string
+  /** 构建期预解析的回落地址（scripts/resolve-sprites.mjs 生成 sprite-fallbacks.json）：
+   * 官方原画（与图鉴预取同源）与 96px 像素图；渲染时主图失败直接走这两级，不现网查图鉴。 */
+  spriteArtwork?: string
+  spritePixel?: string
   /** 超级进化位（队伍中至多一只）。 */
   isMega?: boolean
   /** 来源未公布能力点数时为 true，此时 points 为全 0 占位，UI 显示“未公布”。 */

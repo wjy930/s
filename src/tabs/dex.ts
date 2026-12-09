@@ -7,7 +7,7 @@
 import './dex.css'
 import { fetchTeams } from '../lib/api'
 import { loadSeedNames } from '../lib/names'
-import { consumeDexJump, requestTeamsQuery, requestTeamsReturn, requestUsageReturn, type DexJump } from '../lib/nav-handoff'
+import { clearTeamsReturn, clearUsageReturn, consumeDexJump, requestTeamsQuery, requestTeamsReturn, requestUsageReturn, type DexJump } from '../lib/nav-handoff'
 import { navigateTo } from '../lib/router'
 import { TYPE_CHART, TYPE_COLORS, TYPE_ZH, TYPES, formatStatChange, statLinesHtml, typePillHtml } from '../lib/reference-data'
 import { abilityStatLines } from '../lib/ability-stat-changes'
@@ -81,7 +81,8 @@ installDexImgFallbacks()
 
 /**
  * 道具图鉴图标回落（v1.2.8，与 dex-images.ts 的网格回落同路，但道具图
- * 只有两级：本地 27 张 → PokeAPI 远程图 → 藏掉只留文字，绝不破图）。
+ * 只有两级：本地 555 张（v1.2.9 起全量打进包里）→ PokeAPI 远程图 →
+ * 藏掉只留文字，绝不破图）。
  * 供 img 内联 onerror 调用（window.__itemIconFallback）。
  */
 function itemIconFallback(img: HTMLImageElement): void {
@@ -473,6 +474,10 @@ export function mountDex(el: HTMLElement): void {
     genId = null
     gameSlug = null
     detailReturn = null
+    // 离开详情回到图鉴浏览：丢弃待用的回跳（v1.3.3），之后再进队伍页
+    // 不应再滚回那支旧队伍。
+    clearTeamsReturn()
+    clearUsageReturn()
     hideFab()
     if (browseMode === 'game') {
       body.innerHTML = '<div class="dex-loading">正在加载游戏列表…</div>'
@@ -620,6 +625,8 @@ export function mountDex(el: HTMLElement): void {
     gameSlug = null
     detail = null
     detailReturn = null
+    clearTeamsReturn()
+    clearUsageReturn()
     gridTitle = `第${id}世代`
     showFab('← 世代目录', () => void renderGenerations())
     body.innerHTML = '<div class="dex-loading">正在加载该世代宝可梦…</div>'
@@ -650,6 +657,8 @@ export function mountDex(el: HTMLElement): void {
     genId = null
     detail = null
     detailReturn = null
+    clearTeamsReturn()
+    clearUsageReturn()
     if (!gameDexes) gameDexes = await loadSeedGameDexes()
     const dex = gameDexes.find((d) => d.slug === slug)
     gridTitle = dex ? `${dex.zh}${dex.gameZh ? ` · ${dex.gameZh}` : ''}` : '游戏图鉴'
@@ -1067,17 +1076,23 @@ export function mountDex(el: HTMLElement): void {
   ): Promise<void> {
     const token = ++detailOpenToken
     if (opts?.fromTeams) {
+      // v1.3.3：打开详情时就把回跳信息存进 nav-handoff，不只 FAB 点的
+      // 时候才存——左滑手势退出（popstate，没有 FAB 点击）时队伍页靠
+      // 这份存量恢复滚动位置与展开态；点顶栏去别的页签、回图鉴网格
+      // 或再打开图鉴内宝可梦时由各退出点清掉（见 clearTeamsReturn）。
+      if (activeJump?.returnTo) requestTeamsReturn(activeJump.returnTo)
       showFab('← 返回队伍', () => {
-        if (activeJump?.returnTo) requestTeamsReturn(activeJump.returnTo)
         navigateTo('#/teams')
       })
     } else if (opts?.fromUsage) {
+      if (activeJump?.returnToUsage) requestUsageReturn(activeJump.returnToUsage)
       showFab('← 返回使用率', () => {
-        if (activeJump?.returnToUsage) requestUsageReturn(activeJump.returnToUsage)
         navigateTo('#/usage')
       })
     } else {
       activeJump = null
+      clearTeamsReturn()
+      clearUsageReturn()
       showDetailFab()
     }
     body.innerHTML = '<div class="dex-loading">正在加载宝可梦详情（含全部形态）…</div>'
@@ -1410,6 +1425,12 @@ export function mountDex(el: HTMLElement): void {
       }
     } else {
       hideFab()
+    }
+    // 切到招式/特性/道具/精灵球/蛋群子页签就是离开宝可梦详情：
+    // 丢弃待用的回跳（v1.3.3）。
+    if (mode !== 'species') {
+      clearTeamsReturn()
+      clearUsageReturn()
     }
     if (mode === 'move') void renderMoveDex()
     if (mode === 'ability') void renderAbilityDex()

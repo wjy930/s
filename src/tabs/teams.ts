@@ -23,6 +23,7 @@ import { consumeTeamsQuery, consumeTeamsReturn, requestDexJump } from '../lib/na
 import { resolveDexTarget } from '../lib/names'
 import { megaShortLabel } from '../lib/pokeapi'
 import { navigateTo } from '../lib/router'
+import { prefetchTeamSprites } from '../lib/sprite-prefetch'
 import { mountUpload } from './upload'
 import { fillPendingTeamSprites, HD_BALL_URL, teamSpriteImgHtml } from '../lib/team-sprites'
 import type { Team, TeamMember } from '../lib/types'
@@ -37,6 +38,8 @@ function memberSpriteHtml(m: TeamMember, cls: string): string {
     return teamSpriteImgHtml({
       src: m.sprite,
       cls,
+      artwork: m.spriteArtwork,
+      pixel: m.spritePixel,
       speciesEn: m.speciesEn,
       form: m.form,
       isMega: m.isMega,
@@ -45,6 +48,8 @@ function memberSpriteHtml(m: TeamMember, cls: string): string {
   return teamSpriteImgHtml({
     src: HD_BALL_URL,
     cls,
+    artwork: m.spriteArtwork,
+    pixel: m.spritePixel,
     speciesEn: m.speciesEn,
     form: m.form,
     isMega: m.isMega,
@@ -318,6 +323,31 @@ function teamCardHtml(
   `
 }
 
+/**
+ * 队伍页状态（v1.3.3：从挂载闭包提升到模块级）。
+ * 根因：每次切页签都会重新 mountTeams，视图/筛选/排序/搜索/展开/
+ * 分页/来源明细开关全是挂载内局部变量，切走再回来就回到初始状态——
+ * 从图鉴详情返回（点“← 返回队伍”或左滑手势）时也一样丢。
+ * 提升到模块级后同一会话内状态保留；冷启动模块重新加载，仍从默认
+ * 值开始。视图与排序另有 localStorage 记忆，挂载时以它为准。
+ */
+const PAGE_SIZE = 30
+const VIEW_KEY = 'pca:teamsView'
+let sourceFilter: SourceFilter = 'all'
+let formatFilter: FormatFilter = 'all'
+let pickFilter: PickFilter = 'none'
+let view: TeamsView = 'teams'
+let tourneyFilter: TourneyFilter = 'all'
+let tourneySort: TourneySortKey = 'default'
+let sortKey: SortKey = 'default'
+let query = ''
+let expandedId: string | null = null
+let visibleCount = PAGE_SIZE
+let statusOpen = false
+/** 搜索防抖定时器（v1.2.2）：挂载时清掉上一次的，避免旧挂载的回调
+ * 在新挂载上重建列表。 */
+let searchTimer: number | undefined
+
 /** 队伍页挂载代次（见 mountTeams 里的说明：el.isConnected 不能当守卫）。 */
 let teamsMountSeq = 0
 
@@ -337,33 +367,21 @@ export function mountTeams(el: HTMLElement): void {
 
   let allTeams: Team[] = []
   let seedOk = true
-  let sourceFilter: SourceFilter = 'all'
-  let formatFilter: FormatFilter = 'all'
-  let pickFilter: PickFilter = 'none'
-  /** 视图与赛事子筛选（v1.3.2）：视图记忆在本地，下次打开回到上次看的视图。 */
-  const VIEW_KEY = 'pca:teamsView'
-  let view: TeamsView = 'teams'
+  // 视图/筛选/排序/搜索/展开/分页/来源明细开关是模块级状态（v1.3.3），
+  // 挂载时不重置；只在下面按需恢复——视图与排序以本地记忆为准，
+  // 搜索词被图鉴“看带它的队伍”带过来时覆盖，防抖定时器清掉上一次的。
   try {
-    if (localStorage.getItem(VIEW_KEY) === 'tournament') view = 'tournament'
+    view = localStorage.getItem(VIEW_KEY) === 'tournament' ? 'tournament' : 'teams'
   } catch {
-    /* ignore */
+    view = 'teams'
   }
-  let tourneyFilter: TourneyFilter = 'all'
-  let tourneySort: TourneySortKey = 'default'
-  let sortKey: SortKey = readSortKey()
-  let query = ''
-  /** 搜索防抖定时器（v1.2.2：之前每敲一下 / 每个拼音组字更新都立即
-   * renderListOnly() 重建 30 张卡 × 180 张图，图片下载反复从头开始，
-   * 慢网下图一直出不来；200ms 防抖后打字只在停手时重建一次）。 */
-  let searchTimer: number | undefined
+  sortKey = readSortKey()
+  window.clearTimeout(searchTimer)
+  searchTimer = undefined
   // 从图鉴详情页“看带它的队伍”跳过来时带搜索词（内存一次性传递，刷新即失效）。
   const prefill = consumeTeamsQuery()
   if (prefill) query = prefill
-  let expandedId: string | null = null
   let favorites = new Set(getFavorites())
-  /** 分页：先显示 30 支，点“显示更多”每次 +30（与空间一致，避免移动端一次渲染几百张卡片）。 */
-  const PAGE_SIZE = 30
-  let visibleCount = PAGE_SIZE
   /** 租借码复制次数缓存（teamKey → team_copy_events 行数）：已查过的复用，
    * 列表每次渲染后只补查当前页还没查过的有租借码队伍。 */
   let copyCounts = new Map<string, number>()
@@ -496,7 +514,6 @@ export function mountTeams(el: HTMLElement): void {
   /** 来源明细默认收起（v1.1.4：状态行 5 行占高，收起后工具栏省约 90px，
    * 首屏多露队伍卡片；开关上仍显示更新时间，展开状态会记住）。 */
   const STATUS_OPEN_KEY = 'pca:teamsStatusOpen'
-  let statusOpen = false
   try {
     statusOpen = localStorage.getItem(STATUS_OPEN_KEY) === '1'
   } catch {
@@ -1020,4 +1037,7 @@ export function mountTeams(el: HTMLElement): void {
   }
 
   void loadTeams()
+  // 队伍立绘后台预取（v1.3.3）：首屏渲染完、空闲时把立绘与回落图拉进
+  // SW 图片缓存，下次离线打开也有图；不阻塞首屏、不打进包里。
+  void prefetchTeamSprites()
 }

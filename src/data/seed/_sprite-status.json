@@ -1,12 +1,11 @@
 {
-  "generatedAt": "2026-12-09T04:03:33.069Z",
-  "resolved": 283,
-  "total": 284,
-  "missing": [
-    "Phalanx|超级进化"
-  ],
-  "champions": 274,
-  "artworkFallbackCount": 9,
+  "generatedAt": "2026-12-09T10:34:19.763Z",
+  "resolved": 359,
+  "total": 359,
+  "missing": [],
+  "fallbacks": 359,
+  "champions": 346,
+  "artworkFallbackCount": 13,
   "pixelFallback": 0,
   "usageResolved": 288,
   "usageChampions": 277,
@@ -14,12 +13,16 @@
   "artworkFallback": [
     "Garchomp|超级进化Z",
     "Tatsugiri Stretchy|超级进化",
-    "Lucario|超级进化Z",
-    "Maushold|",
+    "Qwilfish (Hisui)|",
     "Pawmot|",
+    "Lucario|超级进化Z",
+    "Tauros (Paldea-Blaze)|",
+    "Maushold|",
+    "Porygon-Z|",
     "Tauros Paldea Aqua|",
     "Absol|超级进化Z",
     "Toxtricity Low Key|",
+    "Meowstic|超级进化",
     "Mr. Rime|"
   ],
   "usageArtworkFallback": [

@@ -3,6 +3,7 @@ import { Capacitor } from '@capacitor/core'
 import { StatusBar } from '@capacitor/status-bar'
 import { registerSW } from './pwa'
 import { checkRemoteData } from './lib/remote-data'
+import { clearTeamsReturn, clearUsageReturn } from './lib/nav-handoff'
 import { navigateTo } from './lib/router'
 import { loadSeedNames } from './lib/names'
 import { initTheme } from './lib/theme'
@@ -86,6 +87,10 @@ for (const tab of TABS) {
   topLink.addEventListener('click', (e) => {
     if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return
     e.preventDefault()
+    // 从图鉴详情里点顶栏去别的页签：丢弃待用的回跳（v1.3.3），之后再进
+    // 队伍/使用率页不应再滚回旧位置；去的正是队伍/使用率时保留。
+    if (tab.hash !== '#/teams') clearTeamsReturn()
+    if (tab.hash !== '#/usage') clearUsageReturn()
     navigateTo(tab.hash)
   })
   topnav.appendChild(topLink)
@@ -113,6 +118,11 @@ function render(): void {
   document.querySelectorAll('.sheet-overlay').forEach((el) => el.remove())
   const hash = window.location.hash.replace(/^#\/?/, '')
   // 关于页与留言板不是五个主 Tab 之一：单独渲染，不动最近页签。
+  // 从图鉴详情里去这些页也是离开详情：丢弃待用的回跳（v1.3.3）。
+  if (hash === 'about' || hash === 'feedback' || hash === 'distributions') {
+    clearTeamsReturn()
+    clearUsageReturn()
+  }
   if (hash === 'about') {
     document
       .querySelectorAll<HTMLElement>('[data-tab]')
