@@ -17,9 +17,9 @@
  *  3. 两级都失败：记入 missing，不编地址、不写空文件；运行时回落链
  *     最终藏掉只留文字，绝不破图。
  *
- * 目标集合 = item-details.json 的 slug（1624）+ 计算器/常用资料用的
- * poke-ball（精灵球不进道具种子，但图标被引用）。目录里不在目标集合
- * 内的旧文件（上一版下载的招式学习器、掉落材料图标）删掉，不进包。
+ * 目标集合 = item-details.json 的 slug（551）+ 计算器/常用资料用的
+ * poke-ball、x-attack、x-speed、x-sp-atk（精灵球不进道具种子，x 系列
+ * 是 group 为 other 的能力提升道具，v1.2.10 起不在种子里，但图标被引用）。
  *
  * 规则（照 scripts/resolve-dex-sprites.mjs 的“逐个验证才收录”做法）：
  *  - 每个地址都实际下载并校验 PNG 魔数（89 50 4E 47）+ 大小 > 0 才收录；
@@ -27,7 +27,7 @@
  *    网络异常超过 20 次直接报错退出；
  *  - 收录数（Serebii + PokeAPI）不足 1400 直接报错退出（明显异常）。
  *
- * 体积：Serebii 单张约 2-3KB，1600 多张约 3-5MB；跑完后以实测 dist
+ * 体积：Serebii 单张约 2-3KB，v1.2.10 起 550 多张约 1.5MB；跑完后以实测 dist
  * 增量为准，超过 5MB 按任务要求停下汇报、不硬推。
  *
  * 用法：node scripts/resolve-item-icons.mjs
@@ -47,8 +47,10 @@ const PNG_MAGIC = Buffer.from([0x89, 0x50, 0x4e, 0x47])
 const BROWSER_UA =
   'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Safari/537.36'
 
-/** 计算器/常用资料引用、但不在道具种子里的图标。 */
-const LEGACY_SLUGS = new Set(['poke-ball'])
+/** 计算器/常用资料引用、但不在道具种子里的图标（v1.2.10：x-attack、
+ * x-speed、x-sp-atk 是“能力提升”类，group 为 other，已不在种子里，
+ * 但计算器工具按钮与常用资料板块标题还在用，绝不能删）。 */
+const LEGACY_SLUGS = new Set(['poke-ball', 'x-attack', 'x-speed', 'x-sp-atk'])
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 
@@ -172,8 +174,8 @@ async function main() {
     `[resolve-item-icons] done: slugs=${slugs.length} serebii40=${serebii40} keptPokeapi=${keptPokeapi} downloadedPokeapi=${downloadedPokeapi} missing=${missing.length} files=${files.length} bytes=${totalBytes} netErrors=${netErrors}`,
   )
   console.log(`[resolve-item-icons] MISSING: ${JSON.stringify(missing)}`)
-  if (have < 1400) {
-    console.error(`[resolve-item-icons] 收录数 ${have} 不足 1400，疑似异常；退出码 1。`)
+  if (have < 500) {
+    console.error(`[resolve-item-icons] 收录数 ${have} 不足 500，疑似异常；退出码 1。`)
     process.exit(1)
   }
 }

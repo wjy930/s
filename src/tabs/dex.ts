@@ -198,7 +198,6 @@ const ITEM_GROUP_LABEL: Record<SeedItemDetail['group'], string> = {
   evolution: '进化道具',
   berry: '树果',
   medicine: '恢复药品',
-  other: '贵重物品和剧情道具',
 }
 
 function itemDetailCardHtml(slug: string, it: SeedItemDetail): string {
@@ -1670,7 +1669,6 @@ export function mountDex(el: HTMLElement): void {
     'evolution',
     'berry',
     'medicine',
-    'other',
   ]
 
   function filteredItems(): Array<[string, SeedItemDetail]> {

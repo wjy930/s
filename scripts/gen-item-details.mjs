@@ -8,9 +8,10 @@
  *  - id：PokeAPI 编号；
  *  - category：PokeAPI 分类 slug（如 evolution / held-items）；
  *  - categoryZh：分类中文名（下表，无则留英文 slug、不编造）；
- *  - group：五组主分组（用户 2026-12-09 定，v1.2.9 起招式学习组直接删掉）：
+ *  - group：四组主分组（用户 2026-12-09 定，v1.2.9 起招式学习组直接删掉，
+ *    v1.2.10 起贵重物品和剧情道具组直接删掉）：
  *      held（携带道具）/ evolution（进化道具）/ berry（树果）/
- *      medicine（恢复药品）/ other（贵重物品和剧情道具）；
+ *      medicine（恢复药品）；
  *    分组以 category 映射，树果另以 /berry/ 端口为准（树果在 PokeAPI 里
  *    分类很散：文柚果是 medicine、苹野果是 healing，不能只看 category）；
  *    精灵球三类（standard-balls / special-balls / apricorn-balls）不收，
@@ -18,6 +19,9 @@
  *    整个排除，不进道具图鉴（用户 2026-12-09 原话“学习器直接删掉”）。
  *    掉落材料类（tm-materials，222 条）整个排除，不进道具图鉴
  *    （v1.2.9，朱紫里打完宝可梦掉的材料）。
+ *    贵重物品和剧情道具（group 为 other 的全部，1073 条，如金珠、珍珠、
+ *    星星碎片、彗星碎片这类卖钱的和剧情里用的）整个排除，不进道具图鉴
+ *    （v1.2.10，用户 2026-12-09 原话“贵重物品也删了吧”）。
  *  - champions：是否宝冠军可携带（scripts/champions-items.json，
  *    2026-12-09 抓的 Serebii 宝冠军道具页：携带道具 64 + Mega 石 81 +
  *    树果 28 = 173 个；票券类不能携带，不进）。这是跨六组的标记，
@@ -265,6 +269,7 @@ async function main() {
   const skippedBalls = []
   const skippedMachines = []
   const skippedMaterials = []
+  const skippedOther = []
   const championsMissing = []
   let done = 0
   const CONCURRENCY = 8
@@ -288,6 +293,13 @@ async function main() {
         }
         const isBerry = berrySlugs.has(m.name)
         const group = isBerry ? 'berry' : (GROUP_BY_CATEGORY[category] ?? 'other')
+        if (group === 'other') {
+          // v1.2.10：贵重物品和剧情道具组整个排除（金珠、珍珠、星星碎片、
+          // 彗星碎片这类卖钱的和剧情里用的，共 1073 条）。
+          skippedOther.push(m.name)
+          done++
+          continue
+        }
         const zh = pickZhName(d.names)
         out[m.name] = {
           zh,
@@ -335,7 +347,7 @@ async function main() {
   const unknownCategory = [...new Set(slugs.map((s) => sorted[s].category).filter((c) => !(c in GROUP_BY_CATEGORY) && !BALL_CATEGORIES.has(c) && !['effort-drop', 'in-a-pinch', 'picky-healing', 'type-protection'].includes(c)))]
 
   console.log(`[gen-item-details] wrote ${OUT}`)
-  console.log(`[gen-item-details] total=${slugs.length} groups=${JSON.stringify(groups)} champions=${championsCount} championsByGroup=${JSON.stringify(championsByGroup)} skippedBalls=${skippedBalls.length} skippedMachines=${skippedMachines.length} skippedMaterials=${skippedMaterials.length} failed=${failed.length}`)
+  console.log(`[gen-item-details] total=${slugs.length} groups=${JSON.stringify(groups)} champions=${championsCount} championsByGroup=${JSON.stringify(championsByGroup)} skippedBalls=${skippedBalls.length} skippedMachines=${skippedMachines.length} skippedMaterials=${skippedMaterials.length} skippedOther=${skippedOther.length} failed=${failed.length}`)
   console.log(`[gen-item-details] noZhName=${noZh.length} noFlavor=${noFlavor.length} noEffect=${noEffect.length}`)
   console.log(`[gen-item-details] CHAMPIONS_MISSING_FROM_POKEAPI: ${JSON.stringify(championsMissing)}`)
   console.log(`[gen-item-details] UNKNOWN_CATEGORY_FALLBACK_OTHER: ${JSON.stringify(unknownCategory)}`)

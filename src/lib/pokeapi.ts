@@ -2181,9 +2181,9 @@ export function loadSeedBalls(): Promise<SeedBallDetail[]> {
 /* ------------------------------------------------------------------ */
 
 /**
- * 道具图鉴种子条目（scripts/gen-item-details.mjs 生成，1624 条，v1.2.9 起
- * 招式学习组与掉落材料组整个排除）。
- * group：五组主分组 held / evolution / berry / medicine / other；
+ * 道具图鉴种子条目（scripts/gen-item-details.mjs 生成，551 条，v1.2.9 起
+ * 招式学习组与掉落材料组整个排除，v1.2.10 起贵重物品和剧情道具组整个排除）。
+ * group：四组主分组 held / evolution / berry / medicine；
  * champions：宝冠军可携带（Serebii 宝冠军道具页核对，173 个，跨组标记）；
  * flavor：PokeAPI 中文 flavor（zh-hans，无则 null，不翻译、不编造）；
  * effect：PokeAPI 英文 short effect（effect 只有英文，effectLang 'en'）。
@@ -2195,7 +2195,7 @@ export interface SeedItemDetail {
   id: number | null
   category: string
   categoryZh: string
-  group: 'held' | 'evolution' | 'berry' | 'medicine' | 'other'
+  group: 'held' | 'evolution' | 'berry' | 'medicine'
   champions: boolean
   flavor?: string | null
   effect?: string | null
@@ -2207,7 +2207,7 @@ export interface SeedItemDetail {
 let seedItemDetails: Record<string, SeedItemDetail> | null = null
 let seedItemDetailsPromise: Promise<Record<string, SeedItemDetail>> | null = null
 
-/** 加载内置全量道具详情表（1624 条，单例；失败返回空对象）。 */
+/** 加载内置全量道具详情表（551 条，单例；失败返回空对象）。 */
 export function loadSeedItemDetails(): Promise<Record<string, SeedItemDetail>> {
   if (!seedItemDetailsPromise) {
     seedItemDetailsPromise = (async () => {
