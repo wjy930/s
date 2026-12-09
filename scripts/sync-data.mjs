@@ -1320,9 +1320,12 @@ function sortTeamsNewestFirst(teams) {
 }
 
 /**
- * 没能力点的队伍直接不要：六只成员的能力点数必须全部公布。
- * pointsUnknown 表示来源未公布（或公布的数值不合法），整支队伍剔除，绝不编造。
- * 注：poch.ms 不公布能力点数，所以它的队伍会被全部剔除。
+ * 能力点数必须完整：六只成员的能力点数必须全部公布。
+ * pointsUnknown 表示来源未公布（或公布的数值不合法），绝不编造。
+ * 注（2026-12-09，用户决定）：poch.ms 不公布能力点数，整支都没有点数，
+ * 按放宽规则进种子（能力点显示“未公布”），所以 hasCompletePoints 只对
+ * poch 以外来源执行；poch 的豁免写在主流程的过滤里，不写进这个函数，
+ * 免得以后有人误以为“没能力点也能过”适用于所有来源。
  */
 function hasCompletePoints(team) {
   return (
@@ -1394,12 +1397,15 @@ const deduped = dedupeTeams(mergedRaw)
 console.log(
   `[sync-data] 跨来源去重：合并 ${mergedRaw.length} 支，租借码重复 ${deduped.codeDupes} 条，配置重复 ${deduped.sigDupes} 条，剩余 ${deduped.teams.length} 支`,
 )
-// 没能力点的队伍直接不要（六只成员的能力点数必须全部公布）。
+// 能力点规则（2026-12-09 起）：没能力点的队伍直接不要（六只成员的能力点数
+// 必须全部公布），但 poch.ms 例外——poch 不公布能力点数，整支都没有点数，
+// 按用户决定放宽进种子，能力点显示“未公布”，绝不编造。其他来源照旧。
 const droppedNoPoints = {}
 for (const t of deduped.teams) {
-  if (!hasCompletePoints(t)) droppedNoPoints[t.source] = (droppedNoPoints[t.source] ?? 0) + 1
+  if (t.source !== 'poch' && !hasCompletePoints(t))
+    droppedNoPoints[t.source] = (droppedNoPoints[t.source] ?? 0) + 1
 }
-const withPoints = deduped.teams.filter(hasCompletePoints)
+const withPoints = deduped.teams.filter((t) => t.source === 'poch' || hasCompletePoints(t))
 console.log(
   `[sync-data] 剔除没能力点的队伍 ${deduped.teams.length - withPoints.length} 支（${Object.entries(droppedNoPoints)
     .map(([s, n]) => `${s} ${n}`)
@@ -1477,7 +1483,7 @@ const status = {
     byRentalCode: deduped.codeDupes,
     byConfig: deduped.sigDupes,
   },
-  /** 没能力点的队伍直接剔除（六只成员的能力点数必须全部公布），按来源计。 */
+  /** 没能力点的队伍直接剔除（六只成员的能力点数必须全部公布），按来源计；poch 除外（2026-12-09 用户决定放宽：poch 不公布能力点数，队伍进种子、能力点显示“未公布”）。 */
   droppedNoPoints: {
     total: deduped.teams.length - withPoints.length,
     bySource: droppedNoPoints,
@@ -1491,7 +1497,7 @@ const status = {
   ordering: 'regulation desc, updatedAt desc',
   totalTeams: allTeams.length,
   rankedNames: rankedNames.length,
-  /** 来源公布的能力点数合计≠66、已按“未公布”处理的成员数（这类成员所在的队伍已在 droppedNoPoints 里剔除）。 */
+  /** 来源公布的能力点数合计≠66、已按“未公布”处理的成员数（非 poch 来源里这类成员所在的队伍已在 droppedNoPoints 里剔除；poch 队伍按放宽规则保留）。 */
   invalidPointsMembers: invalidPointsBySource,
   zhUnmapped: { count: zhUnmapped.length, sample: zhUnmapped.slice(0, 100) },
 }

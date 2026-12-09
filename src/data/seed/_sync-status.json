@@ -1,24 +1,24 @@
 {
-  "generatedAt": "2026-12-09T08:18:49.836Z",
+  "generatedAt": "2026-12-09T09:42:31.828Z",
   "season": "M9",
   "regulation": "M-D",
   "status": "partial",
   "sources": {
     "metapulse": {
-      "teams": 4,
+      "teams": 20,
       "failures": []
     },
     "poch": {
-      "teams": 315,
-      "rawEntries": 526,
-      "deduped": 4,
-      "rosterOnlySkipped": 207,
+      "teams": 368,
+      "rawEntries": 602,
+      "deduped": 5,
+      "rosterOnlySkipped": 229,
       "failures": []
     },
     "pokemonchamp": {
-      "teams": 287,
+      "teams": 288,
       "pages": 13,
-      "ids": 302,
+      "ids": 303,
       "failures": [
         "16：赛制未公布（站内标注待核验），跳过",
         "14：赛制未公布（站内标注待核验），跳过",
@@ -27,14 +27,14 @@
         "11：赛制未公布（站内标注待核验），跳过",
         "10：赛制未公布（站内标注待核验），跳过",
         "9：赛制未公布（站内标注待核验），跳过",
-        "8：赛制未公布（站内标注待核验），跳过",
         "7：赛制未公布（站内标注待核验），跳过",
+        "8：赛制未公布（站内标注待核验），跳过",
         "5：赛制未公布（站内标注待核验），跳过",
-        "6：赛制未公布（站内标注待核验），跳过",
         "4：赛制未公布（站内标注待核验），跳过",
+        "3：赛制未公布（站内标注待核验），跳过",
         "2：赛制未公布（站内标注待核验），跳过",
         "1：赛制未公布（站内标注待核验），跳过",
-        "3：赛制未公布（站内标注待核验），跳过"
+        "6：赛制未公布（站内标注待核验），跳过"
       ]
     },
     "pokefeed": {
@@ -48,26 +48,26 @@
     }
   },
   "deduped": {
-    "mergedRaw": 957,
-    "byRentalCode": 3,
+    "mergedRaw": 1012,
+    "byRentalCode": 4,
     "byConfig": 7
   },
   "droppedNoPoints": {
-    "total": 398,
+    "total": 85,
     "bySource": {
-      "poch": 313,
       "pokemonchamp": 36,
       "pokefeed": 49
     }
   },
   "droppedIllegal": {
-    "total": 15,
+    "total": 16,
     "bySource": {
-      "metapulse": 15
+      "metapulse": 15,
+      "poch": 1
     }
   },
   "ordering": "regulation desc, updatedAt desc",
-  "totalTeams": 534,
+  "totalTeams": 900,
   "rankedNames": 288,
   "invalidPointsMembers": {
     "metapulse": 0,
@@ -76,11 +76,13 @@
     "pokefeed": null
   },
   "zhUnmapped": {
-    "count": 37,
+    "count": 48,
     "sample": [
       "Ace",
+      "Aquabreak",
       "Baxcaliburite",
       "Charizard Mega StoneY",
+      "Charmingvoice",
       "Clefableite",
       "Copy",
       "Draft",
@@ -88,13 +90,19 @@
       "Dragonite Mega Stone",
       "Drain",
       "Falinks Mega Stone",
+      "Fatalclaw",
       "Feraligatrite",
       "Find a Partner",
       "Flabébéite",
+      "Flash Canon",
+      "Frosslassite",
       "Glimmoraite",
       "Golisopodite",
+      "Habaneroextract",
       "Iron Treads",
+      "Jealousyflame",
       "Leek",
+      "Magicalflame",
       "Malic Acid",
       "Mega Phalanx",
       "Nectar of the Gods",
@@ -103,6 +111,7 @@
       "Postpone",
       "Raichu Mega StoneX",
       "Raichu Mega StoneY",
+      "Raichunite",
       "Random Light",
       "Revival Prayer",
       "Rumination",
@@ -110,7 +119,9 @@
       "Scolipedeite",
       "Seclusion",
       "Secret Sword: Thousand Waves",
+      "Selfsuggestion",
       "Soul Charge",
+      "Special Order",
       "Staraptorite",
       "Starmie Evolution Stone",
       "Surfing Tail",
