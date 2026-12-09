@@ -760,6 +760,17 @@ function pochSignature(rawMembers) {
     .join(';')
 }
 
+// 规则推断（2026-12-09，用户决定）：poch 只给锦标赛队伍公布规则（entry.format，
+// 如 M-C），天梯队伍不公布规则。宝可梦 Champions 规则 M-D 于 2026-12-02 10:00
+// （北京时间）开始，之后的天梯只有 M-D 一个规则，因此源头没给规则的队伍按日期
+// 推断：日期 >= 2026-12-02 标 M-D，< 2026-12-02 标 M-C。注意这是按日期推断，
+// 不是源头公布的数据；源头给了规则的一律以源头为准，不走这条。
+const POCH_REGULATION_CUTOFF = '2026-12-02'
+function inferPochRegulation(isoDateTime) {
+  const day = typeof isoDateTime === 'string' ? isoDateTime.slice(0, 10) : ''
+  return day >= POCH_REGULATION_CUTOFF ? 'M-D' : 'M-C'
+}
+
 async function fetchPoch() {
   const descriptors = []
   let html
@@ -812,6 +823,9 @@ async function fetchPoch() {
       const tier = entry.tier ? String(entry.tier) : '大师球'
       title = `${String(entry.displayName ?? entry.handle ?? '未知选手').trim()} · ${tier}${rule === 'single' ? '单打' : '双打'}`
     }
+    const updatedAt = entry.date ? new Date(entry.date).toISOString() : generatedAt
+    // 规则：来源给了（entry.format）以来源为准；没给的按日期推断（见 inferPochRegulation）。
+    const regulation = entry.format ? String(entry.format) : inferPochRegulation(updatedAt)
     descriptors.push({
       id: `poch-${entry.id}`,
       title: title.slice(0, 80),
@@ -820,10 +834,11 @@ async function fetchPoch() {
       ...(isTournament && entry.placement ? { rank: entry.placement } : {}),
       ...(!isTournament && typeof entry.rating === 'number' ? { rating: entry.rating } : {}),
       ...(entry.code ? { rentalCode: String(entry.code) } : {}),
-      ...(entry.format ? { regulation: String(entry.format) } : {}),
-      updatedAt: entry.date ? new Date(entry.date).toISOString() : generatedAt,
+      regulation,
+      updatedAt,
       rawMembers,
       _signature: pochSignature(rawMembers),
+      ...(entry.format ? {} : { _regulationInferred: true }),
     })
   }
   console.log(`[sync-data:poch] flight payload 解析出 ${rawEntries} 条队伍记录`)
@@ -848,9 +863,15 @@ async function fetchPoch() {
     if (!ok) rosterOnly++
     return ok
   })
-  for (const d of full) delete d._signature
+  // 推断规则的队伍计数（poch 阶段统计，跨来源去重前；来源公布规则的队不计入）。
+  const inferredRegulation = { 'M-D': 0, 'M-C': 0 }
+  for (const d of full) {
+    if (d._regulationInferred) inferredRegulation[d.regulation]++
+    delete d._signature
+    delete d._regulationInferred
+  }
   const teams = await assembleTeams(full)
-  return { teams, rawEntries, deduped, rosterOnly }
+  return { teams, rawEntries, deduped, rosterOnly, inferredRegulation }
 }
 
 
@@ -1653,7 +1674,7 @@ const metapulseTeams = await fetchMetapulse()
 console.log(`[sync-data:metapulse] 成功 ${metapulseTeams.length} 支`)
 const pochResult = await fetchPoch()
 console.log(
-  `[sync-data:poch] 成功 ${pochResult.teams.length} 支（原始 ${pochResult.rawEntries} 条，去重 ${pochResult.deduped} 条，仅阵容跳过 ${pochResult.rosterOnly} 条）`,
+  `[sync-data:poch] 成功 ${pochResult.teams.length} 支（原始 ${pochResult.rawEntries} 条，去重 ${pochResult.deduped} 条，仅阵容跳过 ${pochResult.rosterOnly} 条，规则按日期推断 M-D ${pochResult.inferredRegulation['M-D']} / M-C ${pochResult.inferredRegulation['M-C']}）`,
 )
 const pccResult = await fetchPokemonchamp()
 console.log(`[sync-data:pokemonchamp] 成功 ${pccResult.teams.length} 支（${pccResult.pages} 页，${pccResult.ids} 个 id）`)
@@ -1752,6 +1773,8 @@ const status = {
       rawEntries: pochResult.rawEntries,
       deduped: pochResult.deduped,
       rosterOnlySkipped: pochResult.rosterOnly,
+      /** 规则标注口径（2026-12-09）：来源公布规则的队伍以来源为准；天梯队不公布规则，按日期推断（>= 2026-12-02 为 M-D，< 2026-12-02 为 M-C；M-D 于 2026-12-02 10:00 北京时间开始）。计数为 poch 阶段统计（跨来源去重前）。 */
+      regulationInferred: pochResult.inferredRegulation,
       failures: failures.poch,
     },
     pokemonchamp: {
