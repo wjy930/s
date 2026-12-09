@@ -39,7 +39,8 @@
 .calc-tool-icon {
   width: 22px;
   height: 22px;
-  image-rendering: pixelated;
+  /* v1.2.9：道具图标换 Serebii 40×40，平滑渲染。 */
+  image-rendering: auto;
   flex: none;
 }
 

@@ -493,17 +493,19 @@ export function spriteUrl(id: number): string {
 }
 
 /**
- * 道具小图：本地内置（public/icons/items/，v1.1.5 起不再走 jsDelivr）。
- * 根因：计算器工具按钮与常用资料的道具图标走 jsDelivr 外链，安卓 WebView
- * 里常拉不到（国内慢/不通），onerror 直接把图标藏掉——用户上报的
- * “计算器图标没了”即此原因，iOS 能拉到所以有。本地文件随安装包走，
- * 安卓/iOS 都不依赖网络。27 张（计算器 6 + 常用资料板块 9 + 道具列表 17，
- * 去重后）已放进 public/icons/items/。
- * 注意：只有这 27 个 slug 有本地文件；新 slug 先下载再引用，
- * 否则 img onerror 会藏掉（与原来一致，不会破图）。
+ * 道具小图：本地内置（public/icons/items/，v1.2.9 起全量打包，Serebii 40×40
+ * 优先、缺失的回落 PokeAPI 30px；见 scripts/resolve-item-icons.mjs）。
+ * 根因：v1.2.8 之前只有 27 张在本地，其余先走绝对路径 /icons/items/（本地
+ * 404）再 onerror 回落 jsDelivr 远程图，首屏几十张一起现拉，国内慢/抖就
+ * 先挂 iOS 蓝色“?”破图（用户真机反馈）；绝对路径在 GitHub Pages 子路径
+ * /s/ 下也会 404。v1.2.9 起两点都修：图标全量打进包、路径改相对。
+ *
+ * 相对路径（Vite base './'）：CloudBase 根路径、GitHub Pages 子路径 /s/、
+ * Capacitor file:// 三处都能找到本地图。远程 jsDelivr（种子里的 sprite
+ * 字段，PokeAPI 30px）只留作第二级回落，最终失败仍藏掉只留文字，绝不破图。
  */
 export function itemSpriteUrl(slug: string): string {
-  return `/icons/items/${slug}.png`
+  return `icons/items/${slug}.png`
 }
 
 /** 图鉴网格官方原画（other/official-artwork，475px，与详情页大图同种）。 */
@@ -2179,8 +2181,9 @@ export function loadSeedBalls(): Promise<SeedBallDetail[]> {
 /* ------------------------------------------------------------------ */
 
 /**
- * 道具图鉴种子条目（scripts/gen-item-details.mjs 生成，2184 条）。
- * group：六组主分组 held / evolution / berry / medicine / machine / other；
+ * 道具图鉴种子条目（scripts/gen-item-details.mjs 生成，1624 条，v1.2.9 起
+ * 招式学习组与掉落材料组整个排除）。
+ * group：五组主分组 held / evolution / berry / medicine / other；
  * champions：宝冠军可携带（Serebii 宝冠军道具页核对，173 个，跨组标记）；
  * flavor：PokeAPI 中文 flavor（zh-hans，无则 null，不翻译、不编造）；
  * effect：PokeAPI 英文 short effect（effect 只有英文，effectLang 'en'）。
@@ -2192,7 +2195,7 @@ export interface SeedItemDetail {
   id: number | null
   category: string
   categoryZh: string
-  group: 'held' | 'evolution' | 'berry' | 'medicine' | 'machine' | 'other'
+  group: 'held' | 'evolution' | 'berry' | 'medicine' | 'other'
   champions: boolean
   flavor?: string | null
   effect?: string | null
@@ -2204,7 +2207,7 @@ export interface SeedItemDetail {
 let seedItemDetails: Record<string, SeedItemDetail> | null = null
 let seedItemDetailsPromise: Promise<Record<string, SeedItemDetail>> | null = null
 
-/** 加载内置全量道具详情表（2184 条，单例；失败返回空对象）。 */
+/** 加载内置全量道具详情表（1624 条，单例；失败返回空对象）。 */
 export function loadSeedItemDetails(): Promise<Record<string, SeedItemDetail>> {
   if (!seedItemDetailsPromise) {
     seedItemDetailsPromise = (async () => {

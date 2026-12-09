@@ -1212,7 +1212,8 @@
   flex: none;
   width: 30px;
   height: 30px;
-  image-rendering: pixelated;
+  /* v1.2.9：图标换 Serebii 40×40，平滑渲染（之前 30px 像素图用 pixelated 放大发块）。 */
+  image-rendering: auto;
   object-fit: contain;
 }
 

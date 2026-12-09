@@ -8,13 +8,16 @@
  *  - id：PokeAPI 编号；
  *  - category：PokeAPI 分类 slug（如 evolution / held-items）；
  *  - categoryZh：分类中文名（下表，无则留英文 slug、不编造）；
- *  - group：六组主分组（用户 2026-12-09 定）：
+ *  - group：五组主分组（用户 2026-12-09 定，v1.2.9 起招式学习组直接删掉）：
  *      held（携带道具）/ evolution（进化道具）/ berry（树果）/
- *      medicine（恢复药品）/ machine（招式学习）/ other（贵重物品和剧情道具）；
+ *      medicine（恢复药品）/ other（贵重物品和剧情道具）；
  *    分组以 category 映射，树果另以 /berry/ 端口为准（树果在 PokeAPI 里
  *    分类很散：文柚果是 medicine、苹野果是 healing，不能只看 category）；
  *    精灵球三类（standard-balls / special-balls / apricorn-balls）不收，
- *    精灵球图鉴已有了，不重复。
+ *    精灵球图鉴已有了，不重复。招式学习类（all-machines，TM/HM/TR）
+ *    整个排除，不进道具图鉴（用户 2026-12-09 原话“学习器直接删掉”）。
+ *    掉落材料类（tm-materials，222 条）整个排除，不进道具图鉴
+ *    （v1.2.9，朱紫里打完宝可梦掉的材料）。
  *  - champions：是否宝冠军可携带（scripts/champions-items.json，
  *    2026-12-09 抓的 Serebii 宝冠军道具页：携带道具 64 + Mega 石 81 +
  *    树果 28 = 173 个；票券类不能携带，不进）。这是跨六组的标记，
@@ -47,7 +50,12 @@ const CHAMPIONS_FILE = join(ROOT, 'scripts', 'champions-items.json')
 /** 精灵球三类：不收进道具图鉴（精灵球图鉴已有了）。 */
 const BALL_CATEGORIES = new Set(['standard-balls', 'special-balls', 'apricorn-balls'])
 
-/** PokeAPI 分类 → 六组。树果不走这里（以 /berry/ 端口为准）。 */
+/** 招式学习类：整个排除，不进道具图鉴（v1.2.9，用户原话“学习器直接删掉”）。
+ * 掉落材料类：整个排除，不进道具图鉴（v1.2.9，朱紫里打完宝可梦掉的、
+ * 用来做招式学习器的材料，如 aipom-hair、azurill-fur、applin-juice）。 */
+const EXCLUDED_CATEGORIES = new Set(['all-machines', 'tm-materials'])
+
+/** PokeAPI 分类 → 五组。树果不走这里（以 /berry/ 端口为准）。 */
 const GROUP_BY_CATEGORY = {
   // 携带道具
   'held-items': 'held',
@@ -75,8 +83,6 @@ const GROUP_BY_CATEGORY = {
   'status-cures': 'medicine',
   vitamins: 'medicine',
   'nature-mints': 'medicine',
-  // 招式学习
-  'all-machines': 'machine',
 }
 
 /** PokeAPI 分类中文名（只列实际出现的；缺失时留英文 slug）。 */
@@ -116,7 +122,6 @@ const CATEGORY_ZH = {
   'standard-balls': '标准精灵球',
   'dex-completion': '图鉴完成',
   scarves: '围巾',
-  'all-machines': '招式学习器',
   flutes: '笛子',
   'apricorn-balls': '橡果精灵球',
   'apricorn-box': '橡果盒',
@@ -258,6 +263,8 @@ async function main() {
   const out = {}
   const failed = []
   const skippedBalls = []
+  const skippedMachines = []
+  const skippedMaterials = []
   const championsMissing = []
   let done = 0
   const CONCURRENCY = 8
@@ -270,6 +277,12 @@ async function main() {
         const category = d.category?.name ?? 'other'
         if (BALL_CATEGORIES.has(category)) {
           skippedBalls.push(m.name)
+          done++
+          continue
+        }
+        if (EXCLUDED_CATEGORIES.has(category)) {
+          if (category === 'tm-materials') skippedMaterials.push(m.name)
+          else skippedMachines.push(m.name)
           done++
           continue
         }
@@ -322,7 +335,7 @@ async function main() {
   const unknownCategory = [...new Set(slugs.map((s) => sorted[s].category).filter((c) => !(c in GROUP_BY_CATEGORY) && !BALL_CATEGORIES.has(c) && !['effort-drop', 'in-a-pinch', 'picky-healing', 'type-protection'].includes(c)))]
 
   console.log(`[gen-item-details] wrote ${OUT}`)
-  console.log(`[gen-item-details] total=${slugs.length} groups=${JSON.stringify(groups)} champions=${championsCount} championsByGroup=${JSON.stringify(championsByGroup)} skippedBalls=${skippedBalls.length} failed=${failed.length}`)
+  console.log(`[gen-item-details] total=${slugs.length} groups=${JSON.stringify(groups)} champions=${championsCount} championsByGroup=${JSON.stringify(championsByGroup)} skippedBalls=${skippedBalls.length} skippedMachines=${skippedMachines.length} skippedMaterials=${skippedMaterials.length} failed=${failed.length}`)
   console.log(`[gen-item-details] noZhName=${noZh.length} noFlavor=${noFlavor.length} noEffect=${noEffect.length}`)
   console.log(`[gen-item-details] CHAMPIONS_MISSING_FROM_POKEAPI: ${JSON.stringify(championsMissing)}`)
   console.log(`[gen-item-details] UNKNOWN_CATEGORY_FALLBACK_OTHER: ${JSON.stringify(unknownCategory)}`)

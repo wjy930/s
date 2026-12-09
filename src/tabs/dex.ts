@@ -198,7 +198,6 @@ const ITEM_GROUP_LABEL: Record<SeedItemDetail['group'], string> = {
   evolution: '进化道具',
   berry: '树果',
   medicine: '恢复药品',
-  machine: '招式学习',
   other: '贵重物品和剧情道具',
 }
 
@@ -1341,11 +1340,13 @@ export function mountDex(el: HTMLElement): void {
   let abilityVisible = 60
   let selectedDexMove: string | null = null
   let selectedDexAbility: string | null = null
-  /** 道具图鉴（v1.2.8）：六组主分组 + “只看宝冠军可带”跨组筛选。 */
+  /** 道具图鉴（v1.2.8）：五组主分组 + “只看宝冠军可带”跨组筛选。 */
   let itemQuery = ''
   let itemGroupFilter: SeedItemDetail['group'] | null = null
   let itemChampOnly = false
-  let itemVisible = 60
+  /** 道具列表分页（v1.2.9）：首屏只渲染一页 30 条，“显示更多”每次加 30 条。 */
+  const ITEM_PAGE_SIZE = 30
+  let itemVisible = ITEM_PAGE_SIZE
   let selectedDexItem: string | null = null
   /** 精灵球图鉴（种子，38 只）。 */
   let ballData: SeedBallDetail[] | null = null
@@ -1669,7 +1670,6 @@ export function mountDex(el: HTMLElement): void {
     'evolution',
     'berry',
     'medicine',
-    'machine',
     'other',
   ]
 
@@ -1692,7 +1692,7 @@ export function mountDex(el: HTMLElement): void {
       itemListEl.innerHTML = '<div class="dex-loading">正在加载道具列表…</div>'
       const table = await loadSeedItemDetails()
       itemDexData = Object.entries(table)
-      // 分组筛选只建一次：全部 + 六组（带数量）。
+      // 分组筛选只建一次：全部 + 五组（带数量）。
       const groupFilter = el.querySelector('#dexItemGroupFilter') as HTMLElement
       const groupCounts = new Map<SeedItemDetail['group'], number>()
       let champCount = 0
@@ -1709,18 +1709,18 @@ export function mountDex(el: HTMLElement): void {
       groupFilter.querySelectorAll<HTMLButtonElement>('[data-group]').forEach((btn) => {
         btn.addEventListener('click', () => {
           itemGroupFilter = (btn.dataset.group as SeedItemDetail['group']) || null
-          itemVisible = 60
+          itemVisible = ITEM_PAGE_SIZE
           selectedDexItem = null
           groupFilter.querySelectorAll('.dex-filter-chip').forEach((c) => c.classList.toggle('active', c === btn))
           void renderItemDex()
         })
       })
-      // “只看宝冠军可带”开关（v1.2.8）：跨六组筛选，再点恢复全部。
+      // “只看宝冠军可带”开关（v1.2.8）：跨五组筛选，再点恢复全部。
       const champFilter = el.querySelector('#dexItemChampFilter') as HTMLElement
       champFilter.innerHTML = `<button type="button" class="dex-filter-chip" data-champ="1">只看宝冠军可带（${champCount}）</button>`
       champFilter.querySelector<HTMLButtonElement>('[data-champ]')?.addEventListener('click', (e) => {
         itemChampOnly = !itemChampOnly
-        itemVisible = 60
+        itemVisible = ITEM_PAGE_SIZE
         selectedDexItem = null
         ;(e.currentTarget as HTMLElement).classList.toggle('active', itemChampOnly)
         void renderItemDex()
@@ -1757,7 +1757,7 @@ export function mountDex(el: HTMLElement): void {
       })
     })
     itemListEl.querySelector('#dexItemMore')?.addEventListener('click', () => {
-      itemVisible += 60
+      itemVisible += ITEM_PAGE_SIZE
       void renderItemDex()
     })
   }
@@ -1791,11 +1791,16 @@ export function mountDex(el: HTMLElement): void {
     box.scrollIntoView({ behavior: 'smooth', block: 'center' })
   }
 
+  /** 道具搜索防抖（v1.2.9）：输入停 180ms 再过滤重绘，不逐字全量重绘。 */
+  let itemSearchTimer: number | undefined
   bindComposingSearch(itemSearchInput, (q) => {
-    itemQuery = q
-    itemVisible = 60
-    selectedDexItem = null
-    void renderItemDex()
+    window.clearTimeout(itemSearchTimer)
+    itemSearchTimer = window.setTimeout(() => {
+      itemQuery = q
+      itemVisible = ITEM_PAGE_SIZE
+      selectedDexItem = null
+      void renderItemDex()
+    }, 180)
   })
 
   /* ---------------- 精灵球图鉴（v1.1.3） ---------------- */
