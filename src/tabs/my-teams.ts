@@ -453,6 +453,8 @@ export function mountMyTeams(el: HTMLElement): void {
           showAbility: true,
           moveSlots: 4,
           optionalNatureAbility: true,
+          showFillPopular: true,
+          getFormat: () => cur.format,
           onChange: () => {
             // 用户动过这只后，载入失败的旧成员不再保护（以当前选择器状态为准，
             // 弹层里“清空这只”也是这条路：clearSlot 触发 onChange 后保存）。

@@ -11,6 +11,7 @@
 import './upload.css'
 import { loadSeedNames, zhForMany, type NameKind } from '../lib/names'
 import { searchSpeciesCandidates } from '../lib/pokeapi'
+import { POINTS_PRESETS } from '../lib/points-presets'
 import { cloudbaseConfigured, submitUserTeam } from '../lib/cloudbase'
 import { saveLocalUserTeam } from '../lib/user-teams'
 import type { EffortPoints, TeamMember, UserTeam } from '../lib/types'
@@ -331,6 +332,9 @@ export function mountUpload(el: HTMLElement, opts: UploadOptions = {}): void {
   let mode: 'paste' | 'form' = 'paste'
   let pasteDrafts: MemberDraft[] = []
   const formDrafts: MemberDraft[] = Array.from({ length: 6 }, () => emptyDraft())
+  /** 逐只填写里各只队员的折叠状态（默认只展开第 1 只，其余收起，少滑）。
+   * 存在闭包里，切模式回来还保持。 */
+  const collapsed: boolean[] = [false, true, true, true, true, true]
 
   const showErrors = (errors: string[]) => {
     errorsBox.innerHTML = errors.length
@@ -375,8 +379,12 @@ export function mountUpload(el: HTMLElement, opts: UploadOptions = {}): void {
     body.innerHTML = formDrafts
       .map(
         (d, i) => `
-      <fieldset class="upload-member">
-        <legend>第 ${i + 1} 只</legend>
+      <div class="upload-member">
+        <button type="button" class="upload-member-head" data-collapse="${i}" aria-expanded="${collapsed[i] ? 'false' : 'true'}">
+          <span data-member-name="${i}">第 ${i + 1} 只${d.speciesZh ? ` · ${escapeHtml(d.speciesZh)}` : ''}</span>
+          <span class="upload-member-chev" aria-hidden="true">${collapsed[i] ? '›' : '⌄'}</span>
+        </button>
+        <div class="upload-member-body" ${collapsed[i] ? 'hidden' : ''}>
         <div class="upload-grid">
           <label>宝可梦中文名 * <input type="text" data-draft="${i}" data-field="speciesZh" value="${escapeHtml(d.speciesZh)}" /></label>
           <label>英文名（可选） <input type="text" data-draft="${i}" data-field="speciesEn" value="${escapeHtml(d.speciesEn)}" /></label>
@@ -390,10 +398,18 @@ export function mountUpload(el: HTMLElement, opts: UploadOptions = {}): void {
           <div class="upload-points-grid">
             ${STAT_LABELS.map(
               (s) => `
-              <label>${s.zh}
+              <div class="upload-point-row">
+                <span class="upload-point-label">${s.zh}</span>
+                <button type="button" class="upload-step" data-draft="${i}" data-step-points="${s.key}|-1" aria-label="${s.zh}减 1">−</button>
                 <input type="number" min="0" max="32" step="1" inputmode="numeric"
                   data-draft="${i}" data-field="points.${s.key}" value="${d.points[s.key]}" />
-              </label>`,
+                <button type="button" class="upload-step" data-draft="${i}" data-step-points="${s.key}|1" aria-label="${s.zh}加 1">＋</button>
+              </div>`,
+            ).join('')}
+          </div>
+          <div class="upload-points-presets">
+            ${POINTS_PRESETS.map(
+              (p, pi) => `<button type="button" class="secondary upload-preset" data-draft="${i}" data-preset="${pi}">${p.label}</button>`,
             ).join('')}
           </div>
           <span class="upload-points-sum" data-sum="${i}">合计：${sumPoints(d.points)}</span>
@@ -409,9 +425,29 @@ export function mountUpload(el: HTMLElement, opts: UploadOptions = {}): void {
               .join('')}
           </div>
         </div>
-      </fieldset>`,
+        </div>
+      </div>`,
       )
       .join('')
+    // 折叠开关：只切本只的显隐，不重绘表单。
+    body.querySelectorAll<HTMLButtonElement>('[data-collapse]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const i = Number(btn.dataset.collapse)
+        collapsed[i] = !collapsed[i]
+        const member = btn.closest('.upload-member')
+        const memberBody = member?.querySelector('.upload-member-body') as HTMLElement | null
+        if (memberBody) memberBody.hidden = collapsed[i]
+        btn.setAttribute('aria-expanded', collapsed[i] ? 'false' : 'true')
+        const chev = btn.querySelector('.upload-member-chev')
+        if (chev) chev.textContent = collapsed[i] ? '›' : '⌄'
+      })
+    })
+    // 队员头的名字随宝可梦名输入同步（折叠时也能认出是哪只）。
+    const syncMemberHead = (i: number) => {
+      const nameEl = body.querySelector(`[data-member-name="${i}"]`)
+      const zh = formDrafts[i].speciesZh.trim()
+      if (nameEl) nameEl.textContent = zh ? `第 ${i + 1} 只 · ${zh}` : `第 ${i + 1} 只`
+    }
     body.querySelectorAll<HTMLInputElement>('input[data-draft]').forEach((input) => {
       input.addEventListener('input', () => {
         const i = Number(input.dataset.draft)
@@ -428,7 +464,47 @@ export function mountUpload(el: HTMLElement, opts: UploadOptions = {}): void {
           draft.isMega = input.checked
         } else if (field === 'speciesZh' || field === 'speciesEn' || field === 'itemZh' || field === 'abilityZh' || field === 'natureZh') {
           draft[field] = input.value
+          if (field === 'speciesZh') syncMemberHead(i)
         }
+      })
+    })
+    // 能力点数步进器：只改本项输入框 + 合计，不重绘表单；单项 32、合计 66 到顶不再加。
+    body.querySelectorAll<HTMLButtonElement>('[data-step-points]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const i = Number(btn.dataset.draft)
+        const [key, d] = (btn.dataset.stepPoints ?? '').split('|') as [
+          keyof EffortPoints,
+          string,
+        ]
+        const delta = Number(d)
+        const draft = formDrafts[i]
+        const next = draft.points[key] + delta
+        if (next < 0 || next > 32) return
+        if (delta > 0 && sumPoints(draft.points) >= 66) return
+        draft.points[key] = next
+        const input = body.querySelector<HTMLInputElement>(
+          `input[data-draft="${i}"][data-field="points.${key}"]`,
+        )
+        if (input) input.value = String(next)
+        const sumEl = body.querySelector(`[data-sum="${i}"]`)
+        if (sumEl) sumEl.textContent = `合计：${sumPoints(draft.points)}`
+      })
+    })
+    // 常用分配一键套用：与队员编辑器同一份预设；只更新本只的六项输入框 + 合计。
+    body.querySelectorAll<HTMLButtonElement>('[data-preset]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const i = Number(btn.dataset.draft)
+        const preset = POINTS_PRESETS[Number(btn.dataset.preset)]
+        if (!preset) return
+        formDrafts[i].points = { ...preset.points }
+        for (const s of STAT_LABELS) {
+          const input = body.querySelector<HTMLInputElement>(
+            `input[data-draft="${i}"][data-field="points.${s.key}"]`,
+          )
+          if (input) input.value = String(preset.points[s.key])
+        }
+        const sumEl = body.querySelector(`[data-sum="${i}"]`)
+        if (sumEl) sumEl.textContent = `合计：${sumPoints(formDrafts[i].points)}`
       })
     })
 
@@ -469,6 +545,7 @@ export function mountUpload(el: HTMLElement, opts: UploadOptions = {}): void {
             draft.speciesZh = zh
             draft.speciesEn = en
             input.value = zh
+            syncMemberHead(i)
             const enInput = body.querySelector<HTMLInputElement>(
               `input[data-draft="${i}"][data-field="speciesEn"]`,
             )

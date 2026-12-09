@@ -244,7 +244,7 @@ export interface NatureInfo {
 
 export const NATURES: NatureInfo[] = [
   { en: 'Hardy', zh: '勤奋', plus: null, minus: null },
-  { en: 'Lonely', zh: '孤僻', plus: 'atk', minus: 'def' },
+  { en: 'Lonely', zh: '怕寂寞', plus: 'atk', minus: 'def' },
   { en: 'Brave', zh: '勇敢', plus: 'atk', minus: 'spe' },
   { en: 'Adamant', zh: '固执', plus: 'atk', minus: 'spa' },
   { en: 'Naughty', zh: '顽皮', plus: 'atk', minus: 'spd' },
@@ -262,12 +262,12 @@ export const NATURES: NatureInfo[] = [
   { en: 'Mild', zh: '慢吞吞', plus: 'spa', minus: 'def' },
   { en: 'Quiet', zh: '冷静', plus: 'spa', minus: 'spe' },
   { en: 'Bashful', zh: '害羞', plus: null, minus: null },
-  { en: 'Rash', zh: '浮躁', plus: 'spa', minus: 'spd' },
+  { en: 'Rash', zh: '马虎', plus: 'spa', minus: 'spd' },
   { en: 'Calm', zh: '温和', plus: 'spd', minus: 'atk' },
-  { en: 'Gentle', zh: '自大', plus: 'spd', minus: 'def' },
-  { en: 'Sassy', zh: '大胆', plus: 'spd', minus: 'spe' },
+  { en: 'Gentle', zh: '温顺', plus: 'spd', minus: 'def' },
+  { en: 'Sassy', zh: '自大', plus: 'spd', minus: 'spe' },
   { en: 'Careful', zh: '慎重', plus: 'spd', minus: 'spa' },
-  { en: 'Quirky', zh: '古怪', plus: null, minus: null },
+  { en: 'Quirky', zh: '浮躁', plus: null, minus: null },
 ]
 
 export const NATURE_MAP: Record<string, NatureInfo> = Object.fromEntries(
@@ -510,7 +510,7 @@ export interface HeldItemInfo {
   kind:
     | 'none'
     | 'damage-mult' // 伤害倍率（如生命宝珠）
-    | 'atk-mult' // 攻击类倍率（专爱头带）
+    | 'atk-mult' // 攻击类倍率（讲究头带）
     | 'spa-mult'
     | 'spe-mult'
     | 'spd-mult' // 突击背心
@@ -523,16 +523,16 @@ export interface HeldItemInfo {
 export const HELD_ITEMS: HeldItemInfo[] = [
   { en: '', zh: '无道具', kind: 'none', mult: 1, desc: '—' },
   { en: 'Life Orb', zh: '生命宝珠', kind: 'damage-mult', mult: 1.3, desc: '招式威力 ×1.3，每次攻击后损失最大 HP 的 1/10' },
-  { en: 'Choice Band', zh: '专爱头带', kind: 'atk-mult', mult: 1.5, desc: '物攻 ×1.5，只能使用同一个招式' },
-  { en: 'Choice Specs', zh: '专爱眼镜', kind: 'spa-mult', mult: 1.5, desc: '特攻 ×1.5，只能使用同一个招式' },
-  { en: 'Choice Scarf', zh: '专爱围巾', kind: 'spe-mult', mult: 1.5, desc: '速度 ×1.5，只能使用同一个招式' },
+  { en: 'Choice Band', zh: '讲究头带', kind: 'atk-mult', mult: 1.5, desc: '物攻 ×1.5，只能使用同一个招式' },
+  { en: 'Choice Specs', zh: '讲究眼镜', kind: 'spa-mult', mult: 1.5, desc: '特攻 ×1.5，只能使用同一个招式' },
+  { en: 'Choice Scarf', zh: '讲究围巾', kind: 'spe-mult', mult: 1.5, desc: '速度 ×1.5，只能使用同一个招式' },
   { en: 'Assault Vest', zh: '突击背心', kind: 'spd-mult', mult: 1.5, desc: '特防 ×1.5，只能使用攻击招式' },
   { en: 'Eviolite', zh: '进化奇石', kind: 'def-mult', mult: 1.5, desc: '未进化的宝可梦防御、特防 ×1.5' },
-  { en: 'Expert Belt', zh: '达人腰带', kind: 'damage-mult', mult: 1.2, desc: '效果绝佳时招式威力 ×1.2（计算器按效果绝佳时估算）' },
+  { en: 'Expert Belt', zh: '达人带', kind: 'damage-mult', mult: 1.2, desc: '效果绝佳时招式威力 ×1.2（计算器按效果绝佳时估算）' },
   { en: 'Muscle Band', zh: '力量头带', kind: 'damage-mult', mult: 1.1, desc: '物理招式威力 ×1.1' },
   { en: 'Wise Glasses', zh: '博识眼镜', kind: 'damage-mult', mult: 1.1, desc: '特殊招式威力 ×1.1' },
   { en: 'Focus Sash', zh: '气势披带', kind: 'other', mult: 1, desc: '满 HP 时受到致命伤害保留 1 点 HP' },
-  { en: 'Leftovers', zh: '剩饭', kind: 'other', mult: 1, desc: '每回合恢复最大 HP 的 1/16' },
+  { en: 'Leftovers', zh: '吃剩的东西', kind: 'other', mult: 1, desc: '每回合恢复最大 HP 的 1/16' },
   { en: 'Rocky Helmet', zh: '凸凸头盔', kind: 'other', mult: 1, desc: '受到接触类招式攻击时，对手损失最大 HP 的 1/6' },
   { en: 'Weakness Policy', zh: '弱点保险', kind: 'other', mult: 1, desc: '受到效果绝佳招式攻击时，攻击、特攻各 +2 级' },
   { en: 'Light Clay', zh: '光之黏土', kind: 'other', mult: 1, desc: '光墙、反射壁持续时间延长至 8 回合' },
@@ -562,7 +562,7 @@ export const CHAMPIONS_CORE_MOVES: CoreMove[] = [
   { en: 'Ally Switch', zh: '交换场地' },
   { en: 'Taunt', zh: '挑衅' },
   { en: 'Encore', zh: '再来一次' },
-  { en: 'Will-O-Wisp', zh: '磷火' },
+  { en: 'Will-O-Wisp', zh: '鬼火' },
   { en: 'Thunder Wave', zh: '电磁波' },
   { en: 'Toxic', zh: '剧毒' },
   { en: 'Spore', zh: '蘑菇孢子' },
@@ -580,7 +580,7 @@ export const CHAMPIONS_CORE_MOVES: CoreMove[] = [
   { en: 'Iron Defense', zh: '铁壁' },
   { en: 'Shell Smash', zh: '破壳' },
   { en: 'Belly Drum', zh: '腹鼓' },
-  { en: 'Shift Gear', zh: '换档' },
+  { en: 'Shift Gear', zh: '换挡' },
   { en: 'Recover', zh: '自我再生' },
   { en: 'Roost', zh: '羽栖' },
   { en: 'Slack Off', zh: '偷懒' },
@@ -714,7 +714,7 @@ export const CHAMPIONS_CORE_MOVES: CoreMove[] = [
   { en: 'Hyper Voice', zh: '巨声' },
   { en: 'Boomburst', zh: '爆音波' },
   { en: 'Explosion', zh: '大爆炸' },
-  { en: 'Self-Destruct', zh: '玉石俱碎' },
+  { en: 'Self-Destruct', zh: '自爆' },
   { en: 'Hyper Beam', zh: '破坏光线' },
   { en: 'Giga Impact', zh: '终极冲击' },
   { en: 'Meteor Beam', zh: '流星光束' },
@@ -728,7 +728,7 @@ export const CHAMPIONS_CORE_MOVES: CoreMove[] = [
   { en: 'Infestation', zh: '纠缠不休' },
   { en: 'Sand Tomb', zh: '流沙深渊' },
   { en: 'Wrap', zh: '紧束' },
-  { en: 'Perish Song', zh: '终焉之歌' },
+  { en: 'Perish Song', zh: '灭亡之歌' },
   { en: 'Destiny Bond', zh: '同命' },
   { en: 'Haze', zh: '黑雾' },
   { en: 'Clear Smog', zh: '清除之烟' },
@@ -822,10 +822,29 @@ export const DEX_MOVE_ZH: Record<string, string> = {
   'Temper Flare': '豁出去',
   'Tera Blast': '太晶爆发',
   'Weather Ball': '气象球',
-  'Will O Wisp': '磷火',
+  'Will O Wisp': '鬼火',
   'Wing Attack': '翅膀攻击',
   'Work Up': '自我激励',
 }
 for (const [en, zh] of Object.entries(DEX_MOVE_ZH)) {
   if (!CHAMPIONS_CORE_MOVE_ZH[en]) CHAMPIONS_CORE_MOVE_ZH[en] = zh
+}
+
+/**
+ * 招式中文名纠错表（key 是 PokeAPI slug）。
+ * 根因：PokeAPI 的 zh-hans 里个别招式中文名错用了台版/旧名（zh-hant 一栏
+ * 反而是大陆官方名，两栏写反了），种子与持久化映射都被带偏：
+ * Will-O-Wisp“磷火”→鬼火、Shift Gear“换档”→换挡（大陆用“挡”）、
+ * Self-Destruct“玉石俱碎”（第一世代旧名）→自爆、Perish Song“终焉之歌”→灭亡之歌、
+ * Inferno“烈火深渊”→炼狱（Bulbapedia 各招式页 Mandarin 一栏核对）。
+ * 用法：loadSeedNames() 启动时强制写回持久化映射（修老用户本地旧值）；
+ * getMoveDetail() 读种子详情与 PokeAPI 回落时都先查这张表。
+ * 只增不减：新发现的同类错误往里加，不要改种子文件本身。
+ */
+export const MOVE_ZH_CORRECTIONS: Record<string, string> = {
+  'will-o-wisp': '鬼火',
+  'shift-gear': '换挡',
+  'self-destruct': '自爆',
+  'perish-song': '灭亡之歌',
+  inferno: '炼狱',
 }

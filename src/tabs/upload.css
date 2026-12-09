@@ -136,6 +136,7 @@
   font-size: 14px;
 }
 
+/* v1.3.0：队员可折叠（默认只展开第 1 只），头上显示已填的宝可梦名。 */
 .upload-member {
   border: 1px solid var(--border);
   border-radius: var(--radius-input);
@@ -143,9 +144,28 @@
   margin: 0;
 }
 
-.upload-member legend {
+.upload-member-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  min-height: 40px;
+  padding: 0 4px;
+  background: transparent;
+  color: var(--text);
+  border: none;
+  font-size: 14px;
   font-weight: 700;
-  padding: 0 6px;
+  text-align: left;
+}
+
+.upload-member-chev {
+  color: var(--muted);
+  font-size: 16px;
+}
+
+.upload-member-body {
+  padding-top: 4px;
 }
 
 .upload-grid {
@@ -224,25 +244,70 @@
   font-weight: 600;
 }
 
+/* v1.3.0：能力点数改紧凑行（2 列 × 3 行，与队员编辑器同一套步进器）。 */
 .upload-points-grid {
   display: grid;
-  grid-template-columns: repeat(6, 1fr);
-  gap: 6px;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 8px;
 }
 
-.upload-points-grid label {
-  display: grid;
-  gap: 2px;
+.upload-point-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+
+.upload-point-label {
+  flex: none;
+  width: 30px;
   font-size: 12px;
   font-weight: 600;
-  text-align: center;
+  color: var(--muted);
 }
 
-.upload-points-grid input {
-  width: 100%;
-  min-height: 40px;
-  padding: 0 4px;
+.upload-point-row input {
+  flex: 1;
+  min-width: 0;
+  min-height: 34px;
+  padding: 0 2px;
   text-align: center;
+  background: var(--bg);
+  border: none;
+  border-radius: 8px;
+  font-size: 14px;
+}
+
+.upload-step {
+  flex: none;
+  width: 30px;
+  min-height: 34px;
+  padding: 0;
+  border-radius: 8px;
+  background: var(--bg);
+  color: var(--text);
+  border: none;
+  font-size: 16px;
+  font-weight: 800;
+  line-height: 1;
+}
+
+.upload-step:active {
+  background: var(--brand-soft);
+  color: var(--brand);
+}
+
+.upload-points-presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.upload-preset {
+  min-height: 30px;
+  padding: 0 10px;
+  font-size: 12px;
 }
 
 .upload-points-sum {
@@ -271,10 +336,6 @@
 @media (max-width: 560px) {
   .upload-grid {
     grid-template-columns: 1fr;
-  }
-
-  .upload-points-grid {
-    grid-template-columns: repeat(3, 1fr);
   }
 
   .upload-moves-grid {

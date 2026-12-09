@@ -48,21 +48,84 @@
   display: none;
 }
 
+/* v1.3.0：伤害选项两列排（手机上也两列，天气/倍率/等级不再全宽大框）。 */
 .calc-sides {
   display: grid;
-  grid-template-columns: 1fr;
-  gap: 12px;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
 }
 
-@media (min-width: 768px) {
-  .calc-sides {
-    grid-template-columns: 1fr 1fr;
-  }
+/* v1.3.0：联防盲点六槽位——拆掉队伍页灰条，改成 3×2 带标注的小卡片；
+ * 每格是一张卡（标签 + 图/小球 + 名字），点格子只开这一个的弹层
+ * （弹层单例，openPickerSheet 会先关掉已开的，六个永远不会同时展开）。 */
+.cov-slots {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.cov-slot {
+  background: var(--bg);
+  border-radius: var(--radius-input);
+  padding: 10px 6px 8px;
+}
+
+.cov-slot .calc-cell--card .member-sprite {
+  width: 56px;
+  height: 56px;
+}
+
+.cov-slot .calc-cell-ball {
+  width: 36px;
+  height: 36px;
+}
+
+/* 卡片格子顶部的角标（联防盲点“队伍成员 n”）；有宝可梦时标红，一眼认出已选格。 */
+.calc-cell-tag {
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--muted);
+}
+
+.calc-cell--card.has-mon .calc-cell-tag {
+  color: var(--brand);
+}
+
+/* v1.3.0：道具搜索框（中文名 / 英文名 / 拼音，与图鉴搜索同一套匹配）。 */
+.calc-item-filter {
+  margin-bottom: 6px;
+}
+
+/* v1.3.0：面板标题层级——品牌红杠 + 加粗，六个面板一眼分得清，不再是
+ * 清一色同样大小的白卡片竖堆（队伍编辑是透明容器，没有直属 h2，不受影响）。 */
+.calc-panel > h2 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.calc-panel > h2::before {
+  content: '';
+  flex: none;
+  width: 4px;
+  height: 18px;
+  border-radius: 2px;
+  background: var(--brand);
+}
+
+/* v1.3.0：小 chip 按钮统一尺寸圆角（常用分配 / 倍率快选 / 视图切换同一套）。 */
+.calc-preset,
+.calc-mult-chip,
+.calc-cmp-switch button {
+  min-height: 32px;
+  border-radius: 10px;
 }
 
 /* 选择器格子行（v1.2.0）：复用队伍配置页 .team-members 灰条 + .member-chip；
  * 6 格默认 6 列，伤害/对比 2 格、能力值/速度线 1 格用下面的变体。
- * 格子本身是 .member-chip 按钮（透明、无边框），点开底部弹层填表。 */
+ * 格子本身是 .member-chip 按钮（透明、无边框），点开底部弹层填表。
+ * 联防盲点已在 v1.3.0 改用 .cov-slots，不再走这条灰条。 */
 .team-members.team-members--2 {
   grid-template-columns: repeat(2, 1fr);
 }
@@ -171,27 +234,312 @@
   font-size: 13px;
 }
 
+/* v1.3.0：能力点数改紧凑行（2 列 × 3 行）：名称 + −/＋ 步进 + 可直接改的数字。
+ * 旧的 3 列大输入框换掉；步进器只更新本行 + 合计，不重绘弹层。 */
 .calc-points-grid {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(2, 1fr);
   gap: 8px;
   margin-top: 10px;
 }
 
-.calc-points-grid label {
-  display: block;
+.calc-point-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+
+.calc-point-label {
+  flex: none;
+  width: 30px;
   font-size: 13px;
   font-weight: 600;
   color: var(--muted);
 }
 
-.calc-points-grid input {
-  width: 100%;
-  min-height: 40px;
-  margin-top: 2px;
+.calc-point-row input {
+  flex: 1;
+  min-width: 0;
+  min-height: 34px;
+  padding: 0 2px;
+  text-align: center;
   background: var(--bg);
   border: none;
+  border-radius: 8px;
+  font-size: 14px;
+}
+
+.calc-step {
+  flex: none;
+  width: 30px;
+  min-height: 34px;
+  padding: 0;
+  border-radius: 8px;
+  background: var(--bg);
+  color: var(--text);
+  border: none;
+  font-size: 16px;
+  font-weight: 800;
+  line-height: 1;
+}
+
+.calc-step:active {
+  background: var(--brand-soft);
+  color: var(--brand);
+}
+
+/* 常用分配一键套用：小 chip，一行排不下自动换行。 */
+.calc-points-presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.calc-preset {
+  min-height: 30px;
+  padding: 0 10px;
+  font-size: 12px;
+}
+
+/* 性格 / 特性并排（两列），道具仍占整行；只剩一个字段时占满整行。 */
+.calc-fields-2col {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.calc-fields-2col .calc-field {
+  margin-top: 0;
+  min-width: 0;
+}
+
+.calc-fields-2col .calc-field:only-child {
+  grid-column: 1 / -1;
+}
+
+/* v1.3.0：一键填热门（只在我的配队编辑器里出现）。 */
+.calc-fill-row {
+  margin-top: 10px;
+}
+
+.calc-fill-popular {
+  width: 100%;
+  min-height: 40px;
+  background: var(--brand-soft);
+  color: var(--brand);
+  border: none;
+  font-weight: 700;
+}
+
+.calc-fill-popular:disabled {
+  background: var(--bg);
+  color: var(--muted);
+}
+
+/* 招式两列网格；行内详情跨两列。 */
+.calc-moves-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.calc-moves-grid .calc-move {
+  min-width: 0;
+}
+
+.calc-move-detail {
+  grid-column: 1 / -1;
+}
+
+/* 闪光开关：与图鉴详情页 .dex-shiny-btn 同一套样式（双星图标，未选中灰底、
+ * 选中金底深字），不要另起一套。 */
+.dex-shiny-btn {
+  margin-left: auto;
+  min-height: 36px;
+  padding: 0 10px;
+  font-size: 13px;
+  font-weight: 700;
   border-radius: 10px;
+  background: var(--bg);
+  color: var(--text);
+  border: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+}
+
+.dex-shiny-btn svg {
+  width: 22px;
+  height: 22px;
+  flex: none;
+}
+
+.dex-shiny-btn.active {
+  background: var(--gold);
+  color: #5c3d00;
+}
+
+/* v1.3.0：并排选择器卡片——攻击方/防守方、数据对比 A/B 各一张，中间 VS；
+ * 能力值/速度线是单张。不要灰底大条；卡片里的选择器格子占满卡宽。 */
+.calc-versus {
+  display: flex;
+  align-items: stretch;
+  gap: 8px;
+}
+
+.calc-side-card {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 10px 8px 8px;
+  background: var(--bg);
+  border-radius: var(--radius-input);
+}
+
+.calc-side-card > div {
+  width: 100%;
+}
+
+.calc-side-card--solo {
+  margin-top: 12px;
+}
+
+.calc-side-label {
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--muted);
+}
+
+.calc-versus-mark {
+  flex: none;
+  align-self: center;
+  font-size: 18px;
+  font-weight: 800;
+  color: var(--brand);
+}
+
+/* v1.3.0：伤害选项收进一个浅灰块（与选择器区、结果区分层），里面控件收紧。 */
+.calc-dmg-opts {
+  margin-top: 12px;
+  padding: 12px;
+  background: var(--bg);
+  border-radius: var(--radius-input);
+}
+
+.calc-dmg-opts .calc-sides {
+  margin-top: 0 !important;
+}
+
+.calc-dmg-opts .calc-field label {
+  font-size: 12px;
+}
+
+.calc-dmg-opts .calc-field select,
+.calc-dmg-opts .calc-field input[type="number"] {
+  min-height: 38px;
+}
+
+/* v1.3.0：伤害结果是重点——品牌色左沿 + 更大的伤害数字，一眼看到。 */
+.calc-result--damage {
+  border-left: 3px solid var(--brand);
+}
+
+.calc-result--damage .calc-damage-big {
+  font-size: 36px;
+}
+
+/* 卡片式格子（伤害计算用）：选了显示大图 + 名字，没选是小球 + 文字。 */
+.calc-cell--card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  width: 100%;
+  padding: 0;
+  background: transparent;
+  border: none;
+}
+
+.calc-cell--card .member-sprite {
+  width: 72px;
+  height: 72px;
+}
+
+.calc-cell-ball {
+  width: 40px;
+  height: 40px;
+  object-fit: contain;
+  opacity: 0.7;
+}
+
+.calc-cell-hint {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.calc-cell-name {
+  font-size: 13px;
+  font-weight: 700;
+}
+
+/* v1.3.0：伤害选项收紧——天气/倍率/等级两列排，不再全宽大框。 */
+.calc-sides .calc-field {
+  margin-top: 0;
+}
+
+.calc-mult-chips {
+  display: flex;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.calc-mult-chip {
+  min-height: 30px;
+  padding: 0 10px;
+  font-size: 12px;
+}
+
+/* v1.3.0：数据对比视图切换 + 图例。 */
+.calc-cmp-switch {
+  display: flex;
+  gap: 6px;
+  margin: 12px 0 4px;
+}
+
+.calc-cmp-switch button {
+  min-height: 32px;
+  padding: 0 14px;
+  font-size: 13px;
+}
+
+.calc-chart-legend {
+  display: flex;
+  gap: 16px;
+  margin: 8px 0 4px;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.calc-chart-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.calc-chart-legend i {
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+  display: inline-block;
 }
 
 .calc-points-total {
@@ -322,18 +670,23 @@
   gap: 6px;
   flex-wrap: wrap;
   margin-top: 10px;
-  font-size: 14px;
+  font-size: 13px;
 }
 
 .calc-checks label {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 6px 12px 6px 8px;
+  padding: 4px 10px 4px 6px;
   border-radius: 10px;
   background: var(--bg);
   font-weight: 600;
   cursor: pointer;
+}
+
+/* 选项块里开关 chip 用卡片底，不然跟灰块底糊在一起。 */
+.calc-dmg-opts .calc-checks label {
+  background: var(--card);
 }
 
 .calc-checks label:has(input:checked) {
@@ -344,8 +697,8 @@
 .calc-checks input {
   min-height: 0;
   appearance: none;
-  width: 18px;
-  height: 18px;
+  width: 16px;
+  height: 16px;
   margin: 0;
   padding: 0;
   border-radius: 50%;

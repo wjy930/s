@@ -200,6 +200,9 @@ const ITEM_GROUP_LABEL: Record<SeedItemDetail['group'], string> = {
   medicine: '恢复药品',
 }
 
+/** 种子 categoryZh“专爱系列”是旧民间译名，官方大陆中文名是“讲究系列”，显示时映射（不改种子）。 */
+const displayCategoryZh = (c: string): string => (c === '专爱系列' ? '讲究系列' : c)
+
 function itemDetailCardHtml(slug: string, it: SeedItemDetail): string {
   return `
     <div class="dex-move-detail">
@@ -208,7 +211,7 @@ function itemDetailCardHtml(slug: string, it: SeedItemDetail): string {
         <strong>${esc(it.zh ?? it.en)}</strong> ${it.zh ? `(${esc(it.en)})` : ''}
         ${it.champions ? '<span class="dex-champ-badge">宝冠军可带</span>' : ''}
       </span>
-      <br>分组：${ITEM_GROUP_LABEL[it.group]}${it.categoryZh !== ITEM_GROUP_LABEL[it.group] ? ` · 分类：${esc(it.categoryZh)}` : ''}
+      <br>分组：${ITEM_GROUP_LABEL[it.group]}${it.categoryZh !== ITEM_GROUP_LABEL[it.group] ? ` · 分类：${esc(displayCategoryZh(it.categoryZh))}` : ''}
       ${it.flavor ? `<p style="margin:8px 0 0">${esc(it.flavor)}</p>` : ''}
       ${
         it.effect
@@ -1736,7 +1739,7 @@ export function mountDex(el: HTMLElement): void {
           ([slug, it]) => `
         <button type="button" class="dex-dex-row" data-item="${esc(slug)}">
           <span class="dex-item-head">${itemIconHtml(slug, it)}<span class="dex-dex-name">${esc(it.zh ?? it.en)}<span class="dex-dex-en">${esc(it.en)}</span></span>${it.champions ? '<span class="dex-champ-badge">宝冠军可带</span>' : ''}</span>
-          <span class="dex-dex-meta"><span class="dex-dex-tag">${ITEM_GROUP_LABEL[it.group]}</span>${it.categoryZh !== ITEM_GROUP_LABEL[it.group] ? `<span class="dex-dex-tag">${esc(it.categoryZh)}</span>` : ''}</span>
+          <span class="dex-dex-meta"><span class="dex-dex-tag">${ITEM_GROUP_LABEL[it.group]}</span>${it.categoryZh !== ITEM_GROUP_LABEL[it.group] ? `<span class="dex-dex-tag">${esc(displayCategoryZh(it.categoryZh))}</span>` : ''}</span>
         </button>`,
         )
         .join('') +

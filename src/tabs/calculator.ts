@@ -42,12 +42,22 @@ import {
   type DexFormData,
   type MoveDetail,
 } from '../lib/pokeapi'
+import { fetchUsageDetail } from '../lib/api'
+import { POINTS_PRESETS } from '../lib/points-presets'
+import { CHAMPIONS_ITEMS, TYPE_BOOST_ITEMS } from '../lib/champions-items'
+import { bestNameTier } from '../lib/search'
+import {
+  COMPARE_COLOR_A,
+  COMPARE_COLOR_B,
+  compareBarSvg,
+  compareRadarSvg,
+} from '../lib/compare-charts'
 import { FALLBACK_CURRENT_SEASON, getCurrentSeason } from '../lib/season'
 import { loadSeedNames } from '../lib/names'
 import { bindComposingSearch } from '../lib/composition'
 import { HD_BALL_URL } from '../lib/team-sprites'
 import { makeOverlay } from '../more'
-import type { EffortPoints } from '../lib/types'
+import type { EffortPoints, UsageEntry } from '../lib/types'
 
 function esc(s: string): string {
   return s
@@ -114,6 +124,8 @@ export interface PickerState {
   itemEn: string
   abilityEn: string
   moves: string[]
+  /** 闪光显示开关（只影响格子/弹层里的图，不进队伍数据）。 */
+  shiny: boolean
 }
 
 interface PickerOptions {
@@ -129,6 +141,23 @@ interface PickerOptions {
    * 特性默认首个），其它面板不受影响。
    */
   optionalNatureAbility?: boolean
+  /**
+   * “一键填热门”按钮（只给我的配队编辑器开）：按该宝可梦使用率最高的
+   * 一套配置一次填满性格/道具/特性/招式/能力点；getFormat 告诉它按
+   * 双打还是单打取数据。不传时不显示按钮。
+   */
+  showFillPopular?: boolean
+  getFormat?: () => 'double' | 'single'
+  /**
+   * 格子样式：默认 'chip'（只有图/灰白球，占位小格）；'card'（伤害计算用：
+   * 选了显示大图 + 名字，没选显示小一号的球 + “选择宝可梦”）。
+   */
+  cellCard?: boolean
+  /**
+   * 卡片格子顶部的角标（联防盲点用：“队伍成员 1”～“队伍成员 6”），
+   * 让六个槽位一眼分得清；不传时不显示。
+   */
+  cellTag?: string
   onChange: (state: PickerState) => void
 }
 
@@ -307,11 +336,34 @@ function openPickerSheet(p: PickerHandle): void {
       if (sheet instanceof HTMLElement) {
         sheet.style.maxHeight = `${Math.max(vv.height - 24, 160)}px`
       }
+      // 键盘弹起/收起后，把当前焦点输入框滚回可见区（键盘上方）；
+      // 弹层高度已按可见高度设死，sheet 内滚动就够，不用再算位置。
+      const ae = document.activeElement as HTMLElement | null
+      if (
+        ae &&
+        sheetOverlay.contains(ae) &&
+        (ae instanceof HTMLInputElement || ae instanceof HTMLSelectElement || ae instanceof HTMLTextAreaElement)
+      ) {
+        ae.scrollIntoView({ block: 'nearest' })
+      }
     }
     sheetViewportSync()
     vv.addEventListener('resize', sheetViewportSync)
     vv.addEventListener('scroll', sheetViewportSync)
   }
+  // 点进哪个输入框，就把它滚到可见区（键盘上方）：focusin 冒泡，全部计算器
+  // 面板共用这一个弹层，一处就够；检索框在吸顶头里本来就在视野内，滚了也没动。
+  overlay.addEventListener('focusin', (e) => {
+    const t = e.target as HTMLElement | null
+    if (
+      !t ||
+      !(t instanceof HTMLInputElement || t instanceof HTMLSelectElement || t instanceof HTMLTextAreaElement)
+    )
+      return
+    window.setTimeout(() => {
+      if (t.isConnected) t.scrollIntoView({ block: 'nearest' })
+    }, 60)
+  })
   overlay.querySelector('.calc-sheet-done')?.addEventListener('click', () => closePickerSheet())
   sheetClearBtn?.addEventListener('click', () => {
     sheetPicker?.clearSlot()
@@ -368,6 +420,73 @@ function openPickerSheet(p: PickerHandle): void {
   p.attachSheet(sheetBodyEl)
 }
 
+/** 道具说明行：先找手写倍率表（HELD_ITEMS）的描述，没有的用种子风味说明。 */
+function itemDescFor(en: string): string {
+  if (!en) return '—'
+  return (
+    HELD_ITEMS.find((x) => x.en === en)?.desc ??
+    CHAMPIONS_ITEMS.find((x) => x.en === en)?.flavor ??
+    ''
+  )
+}
+
+/**
+ * 道具下拉的选项：宝冠军可带 92 项（种子派生，不含 Mega 石）+ 无道具。
+ * 已保存的老队伍里若有不在 92 项内的道具（进化奇石 / 防尘护目镜等，
+ * 种子里 champions=false），额外保留该项，避免存档值被悄悄丢掉。
+ */
+function itemOptionsFor(stateItemEn: string): Array<{ en: string; zh: string; pinyin: string; desc: string }> {
+  const list = [
+    { en: '', zh: '无道具', pinyin: '', desc: '—' },
+    ...CHAMPIONS_ITEMS.map((it) => ({
+      en: it.en,
+      zh: it.zh,
+      pinyin: it.pinyin,
+      desc: HELD_ITEMS.find((x) => x.en === it.en)?.desc ?? it.flavor ?? '',
+    })),
+  ]
+  if (stateItemEn && !list.some((x) => x.en === stateItemEn)) {
+    const legacy = HELD_ITEMS.find((x) => x.en === stateItemEn)
+    if (legacy) list.push({ en: legacy.en, zh: legacy.zh, pinyin: '', desc: legacy.desc })
+  }
+  return list
+}
+
+/** 道具是否可选进下拉框：92 项可带道具 + 老存档里遗留的手写表道具。 */
+function isSelectableItem(en: string): boolean {
+  return (
+    en === '' ||
+    CHAMPIONS_ITEMS.some((it) => it.en === en) ||
+    HELD_ITEMS.some((it) => it.en === en)
+  )
+}
+
+/**
+ * 下拉筛选（v1.3.0 真机 bug 修复）：iOS Safari 的原生下拉不认 option.hidden，
+ * 所以筛选时直接重建 <option>，只留匹配项；空选项（“— 招式 n —”/“无道具”）
+ * 与已选项即使不匹配也保留，清空筛选恢复全部。重建只动 <option>，
+ * select 自身的监听不动，不重绘弹层。匹配用图鉴搜索同一套
+ * bestNameTier（中文名 / 英文名 / 拼音子序列）。
+ */
+function rebuildFilteredOptions(
+  sel: HTMLSelectElement,
+  all: Array<{ value: string; label: string; zh: string; en: string; pinyin?: string }>,
+  query: string,
+): void {
+  const q = query.trim()
+  const prev = sel.value
+  const keep = all.filter(
+    (o) => o.value === '' || o.value === prev || q === '' || bestNameTier(q, o.zh, o.en, o.pinyin) >= 0,
+  )
+  sel.innerHTML = keep
+    .map(
+      (o) =>
+        `<option value="${esc(o.value)}" data-zh="${esc(o.zh)}" data-pinyin="${esc(o.pinyin ?? '')}" ${o.value === prev ? 'selected' : ''}>${esc(o.label)}</option>`,
+    )
+    .join('')
+  sel.value = prev
+}
+
 export function createPicker(host: HTMLElement, opts: PickerOptions): PickerHandle {
   const state: PickerState = {
     detail: null,
@@ -378,7 +497,12 @@ export function createPicker(host: HTMLElement, opts: PickerOptions): PickerHand
     itemEn: '',
     abilityEn: '',
     moves: Array.from({ length: opts.moveSlots }, () => ''),
+    shiny: false,
   }
+
+  /** “一键填热门”的本选择器缓存：同一只 + 同一赛制不重复拉数据。 */
+  let popularCache: { key: string; entry: UsageEntry } | null = null
+  let popularLoading = false
 
   // 格子：已选显示图，未选显示灰白球占位。
   host.innerHTML = `<button type="button" class="member-chip calc-cell" aria-label="${esc(opts.title)}"></button>`
@@ -391,17 +515,80 @@ export function createPicker(host: HTMLElement, opts: PickerOptions): PickerHand
     opts.onChange(state)
   }
 
+  /** 当前形态要显示的图：闪光开着且该形态有闪光图时用闪光图，否则普通图。 */
+  function currentArt(): { art: string; pixel: string } {
+    const form = currentForm(state.detail, state.formKey)
+    if (!form) return { art: '', pixel: '' }
+    const shiny = state.shiny && form.hasShiny
+    return {
+      art: shiny ? form.shinySprite : form.sprite,
+      pixel: shiny ? form.shinySpritePixel : form.spritePixel,
+    }
+  }
+
   function renderCell(): void {
     const detail = state.detail
     const form = detail ? currentForm(detail, state.formKey) : undefined
     cellBtn.classList.toggle('is-active', sheetPicker === api)
+    cellBtn.classList.toggle('calc-cell--card', !!opts.cellCard)
+    cellBtn.classList.toggle('has-mon', !!detail && !!form)
+    const { art, pixel } = currentArt()
+    const tag = opts.cellTag ? `<span class="calc-cell-tag">${esc(opts.cellTag)}</span>` : ''
+    if (opts.cellCard) {
+      if (!detail || !form) {
+        cellBtn.innerHTML = `
+        ${tag}<img class="calc-cell-ball" src="${HD_BALL_URL}" alt="" decoding="async">
+        <span class="calc-cell-hint">选择宝可梦</span>`
+        return
+      }
+      cellBtn.innerHTML = `
+      ${tag}<img class="member-sprite" src="${art}" decoding="async" onerror="window.__dexImgFallback(this)"${pixel && pixel !== art ? ` data-full="${pixel}"` : ''} alt="${esc(detail.nameZh ?? detail.nameEn)}">
+      <span class="calc-cell-name">${esc(detail.nameZh ?? detail.nameEn)}</span>`
+      return
+    }
     if (!detail || !form) {
       cellBtn.innerHTML = `
         <img class="member-sprite" src="${HD_BALL_URL}" alt="" decoding="async">`
       return
     }
     cellBtn.innerHTML = `
-      <img class="member-sprite" src="${form.sprite}" decoding="async" onerror="window.__dexImgFallback(this)"${form.spritePixel && form.spritePixel !== form.sprite ? ` data-full="${form.spritePixel}"` : ''} alt="${esc(detail.nameZh ?? detail.nameEn)}">`
+      <img class="member-sprite" src="${art}" decoding="async" onerror="window.__dexImgFallback(this)"${pixel && pixel !== art ? ` data-full="${pixel}"` : ''} alt="${esc(detail.nameZh ?? detail.nameEn)}">`
+  }
+
+  /** 只更新合计行（步进器/预设/手输共用）：不重绘整个弹层。 */
+  function updatePointsTotal(): void {
+    const totalEl = bodyEl?.querySelector('[data-points-total]') as HTMLElement | null
+    if (!totalEl) return
+    const total = pointsTotal(state.points)
+    totalEl.textContent = `合计 ${total} / 66${total > 66 ? '（超出上限！）' : ''}`
+    totalEl.classList.toggle('over', total > 66)
+  }
+
+  /** 只更新某一项的输入框显示值。 */
+  function setPointInput(k: keyof EffortPoints): void {
+    const input = bodyEl?.querySelector<HTMLInputElement>(`[data-point="${k}"]`)
+    if (input) input.value = String(state.points[k])
+  }
+
+  /** 预设/填热门后：六项输入框 + 合计一起更新，不重绘弹层。 */
+  function applyPointsToDom(): void {
+    for (const [k] of STAT_LABELS) setPointInput(k)
+    updatePointsTotal()
+  }
+
+  /** 闪光切换：只换格子图、弹层大图和按钮状态，不重绘弹层。 */
+  function applyShinyToDom(): void {
+    const { art, pixel } = currentArt()
+    const headImg = bodyEl?.querySelector('.calc-picker-head img') as HTMLImageElement | null
+    if (headImg && art) {
+      headImg.src = art
+      if (pixel && pixel !== art) headImg.setAttribute('data-full', pixel)
+      else headImg.removeAttribute('data-full')
+    }
+    bodyEl
+      ?.querySelector<HTMLButtonElement>('[data-shiny]')
+      ?.classList.toggle('active', state.shiny)
+    renderCell()
   }
 
   function renderBody(): void {
@@ -420,28 +607,11 @@ export function createPicker(host: HTMLElement, opts: PickerOptions): PickerHand
       return
     }
     const moves = learnsetMoves(form)
-    body.innerHTML = `
-      <div class="calc-picker-head" style="margin-top:10px">
-        <img src="${form.sprite}" decoding="async" onerror="window.__dexImgFallback(this)"${form.spritePixel && form.spritePixel !== form.sprite ? ` data-full="${form.spritePixel}"` : ''} alt="${esc(detail.nameZh ?? detail.nameEn)}">
-        <div>
-          <div class="calc-picker-name">No.${detail.id} ${esc(detail.nameZh ?? detail.nameEn)}${form.isMega ? ' ★超级进化' : ''}</div>
-          <div class="calc-picker-sub">${esc(detail.nameEn)} · ${form.types.map((t) => TYPE_ZH[t] ?? t).join(' / ')}</div>
-          <div class="calc-picker-sub">种族值 ${form.baseStats.hp}/${form.baseStats.atk}/${form.baseStats.def}/${form.baseStats.spa}/${form.baseStats.spd}/${form.baseStats.spe}</div>
-        </div>
-      </div>
-      ${
-        detail.forms.length > 1
-          ? `<div class="calc-form-row">${detail.forms
-              .map(
-                (f) =>
-                  `<button type="button" data-form="${esc(f.key)}" class="${f.key === form.key ? '' : 'secondary'}">${esc(f.labelZh)}</button>`,
-              )
-              .join('')}</div>`
-          : ''
-      }
-      ${
-        opts.showNature
-          ? `<div class="calc-field"><label>性格</label>
+    const { art, pixel } = currentArt()
+    const SHINY_SVG =
+      '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M9 7 L10 13 L16 14 L10 15 L9 21 L8 15 L2 14 L8 13 Z M16 4 L16.6 7.4 L20 8 L16.6 8.6 L16 12 L15.4 8.6 L12 8 L15.4 7.4 Z"/></svg>'
+    const natureField = opts.showNature
+      ? `<div class="calc-field"><label>性格</label>
             <select class="calc-nature">
               ${opts.optionalNatureAbility ? '<option value="">—</option>' : ''}
               ${NATURES.map(
@@ -449,35 +619,9 @@ export function createPicker(host: HTMLElement, opts: PickerOptions): PickerHand
                   `<option value="${n.en}" ${n.en === state.natureEn ? 'selected' : ''}>${esc(n.zh)} ${n.en}${n.plus ? `（+${STAT_LABELS.find(([k]) => k === n.plus)?.[1] ?? ''} −${STAT_LABELS.find(([k]) => k === n.minus)?.[1] ?? ''}）` : '（中性）'}</option>`,
               ).join('')}
             </select></div>`
-          : ''
-      }
-      ${
-        opts.showPoints
-          ? `<div class="calc-points-grid">
-              ${STAT_LABELS.map(
-                ([k, label]) => `
-                <label>${label}
-                  <input type="number" min="0" max="32" step="1" value="${state.points[k]}" data-point="${k}">
-                </label>`,
-              ).join('')}
-            </div>
-            <div class="calc-points-total" data-points-total>合计 ${pointsTotal(state.points)} / 66</div>`
-          : ''
-      }
-      ${
-        opts.showItem
-          ? `<div class="calc-field"><label>道具</label>
-            <select class="calc-item">
-              ${HELD_ITEMS.map(
-                (it) => `<option value="${esc(it.en)}" ${it.en === state.itemEn ? 'selected' : ''}>${esc(it.zh)}${it.en ? ` ${esc(it.en)}` : ''}</option>`,
-              ).join('')}
-            </select>
-            <div class="calc-hint" data-item-desc></div></div>`
-          : ''
-      }
-      ${
-        opts.showAbility
-          ? `<div class="calc-field"><label>特性</label>
+      : ''
+    const abilityField = opts.showAbility
+      ? `<div class="calc-field"><label>特性</label>
             <select class="calc-ability">
               ${opts.optionalNatureAbility ? '<option value="">—</option>' : ''}
               ${form.abilities
@@ -488,27 +632,90 @@ export function createPicker(host: HTMLElement, opts: PickerOptions): PickerHand
                 .join('')}
             </select>
             </div>`
+      : ''
+    body.innerHTML = `
+      <div class="calc-picker-head" style="margin-top:10px">
+        <img src="${art}" decoding="async" onerror="window.__dexImgFallback(this)"${pixel && pixel !== art ? ` data-full="${pixel}"` : ''} alt="${esc(detail.nameZh ?? detail.nameEn)}">
+        <div>
+          <div class="calc-picker-name">No.${detail.id} ${esc(detail.nameZh ?? detail.nameEn)}${form.isMega ? ' ★超级进化' : ''}</div>
+          <div class="calc-picker-sub">${esc(detail.nameEn)} · ${form.types.map((t) => TYPE_ZH[t] ?? t).join(' / ')}</div>
+          <div class="calc-picker-sub">种族值 ${form.baseStats.hp}/${form.baseStats.atk}/${form.baseStats.def}/${form.baseStats.spa}/${form.baseStats.spd}/${form.baseStats.spe}</div>
+        </div>
+      </div>
+      ${
+        detail.forms.length > 1 || form.hasShiny
+          ? `<div class="calc-form-row">${detail.forms.length > 1
+              ? detail.forms
+                  .map(
+                    (f) =>
+                      `<button type="button" data-form="${esc(f.key)}" class="${f.key === form.key ? '' : 'secondary'}">${esc(f.labelZh)}</button>`,
+                  )
+                  .join('')
+              : ''}${form.hasShiny ? `<button type="button" class="dex-shiny-btn ${state.shiny ? 'active' : ''}" data-shiny aria-label="闪光">${SHINY_SVG}</button>` : ''}</div>`
+          : ''
+      }
+      ${
+        opts.showFillPopular
+          ? `<div class="calc-fill-row"><button type="button" class="calc-fill-popular" data-fill-popular>一键填热门</button></div>`
+          : ''
+      }
+      ${natureField || abilityField ? `<div class="calc-fields-2col">${natureField}${abilityField}</div>` : ''}
+      ${
+        opts.showItem
+          ? `<div class="calc-field"><label>道具</label>
+            <input type="search" class="calc-item-filter" placeholder="搜索道具" aria-label="搜索道具">
+            <select class="calc-item">
+              ${itemOptionsFor(state.itemEn).map(
+                (it) => `<option value="${esc(it.en)}" data-zh="${esc(it.zh)}" data-pinyin="${esc(it.pinyin)}" ${it.en === state.itemEn ? 'selected' : ''}>${esc(it.zh)}${it.en && it.en !== it.zh ? ` ${esc(it.en)}` : ''}</option>`,
+              ).join('')}
+            </select>
+            <div class="calc-hint" data-item-desc></div></div>`
+          : ''
+      }
+      ${
+        opts.showPoints
+          ? `<div class="calc-points">
+              <div class="calc-points-grid">
+                ${STAT_LABELS.map(
+                  ([k, label]) => `
+                  <div class="calc-point-row">
+                    <span class="calc-point-label">${label}</span>
+                    <button type="button" class="calc-step" data-step="${k}|-1" aria-label="${label}减 1">−</button>
+                    <input type="number" min="0" max="32" step="1" inputmode="numeric" value="${state.points[k]}" data-point="${k}" aria-label="${label}点数">
+                    <button type="button" class="calc-step" data-step="${k}|1" aria-label="${label}加 1">＋</button>
+                  </div>`,
+                ).join('')}
+              </div>
+              <div class="calc-points-presets">
+                ${POINTS_PRESETS.map(
+                  (p, i) => `<button type="button" class="secondary calc-preset" data-preset="${i}">${p.label}</button>`,
+                ).join('')}
+              </div>
+              <div class="calc-points-total" data-points-total>合计 ${pointsTotal(state.points)} / 66</div>
+            </div>`
           : ''
       }
       ${
         opts.moveSlots > 0
           ? `<div class="calc-field"><label>招式（只列出该宝可梦主系列习得表里的招式）</label>
             <input type="search" class="calc-move-filter" placeholder="筛选招式…" aria-label="筛选招式">
+            <div class="calc-moves-grid">
             ${state.moves
               .map(
                 (_, i) => `
-              <select class="calc-move" data-slot="${i}" style="margin-top:6px">
+              <select class="calc-move" data-slot="${i}">
                 <option value="">— 招式 ${i + 1} —</option>
                 ${moves
                   .map(
                     (m) =>
-                      `<option value="${esc(m.en)}" ${m.en === state.moves[i] ? 'selected' : ''}>${esc(m.zh ?? m.en)}${m.zh ? ` ${esc(m.en)}` : ''}</option>`,
+                      `<option value="${esc(m.en)}" data-zh="${esc(m.zh ?? '')}" ${m.en === state.moves[i] ? 'selected' : ''}>${esc(m.zh ?? m.en)}${m.zh ? ` ${esc(m.en)}` : ''}</option>`,
                   )
                   .join('')}
               </select>
               <div class="calc-move-detail" data-move-detail="${i}" hidden></div>`,
               )
               .join('')}
+            </div>
             </div>`
           : ''
       }`
@@ -521,9 +728,15 @@ export function createPicker(host: HTMLElement, opts: PickerOptions): PickerHand
         const legal = new Set(learnsetMoves(nextForm).map((m) => m.en))
         state.moves = state.moves.map((m) => (m && legal.has(m) ? m : ''))
         state.abilityEn = ''
+        // 新形态没有闪光图时自动回落普通（与图鉴详情页同一规则）。
+        if (nextForm && !nextForm.hasShiny) state.shiny = false
         renderBody()
         emit()
       })
+    })
+    body.querySelector<HTMLButtonElement>('[data-shiny]')?.addEventListener('click', () => {
+      state.shiny = !state.shiny
+      applyShinyToDom()
     })
     const natureSel = body.querySelector('.calc-nature') as HTMLSelectElement | null
     natureSel?.addEventListener('change', () => {
@@ -535,43 +748,190 @@ export function createPicker(host: HTMLElement, opts: PickerOptions): PickerHand
         const k = input.dataset.point as keyof EffortPoints
         const v = Math.round(Number(input.value))
         state.points[k] = Number.isFinite(v) ? Math.min(32, Math.max(0, v)) : 0
-        const totalEl = body.querySelector('[data-points-total]') as HTMLElement | null
-        if (totalEl) {
-          const total = pointsTotal(state.points)
-          totalEl.textContent = `合计 ${total} / 66${total > 66 ? '（超出上限！）' : ''}`
-          totalEl.classList.toggle('over', total > 66)
-        }
+        updatePointsTotal()
+        emit()
+      })
+    })
+    // 步进器：只改对应行 + 合计，不重绘弹层；单项 32、合计 66 到顶就不再加。
+    body.querySelectorAll<HTMLButtonElement>('[data-step]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const [k, d] = (btn.dataset.step ?? '').split('|') as [keyof EffortPoints, string]
+        const delta = Number(d)
+        const next = state.points[k] + delta
+        if (next < 0 || next > 32) return
+        if (delta > 0 && pointsTotal(state.points) >= 66) return
+        state.points[k] = next
+        setPointInput(k)
+        updatePointsTotal()
+        emit()
+      })
+    })
+    // 常用分配一键套用：直接覆盖六项，只更新输入框 + 合计，不重绘弹层。
+    body.querySelectorAll<HTMLButtonElement>('[data-preset]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const preset = POINTS_PRESETS[Number(btn.dataset.preset)]
+        if (!preset) return
+        state.points = { ...preset.points }
+        applyPointsToDom()
         emit()
       })
     })
     const itemSel = body.querySelector('.calc-item') as HTMLSelectElement | null
     const itemDesc = body.querySelector('[data-item-desc]') as HTMLElement | null
     const updateItemDesc = (): void => {
-      if (itemDesc && itemSel) {
-        const it = HELD_ITEMS.find((x) => x.en === itemSel.value)
-        itemDesc.textContent = it?.desc ?? ''
-      }
+      if (itemDesc && itemSel) itemDesc.textContent = itemDescFor(itemSel.value)
     }
     itemSel?.addEventListener('change', () => {
       state.itemEn = itemSel.value
       updateItemDesc()
       emit()
     })
+    // 道具搜索：重建选项（不要 option.hidden，iOS 原生下拉不认）。
+    const itemFilter = body.querySelector('.calc-item-filter') as HTMLInputElement | null
+    if (itemFilter && itemSel) {
+      bindComposingSearch(itemFilter, (q) => {
+        rebuildFilteredOptions(
+          itemSel,
+          itemOptionsFor(state.itemEn).map((it) => ({
+            value: it.en,
+            label: `${it.zh}${it.en && it.en !== it.zh ? ` ${it.en}` : ''}`,
+            zh: it.zh,
+            en: it.en,
+            pinyin: it.pinyin,
+          })),
+          q,
+        )
+      })
+    }
     updateItemDesc()
     const abilitySel = body.querySelector('.calc-ability') as HTMLSelectElement | null
     abilitySel?.addEventListener('change', () => {
       state.abilityEn = abilitySel.value
       emit()
     })
+    // 一键填热门：只拉该宝可梦一条使用率详情（种子优先、会话缓存；
+    // 同一只 + 同一赛制第二次点直接用本选择器的缓存，不再发请求）。
+    // 填完只更新受影响的下拉框/输入框，不重绘整个弹层。
+    const fillBtn = body.querySelector<HTMLButtonElement>('[data-fill-popular]')
+    fillBtn?.addEventListener('click', () => void fillPopular(fillBtn))
+
+    async function fillPopular(btn: HTMLButtonElement): Promise<void> {
+      if (popularLoading || !state.detail) return
+      const slug = state.formKey || state.speciesSlug || toSlug(state.detail.nameEn)
+      const format = opts.getFormat?.() ?? 'double'
+      const key = `${format}|${slug}`
+      let entry = popularCache?.key === key ? popularCache.entry : null
+      if (!entry) {
+        popularLoading = true
+        btn.disabled = true
+        btn.textContent = '正在查找…'
+        try {
+          entry = await fetchUsageDetail('Current', format, slug)
+        } catch {
+          entry = null
+        }
+        popularLoading = false
+        btn.disabled = false
+        btn.textContent = '一键填热门'
+      }
+      if (
+        !entry ||
+        (!entry.moves?.length && !entry.items?.length && !entry.pointsDist?.length)
+      ) {
+        // 没有该宝可梦的使用数据：按钮置灰，绝不编造。
+        btn.disabled = true
+        btn.textContent = '暂无热门数据'
+        return
+      }
+      popularCache = { key, entry }
+      applyPopular(entry)
+      btn.textContent = '已填好'
+      window.setTimeout(() => {
+        if (btn.isConnected) btn.textContent = '一键填热门'
+      }, 1200)
+    }
+
+    function applyPopular(entry: UsageEntry): void {
+      const form = currentForm(state.detail, state.formKey)
+      // 使用率详情里的名字就是英文原名（usage.ts 拿它去翻中文显示），
+      // 这里直接当英文用；只填下拉框里有的项，没有的不填、不编造。
+      const topNature = entry.natures?.[0]?.nameZh
+      if (topNature && NATURES.some((n) => n.en === topNature)) {
+        state.natureEn = topNature
+        const sel = body.querySelector<HTMLSelectElement>('.calc-nature')
+        if (sel) sel.value = topNature
+      }
+      const topItem = entry.items?.[0]?.nameZh
+      if (topItem && isSelectableItem(topItem)) {
+        state.itemEn = topItem
+        const sel = body.querySelector<HTMLSelectElement>('.calc-item')
+        if (sel) {
+          sel.value = topItem
+          updateItemDesc()
+        }
+      }
+      const topAbility = entry.abilities?.[0]?.nameZh
+      if (topAbility && form?.abilities.some((a) => a.nameEn === topAbility)) {
+        state.abilityEn = topAbility
+        const sel = body.querySelector<HTMLSelectElement>('.calc-ability')
+        if (sel) sel.value = topAbility
+      }
+      const dist = entry.pointsDist
+      if (dist && dist.length === 6) {
+        const keys: Array<keyof EffortPoints> = ['hp', 'atk', 'def', 'spa', 'spd', 'spe']
+        const next = { ...EMPTY_POINTS }
+        keys.forEach((k, i) => {
+          next[k] = Math.min(32, Math.max(0, Math.round(dist[i] ?? 0)))
+        })
+        // 上榜分配本就合计 66；万一超了，从最大项往下削到 66（兜底）。
+        let total = pointsTotal(next)
+        while (total > 66) {
+          const kmax = keys.reduce((a, b) => (next[a] >= next[b] ? a : b))
+          if (next[kmax] <= 0) break
+          next[kmax]--
+          total--
+        }
+        state.points = next
+        applyPointsToDom()
+      }
+      if (opts.moveSlots > 0 && form) {
+        // 使用率里的招式名是连字符写法（U-turn），习得表是空格写法（U Turn）：
+        // 两边都先过 toSlug 再比对，存进下拉框的是习得表的原值。
+        const legal = new Map(learnsetMoves(form).map((m) => [toSlug(m.en), m.en]))
+        const picks = (entry.moves ?? [])
+          .map((m) => legal.get(toSlug(m.nameZh)))
+          .filter((en): en is string => !!en)
+          .slice(0, opts.moveSlots)
+        state.moves = Array.from({ length: opts.moveSlots }, (_, i) => picks[i] ?? '')
+        body.querySelectorAll<HTMLSelectElement>('.calc-move').forEach((sel) => {
+          sel.value = state.moves[Number(sel.dataset.slot)] ?? ''
+        })
+        state.moves.forEach((m, i) => {
+          if (m) void fillMoveDetail(i)
+        })
+      }
+      emit()
+    }
+    // 招式筛选：重建选项（不要 option.hidden，iOS 原生下拉不认，v1.3.0 真机 bug）。
+    // 招式数据只有中英名、无拼音，就按中英名匹配，不硬编拼音。
     const moveFilter = body.querySelector('.calc-move-filter') as HTMLInputElement | null
     if (moveFilter) {
       bindComposingSearch(moveFilter, (q) => {
-        const queryText = q.trim().toLowerCase()
         body.querySelectorAll<HTMLSelectElement>('.calc-move').forEach((sel) => {
-          sel.querySelectorAll<HTMLOptionElement>('option').forEach((opt) => {
-            if (!opt.value) return
-            opt.hidden = queryText !== '' && !opt.textContent?.toLowerCase().includes(queryText)
-          })
+          const i = Number(sel.dataset.slot)
+          rebuildFilteredOptions(
+            sel,
+            [
+              { value: '', label: `— 招式 ${i + 1} —`, zh: '', en: '' },
+              ...moves.map((m) => ({
+                value: m.en,
+                label: `${m.zh ?? m.en}${m.zh ? ` ${m.en}` : ''}`,
+                zh: m.zh ?? '',
+                en: m.en,
+              })),
+            ],
+            q,
+          )
         })
       })
     }
@@ -649,6 +1009,8 @@ export function createPicker(host: HTMLElement, opts: PickerOptions): PickerHand
         typeof idOrName === 'number' ? detail.nameEn : String(idOrName),
       )
       state.formKey = detail.defaultFormKey
+      // 换宝可梦回到普通图（闪光是显示开关，不进队伍数据）。
+      state.shiny = false
       // 特性默认取首个（计算器原有行为）；可选填模式（我的配队）不清不填——
       // 换宝可梦时特性回到未选，不把新形态的首个特性当成用户选的存下来。
       state.abilityEn = opts.optionalNatureAbility
@@ -678,6 +1040,7 @@ export function createPicker(host: HTMLElement, opts: PickerOptions): PickerHand
       while (next.length < opts.moveSlots) next.push('')
       state.moves = next
     }
+    state.shiny = false
     renderCell()
     renderBody()
   }
@@ -691,6 +1054,7 @@ export function createPicker(host: HTMLElement, opts: PickerOptions): PickerHand
     state.itemEn = ''
     state.abilityEn = ''
     state.moves = Array.from({ length: opts.moveSlots }, () => '')
+    state.shiny = false
     renderCell()
     renderBody()
     // 弹层里“清空这只”也要让面板结果（伤害/联防）同步更新。
@@ -839,11 +1203,11 @@ export function mountCalculator(el: HTMLElement): void {
 
   const panelsEl = el.querySelector('#calcPanels') as HTMLElement
   panelsEl.innerHTML = `
-    <section class="card calc-panel" data-panel="damage"><h2>伤害计算</h2><div class="team-members team-members--2" id="dmgSides"></div><div id="dmgOptions"></div><div id="dmgResult"></div></section>
-    <section class="card calc-panel" data-panel="stats" hidden><h2>能力值</h2><div class="team-members team-members--1"><div id="statsPicker"></div></div><div id="statsResult"></div></section>
-    <section class="card calc-panel" data-panel="speed" hidden><h2>速度线</h2><div class="team-members team-members--1"><div id="speedPicker"></div></div><div id="speedResult"></div></section>
-    <section class="card calc-panel" data-panel="compare" hidden><h2>数据对比</h2><div class="team-members team-members--2"><div id="cmpA"></div><div id="cmpB"></div></div><div id="cmpResult"></div></section>
-    <section class="card calc-panel" data-panel="coverage" hidden><h2>打击联防盲点</h2><div class="team-members" id="covSlots"></div><div id="covResult"></div></section>
+    <section class="card calc-panel" data-panel="damage"><h2>伤害计算</h2><div class="calc-versus" id="dmgSides"></div><div id="dmgOptions"></div><div id="dmgResult"></div></section>
+    <section class="card calc-panel" data-panel="stats" hidden><h2>能力值</h2><div class="calc-side-card calc-side-card--solo"><div id="statsPicker"></div></div><div id="statsResult"></div></section>
+    <section class="card calc-panel" data-panel="speed" hidden><h2>速度线</h2><div class="calc-side-card calc-side-card--solo"><div id="speedPicker"></div></div><div id="speedResult"></div></section>
+    <section class="card calc-panel" data-panel="compare" hidden><h2>数据对比</h2><div class="calc-versus"><div class="calc-side-card"><span class="calc-side-label">宝可梦 A</span><div id="cmpA"></div></div><div class="calc-side-card"><span class="calc-side-label">宝可梦 B</span><div id="cmpB"></div></div></div><div id="cmpResult"></div></section>
+    <section class="card calc-panel" data-panel="coverage" hidden><h2>打击联防盲点</h2><div class="cov-slots" id="covSlots"></div><div id="covResult"></div></section>
     <section class="calc-panel calc-panel--flat" data-panel="team" hidden><div id="teamPanelHost"><p class="calc-note">正在加载我的配队……</p></div></section>
   `
 
@@ -864,9 +1228,13 @@ export function mountCalculator(el: HTMLElement): void {
   const dmgSides = panelsEl.querySelector('#dmgSides') as HTMLElement
   const dmgOptionsEl = panelsEl.querySelector('#dmgOptions') as HTMLElement
   const dmgResultEl = panelsEl.querySelector('#dmgResult') as HTMLElement
-  dmgSides.innerHTML = '<div id="dmgAtk"></div><div id="dmgDef"></div>'
+  dmgSides.innerHTML = `
+    <div class="calc-side-card"><span class="calc-side-label">攻击方</span><div id="dmgAtk"></div></div>
+    <div class="calc-versus-mark" aria-hidden="true">VS</div>
+    <div class="calc-side-card"><span class="calc-side-label">防守方</span><div id="dmgDef"></div></div>`
   dmgOptionsEl.innerHTML = `
-    <div class="calc-sides" style="margin-top:12px">
+    <div class="calc-dmg-opts">
+    <div class="calc-sides">
       <div class="calc-field"><label>天气</label>
         <select id="dmgWeather">
           <option value="">无天气</option>
@@ -876,21 +1244,31 @@ export function mountCalculator(el: HTMLElement): void {
           <option value="snow">雪天</option>
         </select>
       </div>
-      <div class="calc-field"><label>其他倍率（特性 / 场地等，手动）</label>
+      <div class="calc-field"><label>其他倍率（特性 / 场地等）</label>
         <input type="number" id="dmgOtherMult" value="1" min="0" step="0.1">
+        <div class="calc-mult-chips">
+          ${[0.5, 1, 1.5, 2]
+            .map(
+              (v) =>
+                `<button type="button" class="secondary calc-mult-chip" data-mult="${v}">×${v}</button>`,
+            )
+            .join('')}
+        </div>
       </div>
-      <div class="calc-field"><label>攻击方攻击等级</label>
+      <div class="calc-field"><label>攻击方攻击 / 特攻等级</label>
         <select id="dmgAtkStage">${stageOptions()}</select>
       </div>
-      <div class="calc-field"><label>防守方防御等级</label>
+      <div class="calc-field"><label>防守方防御 / 特防等级</label>
         <select id="dmgDefStage">${stageOptions()}</select>
       </div>
     </div>
+    <p class="calc-note" style="margin-top:6px">等级随招式物特自动对应：物理招式算攻击 / 防御，特殊招式算特攻 / 特防，不用手动换。</p>
     <div class="calc-checks">
       <label><input type="checkbox" id="dmgCrit"> 会心一击（×1.5）</label>
       <label><input type="checkbox" id="dmgBurn"> 灼伤（物理招式 ×0.5）</label>
       <label><input type="checkbox" id="dmgScreen"> 防守方开了光墙 / 反射壁</label>
       <label><input type="checkbox" id="dmgDoubles" checked> 双打（光墙/反射壁 ×2/3；单打 ×1/2）</label>
+    </div>
     </div>`
 
   function stageOptions(): string {
@@ -912,6 +1290,7 @@ export function mountCalculator(el: HTMLElement): void {
     showItem: true,
     showAbility: true,
     moveSlots: 1,
+    cellCard: true,
     onChange: () => void recomputeDamage(),
   })
   const defPicker = createPicker(dmgSides.querySelector('#dmgDef') as HTMLElement, {
@@ -921,6 +1300,7 @@ export function mountCalculator(el: HTMLElement): void {
     showItem: true,
     showAbility: false,
     moveSlots: 0,
+    cellCard: true,
     onChange: () => void recomputeDamage(),
   })
 
@@ -929,23 +1309,39 @@ export function mountCalculator(el: HTMLElement): void {
     node?.addEventListener('input', () => void recomputeDamage())
     node?.addEventListener('change', () => void recomputeDamage())
   }
+  // 倍率快捷按钮：点一下直接填数重算，不用手输。
+  dmgOptionsEl.querySelectorAll<HTMLButtonElement>('[data-mult]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const input = dmgOptionsEl.querySelector('#dmgOtherMult') as HTMLInputElement
+      input.value = btn.dataset.mult ?? '1'
+      void recomputeDamage()
+    })
+  })
 
   void getCurrentSeason().then((n) => {
     currentSeason = n
     if (el.isConnected && atkPicker.state.detail && atkPicker.state.moves[0]) void recomputeDamage()
   })
 
-  function itemAttackMult(itemEn: string, category: string, eff: number): { statMult: number; dmgMult: number } {
+  function itemAttackMult(
+    itemEn: string,
+    category: string,
+    eff: number,
+    moveType?: string,
+  ): { statMult: number; dmgMult: number } {
     const it = HELD_ITEMS.find((x) => x.en === itemEn)
-    if (!it) return { statMult: 1, dmgMult: 1 }
-    if (it.kind === 'atk-mult' && category === 'physical') return { statMult: it.mult, dmgMult: 1 }
-    if (it.kind === 'spa-mult' && category === 'special') return { statMult: it.mult, dmgMult: 1 }
-    if (it.kind === 'damage-mult') {
-      if (it.en === 'Expert Belt') return { statMult: 1, dmgMult: eff > 1 ? it.mult : 1 }
-      if (it.en === 'Muscle Band' && category === 'physical') return { statMult: 1, dmgMult: it.mult }
-      if (it.en === 'Wise Glasses' && category === 'special') return { statMult: 1, dmgMult: it.mult }
-      if (it.en === 'Life Orb') return { statMult: 1, dmgMult: it.mult }
+    if (it) {
+      if (it.kind === 'atk-mult' && category === 'physical') return { statMult: it.mult, dmgMult: 1 }
+      if (it.kind === 'spa-mult' && category === 'special') return { statMult: it.mult, dmgMult: 1 }
+      if (it.kind === 'damage-mult') {
+        if (it.en === 'Expert Belt') return { statMult: 1, dmgMult: eff > 1 ? it.mult : 1 }
+        if (it.en === 'Muscle Band' && category === 'physical') return { statMult: 1, dmgMult: it.mult }
+        if (it.en === 'Wise Glasses' && category === 'special') return { statMult: 1, dmgMult: it.mult }
+        if (it.en === 'Life Orb') return { statMult: 1, dmgMult: it.mult }
+      }
     }
+    // 属性增强道具（木炭 / 神秘水滴等 17 件）：招式属性对得上时威力 ×1.2。
+    if (moveType && TYPE_BOOST_ITEMS[itemEn] === moveType) return { statMult: 1, dmgMult: 1.2 }
     return { statMult: 1, dmgMult: 1 }
   }
 
@@ -990,7 +1386,7 @@ export function mountCalculator(el: HTMLElement): void {
     const defStats = calcStats(defForm.baseStats, def.points, def.natureEn)
     const eff = typeEffectiveness(move.type, defForm.types)
     const isPhysical = move.category === 'physical'
-    const { statMult, dmgMult } = itemAttackMult(atk.itemEn, move.category, eff)
+    const { statMult, dmgMult } = itemAttackMult(atk.itemEn, move.category, eff, move.type)
     const attackStat = Math.floor((isPhysical ? atkStats.atk : atkStats.spa) * statMult)
     let defenseStat = isPhysical ? defStats.def : defStats.spd
     if (def.itemEn === 'Assault Vest' && !isPhysical) defenseStat = Math.floor(defenseStat * 1.5)
@@ -1022,8 +1418,8 @@ export function mountCalculator(el: HTMLElement): void {
     const effText =
       eff === 0 ? '无效（×0）' : eff === 0.25 ? '效果微弱 ×0.25' : eff === 0.5 ? '效果不好 ×0.5' : eff === 1 ? '效果一般 ×1' : eff === 2 ? '效果绝佳 ×2' : '效果绝佳 ×4'
     dmgResultEl.innerHTML = `
-      <div class="calc-result">
-        <div><strong>${esc(atk.detail.nameZh ?? atk.detail.nameEn)}</strong> 的 <strong>${esc(move.nameZh ?? move.nameEn)}</strong> 打 <strong>${esc(def.detail.nameZh ?? def.detail.nameEn)}</strong>
+      <div class="calc-result calc-result--damage">
+        <div><strong>${esc(atk.detail.nameZh ?? atk.detail.nameEn)}</strong> 的 <strong>${esc(move.nameZh ?? move.nameEn)}</strong>${typePillHtml(move.type)} 打 <strong>${esc(def.detail.nameZh ?? def.detail.nameEn)}</strong>
           <span class="calc-badge ${legality.status === 'battle-verified' ? 'verified' : legality.status === 'core-listed' ? 'core' : 'unverified'}">${esc(legality.label)}</span>
         </div>
         <div class="calc-damage-big" style="margin-top:8px">${result.min} – ${result.max}</div>
@@ -1043,6 +1439,7 @@ export function mountCalculator(el: HTMLElement): void {
     showItem: true,
     showAbility: false,
     moveSlots: 0,
+    cellCard: true,
     onChange: renderStats,
   })
 
@@ -1055,7 +1452,7 @@ export function mountCalculator(el: HTMLElement): void {
     }
     const errors = validatePoints(s.points)
     const final = calcStats(form.baseStats, s.points, s.natureEn)
-    // 道具对最终能力值的直接修正（专爱系列 / 突击背心；进化奇石需未进化，暂不自动算）
+    // 道具对最终能力值的直接修正（讲究系列 / 突击背心；进化奇石需未进化，暂不自动算）
     let speNote = ''
     let atkNote = ''
     let spaNote = ''
@@ -1064,9 +1461,9 @@ export function mountCalculator(el: HTMLElement): void {
     let atk = final.atk
     let spa = final.spa
     let spd = final.spd
-    if (s.itemEn === 'Choice Scarf') { spe = Math.floor(spe * 1.5); speNote = '（专爱围巾 ×1.5）' }
-    if (s.itemEn === 'Choice Band') { atk = Math.floor(atk * 1.5); atkNote = '（专爱头带 ×1.5）' }
-    if (s.itemEn === 'Choice Specs') { spa = Math.floor(spa * 1.5); spaNote = '（专爱眼镜 ×1.5）' }
+    if (s.itemEn === 'Choice Scarf') { spe = Math.floor(spe * 1.5); speNote = '（讲究围巾 ×1.5）' }
+    if (s.itemEn === 'Choice Band') { atk = Math.floor(atk * 1.5); atkNote = '（讲究头带 ×1.5）' }
+    if (s.itemEn === 'Choice Specs') { spa = Math.floor(spa * 1.5); spaNote = '（讲究眼镜 ×1.5）' }
     if (s.itemEn === 'Assault Vest') { spd = Math.floor(spd * 1.5); spdNote = '（突击背心 ×1.5）' }
     const rows: Array<[string, number, number, string]> = [
       ['HP', form.baseStats.hp, final.hp, ''],
@@ -1109,6 +1506,7 @@ export function mountCalculator(el: HTMLElement): void {
     showItem: false,
     showAbility: false,
     moveSlots: 0,
+    cellCard: true,
     onChange: renderSpeed,
   })
 
@@ -1150,6 +1548,8 @@ export function mountCalculator(el: HTMLElement): void {
   /* ---------------- 数据对比 ---------------- */
 
   const cmpResultEl = panelsEl.querySelector('#cmpResult') as HTMLElement
+  /** 对比视图：默认表格；切图时只重写对比结果区，不动整页。 */
+  let cmpView: 'table' | 'bar' | 'radar' = 'table'
   const cmpA = createPicker(panelsEl.querySelector('#cmpA') as HTMLElement, {
     title: '宝可梦 A',
     showNature: true,
@@ -1157,6 +1557,7 @@ export function mountCalculator(el: HTMLElement): void {
     showItem: false,
     showAbility: false,
     moveSlots: 0,
+    cellCard: true,
     onChange: renderCompare,
   })
   const cmpB = createPicker(panelsEl.querySelector('#cmpB') as HTMLElement, {
@@ -1166,6 +1567,7 @@ export function mountCalculator(el: HTMLElement): void {
     showItem: false,
     showAbility: false,
     moveSlots: 0,
+    cellCard: true,
     onChange: renderCompare,
   })
 
@@ -1187,7 +1589,26 @@ export function mountCalculator(el: HTMLElement): void {
       atkTypes
         .map((t) => `${TYPE_ZH[t] ?? t} ×${typeEffectiveness(t, defTypes)}`)
         .join('、')
-    cmpResultEl.innerHTML = `
+    const matchupNote = `<p class="calc-note" style="margin-top:8px">属性克制：${esc(aName)} 打 ${esc(bName)}：${esc(matchup(fa.types, fb.types))}；${esc(bName)} 打 ${esc(aName)}：${esc(matchup(fb.types, fa.types))}。</p>`
+    const switcher = `<div class="calc-cmp-switch" role="group" aria-label="对比视图">
+      ${(['table', 'bar', 'radar'] as const)
+        .map(
+          (v) =>
+            `<button type="button" data-cmp-view="${v}" class="${cmpView === v ? '' : 'secondary'}">${v === 'table' ? '表格' : v === 'bar' ? '柱形' : '雷达'}</button>`,
+        )
+        .join('')}
+    </div>`
+    // 图视图只在切到时才渲染（不预渲染）；数据就是表格算好的六项最终值。
+    const valuesA = STAT_LABELS.map(([k]) => sa[k])
+    const valuesB = STAT_LABELS.map(([k]) => sb[k])
+    const legend = `<div class="calc-chart-legend"><span><i style="background:${COMPARE_COLOR_A}"></i>${esc(aName)}</span><span><i style="background:${COMPARE_COLOR_B}"></i>${esc(bName)}</span></div>`
+    let viewHtml: string
+    if (cmpView === 'bar') {
+      viewHtml = `${legend}${compareBarSvg({ name: aName, values: valuesA }, { name: bName, values: valuesB })}`
+    } else if (cmpView === 'radar') {
+      viewHtml = `${legend}${compareRadarSvg({ name: aName, values: valuesA }, { name: bName, values: valuesB })}`
+    } else {
+      viewHtml = `
       <table class="calc-stat-table">
         <thead><tr><th>能力</th><th>${esc(aName)} 种族 / 最终</th><th></th><th>${esc(bName)} 种族 / 最终</th></tr></thead>
         <tbody>
@@ -1202,8 +1623,15 @@ export function mountCalculator(el: HTMLElement): void {
               <td>${baseB} / <strong>${finB}</strong> <span class="calc-bar" style="width:${Math.round((finB / maxBase) * 60)}px"></span></td></tr>`
           }).join('')}
         </tbody>
-      </table>
-      <p class="calc-note" style="margin-top:8px">属性克制：${esc(aName)} 打 ${esc(bName)}：${esc(matchup(fa.types, fb.types))}；${esc(bName)} 打 ${esc(aName)}：${esc(matchup(fb.types, fa.types))}。</p>`
+      </table>`
+    }
+    cmpResultEl.innerHTML = `${switcher}${viewHtml}${matchupNote}`
+    cmpResultEl.querySelectorAll<HTMLButtonElement>('[data-cmp-view]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        cmpView = btn.dataset.cmpView as 'table' | 'bar' | 'radar'
+        renderCompare()
+      })
+    })
   }
 
   /* ---------------- 打击联防盲点 ---------------- */
@@ -1214,6 +1642,7 @@ export function mountCalculator(el: HTMLElement): void {
   for (let i = 0; i < 6; i++) {
     const slot = document.createElement('div')
     slot.id = `covSlot${i}`
+    slot.className = 'cov-slot'
     covSlotsEl.appendChild(slot)
     covPickers.push(
       createPicker(slot, {
@@ -1223,6 +1652,8 @@ export function mountCalculator(el: HTMLElement): void {
         showItem: false,
         showAbility: false,
         moveSlots: 4,
+        cellCard: true,
+        cellTag: `队伍成员 ${i + 1}`,
         onChange: renderCoverage,
       }),
     )

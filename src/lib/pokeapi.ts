@@ -10,13 +10,14 @@
  *   绝不能说成“可在宝冠军学会”——调用方必须在界面标注。
  */
 
-import { CHAMPIONS_CORE_MOVE_ZH, TYPE_ZH } from './reference-data'
+import { CHAMPIONS_CORE_MOVE_ZH, MOVE_ZH_CORRECTIONS, TYPE_ZH } from './reference-data'
 import { bestNameTier } from './search'
 import dexSpritesUrl from '../data/seed/dex-sprites.json?url'
 import speciesSeedUrl from '../data/seed/species.json?url'
 import moveDetailsUrl from '../data/seed/move-details.json?url'
 import abilityDetailsUrl from '../data/seed/ability-details.json?url'
 import itemDetailsUrl from '../data/seed/item-details.json?url'
+import itemZhOverrideUrl from '../data/seed/item-zh-override.json?url'
 import ballDetailsUrl from '../data/seed/ball-details.json?url'
 import eggGroupsUrl from '../data/seed/egg-groups.json?url'
 import gameDexesUrl from '../data/seed/game-dexes.json?url'
@@ -2215,6 +2216,23 @@ export function loadSeedItemDetails(): Promise<Record<string, SeedItemDetail>> {
         const res = await fetch(itemDetailsUrl)
         if (!res.ok) return {}
         const json = (await res.json()) as Record<string, SeedItemDetail>
+        // 中文名覆盖表（item-zh-override.json）：种子里错写或缺失的官方名
+        // （Roseli Berry 种子 zh 为 null、Spell Tag 种子错写“咒术之符”）。
+        // 只改内存里的 zh/pinyin，不改种子文件；覆盖表加载失败时静默回落种子值。
+        try {
+          const oRes = await fetch(itemZhOverrideUrl)
+          if (oRes.ok) {
+            const overrides = (await oRes.json()) as Record<string, { zh?: string; pinyin?: string }>
+            for (const [slug, o] of Object.entries(overrides)) {
+              const it = json[slug]
+              if (!it) continue
+              if (typeof o.zh === 'string' && o.zh) it.zh = o.zh
+              if (typeof o.pinyin === 'string' && o.pinyin) it.pinyin = o.pinyin
+            }
+          }
+        } catch {
+          // 回落种子值
+        }
         seedItemDetails = json
         return json
       } catch {
@@ -2401,7 +2419,8 @@ export async function getMoveDetail(moveEn: string): Promise<MoveDetail> {
     if (entry) {
       return {
         nameEn: displayMoveName(slug),
-        nameZh: entry.zh ?? undefined,
+        // 招式中文名纠错（MOVE_ZH_CORRECTIONS）：种子 zh-hans 里个别招式错用台版旧名。
+        nameZh: MOVE_ZH_CORRECTIONS[slug] ?? entry.zh ?? undefined,
         type: entry.type,
         category: entry.category as MoveDetail['category'],
         power: entry.power,
@@ -2423,7 +2442,7 @@ export async function getMoveDetail(moveEn: string): Promise<MoveDetail> {
       await new Promise((r) => setTimeout(r, 800))
       move = await fetchJson<ApiMove>(`${BASE}/move/${slug}/`)
     }
-    const nameZh = pickZhName(move.names)
+    const nameZh = MOVE_ZH_CORRECTIONS[slug] ?? pickZhName(move.names)
     if (nameZh) rememberZhName(displayMoveName(move.name), nameZh)
     // effect_entries 没有中文：回落到最新的中文风味文本（优先朱紫），
     // 仍没有才显示英文原文（调用方标注）。

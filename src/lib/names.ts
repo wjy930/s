@@ -15,8 +15,8 @@
 import namesUrl from '../data/seed/names.json?url'
 import zhCacheUrl from '../data/seed/_zh-name-cache.json?url'
 import allSpeciesNamesUrl from '../data/seed/all-species-names.json?url'
-import { displayMoveName, getAllSpecies, importPinyin, importZhNames } from './pokeapi'
-import { DEX_MOVE_ZH } from './reference-data'
+import { displayMoveName, getAllSpecies, importPinyin, importZhNames, rememberZhName } from './pokeapi'
+import { DEX_MOVE_ZH, MOVE_ZH_CORRECTIONS } from './reference-data'
 
 export interface RankedName {
   slug: string
@@ -123,6 +123,13 @@ export async function loadSeedNames(): Promise<void> {
     }
   } catch {
     // 种子不可用时联想回落到原有映射
+  }
+  // 官方名纠错（MOVE_ZH_CORRECTIONS，v1.3.0）：种子/PokeAPI zh-hans 里个别招式
+  // 中文名错用台版旧名（如 Will-O-Wisp“磷火”），早年版本已持久化进映射；
+  // importZhNames 只补缺失项，覆盖不掉旧值，这里强制写回，修好老用户本地映射。
+  // rememberZhName 值相等时不写盘，修好后不再重复写入。
+  for (const [slug, zh] of Object.entries(MOVE_ZH_CORRECTIONS)) {
+    rememberZhName(displayMoveName(slug), zh)
   }
 }
 

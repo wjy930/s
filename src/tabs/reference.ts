@@ -63,7 +63,7 @@ function typeSummaryChipHtml(typeEn: string, zh: string): string {
 /**
  * 板块标题道具图标（与空间一致：游戏内道具像素图，PokeAPI sprites 仓库）。
  * 属性相克表=达人带、性格修正=固执薄荷、能力等级=攻击增强剂、招式优先度=先制之爪、
- * 异常状态=火焰宝珠、天气=炽热岩石、场地=地形扩展器、道具列表=生命宝珠、规则速记=精灵球。
+ * 异常状态=火焰宝珠、天气=炽热岩石、场地=大地膜、道具列表=生命宝珠、规则速记=精灵球。
  */
 function itemIconHtml(slug: string, alt: string): string {
   return `<span class="ref-section-icon-wrap"><img class="ref-section-icon" src="${itemSpriteUrl(slug)}" alt="${esc(alt)}" loading="lazy" decoding="async" onerror="this.style.display='none'"></span>`
@@ -80,8 +80,8 @@ const REAL_HELD_ITEMS = HELD_ITEMS.filter((it) => it.en !== '')
 
 export function mountReference(el: HTMLElement): void {
   el.innerHTML = `
-    <section class="card ref-section" style="margin-top:0" data-open="true">
-      <button type="button" class="ref-section-head" aria-expanded="true">${itemIconHtml('expert-belt', '达人带')}<span class="ref-section-title">属性相克表</span><span class="ref-section-chevron">▼</span></button>
+    <section class="card ref-section" style="margin-top:0" data-open="false">
+      <button type="button" class="ref-section-head" aria-expanded="false">${itemIconHtml('expert-belt', '达人带')}<span class="ref-section-title">属性相克表</span><span class="ref-section-chevron">▼</span></button>
       <div class="ref-section-body">
       <div class="ref-type-selector" id="refTypeSelector"></div>
       <div class="ref-type-summary" id="refTypeSummary"></div>
@@ -176,7 +176,7 @@ export function mountReference(el: HTMLElement): void {
     </section>
 
     <section class="card ref-section" data-open="false">
-      <button type="button" class="ref-section-head" aria-expanded="false">${itemIconHtml('terrain-extender', '地形扩展器')}<span class="ref-section-title">场地</span><span class="ref-section-chevron">▼</span></button>
+      <button type="button" class="ref-section-head" aria-expanded="false">${itemIconHtml('terrain-extender', '大地膜')}<span class="ref-section-title">场地</span><span class="ref-section-chevron">▼</span></button>
       <div class="ref-section-body">
       <table class="ref-table">
         <thead><tr><th>场地</th><th>效果</th></tr></thead>
@@ -228,7 +228,7 @@ export function mountReference(el: HTMLElement): void {
     }
   })
 
-  /* 板块可折叠：属性相克表默认展开，其余默认收起；点标题行展开/收起。 */
+  /* 板块可折叠：进门默认全部收起，只留标题行；点标题行展开/收起。 */
   el.querySelectorAll<HTMLElement>('.ref-section').forEach((section) => {
     const head = section.querySelector<HTMLButtonElement>('.ref-section-head')
     if (!head) return
