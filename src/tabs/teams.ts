@@ -10,6 +10,7 @@ import {
   dailyDateKey,
   dailyDateLabel,
   isPremium,
+  isTournamentTeam,
   pickDaily,
   premiumTeams,
 } from '../lib/premium'
@@ -51,10 +52,16 @@ function memberSpriteHtml(m: TeamMember, cls: string): string {
   })
 }
 
-type SourceFilter = 'all' | 'metapulse' | 'poch' | 'pokemonchamp' | 'pokefeed' | 'user' | 'favorites'
+type SourceFilter = 'all' | 'metapulse' | 'poch' | 'pikalytics' | 'pokemonchamp' | 'pokefeed' | 'user' | 'favorites'
 type FormatFilter = 'all' | 'double' | 'single'
 /** 推荐筛选（与来源/赛制/收藏/搜索叠加）：none=不筛选，daily=今日推荐，premium=精品。 */
 type PickFilter = 'none' | 'daily' | 'premium'
+/** 队伍配置页视图：teams=主列表（完整能力点队伍），tournament=赛事入口（无能力点的赛事来源队）。 */
+type TeamsView = 'teams' | 'tournament'
+/** 赛事子筛选：all=全部，tourney=有赛事名次的锦标赛队伍，ladder=无名次的天梯队伍。 */
+type TourneyFilter = 'all' | 'tourney' | 'ladder'
+/** 赛事排序：default=种子原顺序，rank=名次升序（无名次的排后面），rating=天梯评分降序（无评分的排后面）。 */
+type TourneySortKey = 'default' | 'rank' | 'rating'
 /** 队伍排序：default=保持 fetchTeams 原顺序（赛制新在前 + 来源 rank，与空间一致）。 */
 type SortKey = 'default' | 'winRate' | 'battles' | 'players'
 
@@ -98,22 +105,52 @@ function sortTeams(teams: Team[], sort: SortKey): Team[] {
   })
 }
 
+/** 赛事排序：名次升序（无名次的排后面）、评分降序（无评分的排后面）。 */
+function sortTourneyTeams(teams: Team[], sort: TourneySortKey): Team[] {
+  if (sort === 'default') return teams
+  return teams.slice().sort((a, b) => {
+    if (sort === 'rank') {
+      const av = a.rank ?? Infinity
+      const bv = b.rank ?? Infinity
+      return av - bv
+    }
+    const av = a.rating ?? -1
+    const bv = b.rating ?? -1
+    return bv - av
+  })
+}
+
 const SOURCE_LABELS: Record<Exclude<SourceFilter, 'all' | 'favorites'>, string> = {
   metapulse: 'MetaPulse',
   poch: 'poch.ms',
+  pikalytics: 'Pikalytics',
   pokemonchamp: 'pokemonchamp.club',
   pokefeed: 'PokeFeed',
   user: '玩家上传',
 }
 
-/** 来源筛选标签（与空间一致：友好名，不带计数）。 */
+/** 主列表来源筛选标签（与空间一致：友好名，不带计数）。
+ * 赛事来源队（poch / pikalytics）不在这里：它们只在赛事入口里看。 */
 const SOURCE_FILTERS: Array<{ key: SourceFilter; label: string }> = [
   { key: 'all', label: '全部' },
   { key: 'metapulse', label: '胜率榜' },
-  { key: 'poch', label: '天梯·赛事' },
   { key: 'pokemonchamp', label: '高分租借' },
   { key: 'pokefeed', label: 'PokeFeed' },
   { key: 'user', label: '玩家上传' },
+]
+
+/** 赛事子筛选标签（按队伍类型分，不再按来源分——卡片上已有来源信息）。 */
+const TOURNEY_FILTERS: Array<{ key: TourneyFilter; label: string }> = [
+  { key: 'all', label: '全部' },
+  { key: 'tourney', label: '赛事' },
+  { key: 'ladder', label: '天梯' },
+]
+
+/** 赛事排序选项。 */
+const TOURNEY_SORT_OPTIONS: Array<{ key: TourneySortKey; label: string }> = [
+  { key: 'default', label: '默认' },
+  { key: 'rank', label: '名次' },
+  { key: 'rating', label: '评分' },
 ]
 
 function escapeHtml(s: string): string {
@@ -188,6 +225,8 @@ function statsBlock(team: Team): string {
   if (team.winRate != null) parts.push({ label: '胜率', value: `${team.winRate}%`, gold: true })
   if (team.battles != null) parts.push({ label: '对局', value: String(team.battles) })
   if (team.players != null) parts.push({ label: '玩家在用', value: String(team.players) })
+  // 赛事入口的天梯队没有胜率/对局数，评分是它的主要成绩信号。
+  if (team.rating != null) parts.push({ label: '评分', value: String(team.rating), gold: true })
   if (parts.length === 0) return ''
   return `<div class="team-stats">${parts.map((p) => `<span><span class="stat-v${p.gold ? ' gold' : ''}">${escapeHtml(p.value)}</span><span class="stat-l">${escapeHtml(p.label)}</span></span>`).join('')}</div>`
 }
@@ -301,6 +340,16 @@ export function mountTeams(el: HTMLElement): void {
   let sourceFilter: SourceFilter = 'all'
   let formatFilter: FormatFilter = 'all'
   let pickFilter: PickFilter = 'none'
+  /** 视图与赛事子筛选（v1.3.2）：视图记忆在本地，下次打开回到上次看的视图。 */
+  const VIEW_KEY = 'pca:teamsView'
+  let view: TeamsView = 'teams'
+  try {
+    if (localStorage.getItem(VIEW_KEY) === 'tournament') view = 'tournament'
+  } catch {
+    /* ignore */
+  }
+  let tourneyFilter: TourneyFilter = 'all'
+  let tourneySort: TourneySortKey = 'default'
   let sortKey: SortKey = readSortKey()
   let query = ''
   /** 搜索防抖定时器（v1.2.2：之前每敲一下 / 每个拼音组字更新都立即
@@ -358,10 +407,28 @@ export function mountTeams(el: HTMLElement): void {
     return teams
   }
 
+  /** 视图分流（v1.3.2）：主列表只留完整能力点队伍（赛事来源队除外）；
+   * 赛事视图只看无能力点的赛事来源队（见 premium.ts 的 TOURNAMENT_SOURCES；
+   * 以后再有同类来源加进那个表，这里不用改）。 */
+  const matchesView = (t: Team): boolean =>
+    view === 'tournament' ? isTournamentTeam(t) : !isTournamentTeam(t)
+
+  /** 赛事子筛选（v1.3.2）：赛事 = 有名次的锦标赛队伍（rank），天梯 = 无名次
+   * 的天梯帖（rank 为空；poch 天梯帖本来就没有数字评分，只写段位）。
+   * 实测 2026-12-09：rank 的 154 支全是 M-C 锦标赛队，无 rank 的 210 支
+   * 全是天梯帖（标题含段位），没有第?名的脏数据。 */
+  const matchesTourney = (t: Team): boolean => {
+    if (tourneyFilter === 'tourney') return t.rank != null
+    if (tourneyFilter === 'ladder') return t.rank == null
+    return true
+  }
+
   /** 所有筛选共用的谓词（来源/赛制/推荐/收藏/搜索叠加）。
-   * 分三层（与空间的计数口径一致）：
-   *   base：来源 + 搜索 + 收藏——精品计数在这层算；
-   *   pick：精品 / 今日推荐——赛制计数在这层算；
+   * 分层（与空间的计数口径一致）：
+   *   view：视图——主列表 / 赛事入口；
+   *   tourney：赛事子筛选（只在赛事视图生效）；
+   *   base：来源 + 搜索 + 收藏；
+   *   pick：精品 / 今日推荐（只在主列表生效）；
    *   format：赛制。 */
   const matchesBase = (t: Team): boolean => {
     if (sourceFilter === 'favorites' && !favorites.has(t.id)) return false
@@ -375,8 +442,13 @@ export function mountTeams(el: HTMLElement): void {
     return true
   }
 
-  const applyFilters = (t: Team): boolean =>
-    matchesBase(t) && matchesPick(t) && (formatFilter === 'all' || t.format === formatFilter)
+  const applyFilters = (t: Team): boolean => {
+    if (!matchesView(t)) return false
+    if (view === 'tournament' && !matchesTourney(t)) return false
+    if (!matchesBase(t)) return false
+    if (view === 'teams' && !matchesPick(t)) return false
+    return formatFilter === 'all' || t.format === formatFilter
+  }
 
   const computeCounts = (): Map<SourceFilter, number> => {
     const m = new Map<SourceFilter, number>()
@@ -392,6 +464,7 @@ export function mountTeams(el: HTMLElement): void {
   const STATUS_SOURCE_LABELS: Array<{ key: SourceFilter; label: string }> = [
     { key: 'metapulse', label: '胜率榜 · MetaPulse' },
     { key: 'poch', label: '天梯·赛事 · poch.ms' },
+    { key: 'pikalytics', label: '赛事 · Pikalytics' },
     { key: 'pokemonchamp', label: '高分租借 · 口袋训练家图鉴' },
     { key: 'pokefeed', label: '玩家分享 · PokeFeed' },
     { key: 'user', label: '玩家上传' },
@@ -458,56 +531,170 @@ export function mountTeams(el: HTMLElement): void {
   /** 当前筛选 + 排序后的列表、生效排序、胜率冠军 id（供 render 与
    * renderListOnly 共用）。胜率榜上显示的名次 = 当前排序下的位置
    * （1-based），而不是种子里的 MetaPulse 原名次（那是站内顺序，
-   * 40% 胜率的队伍会顶着 #1——正是用户报的 bug）。 */
+   * 40% 胜率的队伍会顶着 #1——正是用户报的 bug）。
+   * 赛事视图不贴胜率冠军徽标（赛事队没有胜率数据）。 */
   const prepareList = (): { filtered: Team[]; effSort: SortKey; champId: string | null } => {
+    const filtered0 = allTeams.filter(applyFilters)
+    if (view === 'tournament') {
+      return {
+        filtered: sortTourneyTeams(filtered0, tourneySort),
+        effSort: 'default',
+        champId: null,
+      }
+    }
     const effSort = effectiveSortKey()
-    const filtered = sortTeams(allTeams.filter(applyFilters), effSort)
+    const filtered = sortTeams(filtered0, effSort)
     return { filtered, effSort, champId: winRateChampionId(filtered, effSort) }
   }
 
+  /** 当前视图生效的排序键（工具栏排序组的高亮用；赛事视图用赛事排序）。 */
+  const currentSortKey = (): string => (view === 'tournament' ? tourneySort : effectiveSortKey())
+
+  /** 视图口径计数（v1.3.2）：顶部赛制计数、精品计数、收藏计数只按当前
+   * 视图 + 赛制算，与搜索/来源/推荐筛选无关——筛空了也不再全显 0，
+   * 看着像没数据。来源明细行的各来源队数本来就是全量口径，不动。 */
+  const viewTeamsList = (): Team[] => allTeams.filter(matchesView)
+  const viewFormatCounts = (): { all: number; double: number; single: number } => {
+    const list = viewTeamsList()
+    const double = list.filter((t) => t.format === 'double').length
+    return { all: list.length, double, single: list.length - double }
+  }
+  const viewPremiumCount = (): number => viewTeamsList().filter(isPremium).length
+  const viewFavoritesCount = (): number => viewTeamsList().filter((t) => favorites.has(t.id)).length
+  const tourneyCounts = (): { all: number; tourney: number; ladder: number } => {
+    const list = viewTeamsList()
+    const tourney = list.filter((t) => t.rank != null).length
+    return { all: list.length, tourney, ladder: list.length - tourney }
+  }
+
+  /** 空状态（v1.3.2）：写清是哪层筛空的，别笼统说“暂无符合条件的队伍”。 */
+  const emptyStateHtml = (): string => {
+    if (viewTeamsList().length === 0) {
+      return view === 'tournament'
+        ? '<section class="card"><p>赛事里还没有队伍。赛事队伍每天早上同步，稍后再来看看。</p></section>'
+        : '<section class="card"><p>暂无队伍数据，请检查网络后刷新重试。</p></section>'
+    }
+    if (query.trim()) {
+      return `<section class="card"><p>没有找到与「${escapeHtml(query.trim())}」相关的队伍，换个关键词试试。</p></section>`
+    }
+    const filterActive =
+      sourceFilter !== 'all' ||
+      pickFilter !== 'none' ||
+      formatFilter !== 'all' ||
+      (view === 'tournament' && tourneyFilter !== 'all')
+    if (filterActive) {
+      return '<section class="card"><p>当前筛选下暂无队伍，换个来源、赛制或类型试试。</p></section>'
+    }
+    return '<section class="card"><p>暂无符合条件的队伍。</p></section>'
+  }
+
+  /** 只同步工具栏状态（v1.3.2）：筛选/排序/收藏点按后只改芯片高亮、
+   * 计数与“换一批”显隐，不重建整个工具栏——搜索框不丢焦点，也不重复建 DOM。
+   * 计数只按视图口径算（见 viewFormatCounts 等），筛选变了也不动。 */
+  const syncToolbar = () => {
+    const fc = viewFormatCounts()
+    const tc = tourneyCounts()
+    const teamsViewCount = allTeams.filter((t) => !isTournamentTeam(t)).length
+    const setCount = (key: string, value: number) => {
+      const span = el.querySelector(`[data-count="${key}"]`)
+      if (span) span.textContent = String(value)
+    }
+    setCount('view-teams', teamsViewCount)
+    setCount('view-tournament', allTeams.length - teamsViewCount)
+    setCount('format-all', fc.all)
+    setCount('format-double', fc.double)
+    setCount('format-single', fc.single)
+    setCount('tourney-all', tc.all)
+    setCount('tourney-tourney', tc.tourney)
+    setCount('tourney-ladder', tc.ladder)
+    setCount('premium', viewPremiumCount())
+    setCount('favorites', viewFavoritesCount())
+    const sortKeyNow = currentSortKey()
+    el.querySelectorAll<HTMLElement>('[data-view]').forEach((b) => {
+      b.classList.toggle('active', b.dataset.view === view)
+    })
+    el.querySelectorAll<HTMLElement>('[data-format]').forEach((b) => {
+      b.classList.toggle('active', b.dataset.format === formatFilter)
+    })
+    el.querySelectorAll<HTMLElement>('[data-source]').forEach((b) => {
+      b.classList.toggle('active', b.dataset.source === sourceFilter)
+    })
+    el.querySelectorAll<HTMLElement>('[data-pick]').forEach((b) => {
+      b.classList.toggle('active', b.dataset.pick === pickFilter)
+    })
+    el.querySelectorAll<HTMLElement>('[data-sort]').forEach((b) => {
+      b.classList.toggle('active', b.dataset.sort === sortKeyNow)
+    })
+    el.querySelectorAll<HTMLElement>('[data-tourney]').forEach((b) => {
+      b.classList.toggle('active', b.dataset.tourney === tourneyFilter)
+    })
+    const reshuffle = el.querySelector<HTMLElement>('[data-reshuffle]')
+    if (reshuffle) reshuffle.hidden = pickFilter !== 'daily'
+  }
+
   const render = () => {
-    const counts = computeCounts()
     const updated = updatedText()
-    const base = allTeams.filter(matchesBase)
-    const premiumCount = base.filter(isPremium).length
-    const baseFiltered = base.filter(matchesPick)
-    const doubleCount = baseFiltered.filter((t) => t.format === 'double').length
-    const singleCount = baseFiltered.filter((t) => t.format === 'single').length
+    const fc = viewFormatCounts()
+    const tc = tourneyCounts()
+    const premCount = viewPremiumCount()
+    const favCount = viewFavoritesCount()
+    const teamsViewCount = allTeams.filter((t) => !isTournamentTeam(t)).length
+    const tourneyViewCount = allTeams.length - teamsViewCount
     const { filtered, effSort, champId } = prepareList()
     el.innerHTML = `
       <section class="card teams-toolbar">
+        <div class="teams-segmented teams-segmented--2col" role="group" aria-label="队伍视图">
+          <button type="button" class="filter-chip ${view === 'teams' ? 'active' : ''}" data-view="teams">队伍<span class="teams-count" data-count="view-teams">${teamsViewCount}</span></button>
+          <button type="button" class="filter-chip ${view === 'tournament' ? 'active' : ''}" data-view="tournament">赛事<span class="teams-count" data-count="view-tournament">${tourneyViewCount}</span></button>
+        </div>
         <div class="teams-segmented" role="group" aria-label="赛制">
           ${(['all', 'double', 'single'] as FormatFilter[])
             .map(
               (f) =>
                 `<button type="button" class="filter-chip ${formatFilter === f ? 'active' : ''}" data-format="${f}">${
                   f === 'all' ? '全部对战' : f === 'double' ? '双打' : '单打'
-                }<span class="teams-count">${f === 'all' ? baseFiltered.length : f === 'double' ? doubleCount : singleCount}</span></button>`,
+                }<span class="teams-count" data-count="format-${f}">${f === 'all' ? fc.all : f === 'double' ? fc.double : fc.single}</span></button>`,
             )
             .join('')}
         </div>
         <div class="teams-toolbar-row">
-          <input type="search" class="teams-search" placeholder="搜宝可梦 / 道具 / 招式" value="${escapeHtml(query)}" aria-label="搜索队伍" />
+          <input type="search" class="teams-search" placeholder="${view === 'tournament' ? '搜宝可梦 / 赛事名 / 选手' : '搜宝可梦 / 道具 / 招式'}" value="${escapeHtml(query)}" aria-label="搜索队伍" />
           <button type="button" class="teams-refresh" data-refresh>↻ 刷新</button>
         </div>
         <div class="teams-filters">
-          <div class="filter-group" role="group" aria-label="数据来源筛选">
+          ${
+            view === 'teams'
+              ? `<div class="filter-group" role="group" aria-label="数据来源筛选">
             ${SOURCE_FILTERS.map(
               (s) =>
                 `<button type="button" class="filter-chip ${sourceFilter === s.key ? 'active' : ''}" data-source="${s.key}">${s.label}</button>`,
             ).join('')}
-            <button type="button" class="filter-chip fav ${sourceFilter === 'favorites' ? 'active' : ''}" data-source="favorites" aria-label="只看收藏的队伍">★ 收藏<span class="teams-count">${counts.get('favorites') ?? 0}</span></button>
-            <button type="button" class="filter-chip ${pickFilter === 'premium' ? 'active' : ''}" data-pick="premium" aria-label="只看精品队伍">精品<span class="teams-count">${premiumCount}</span></button>
+            <button type="button" class="filter-chip fav ${sourceFilter === 'favorites' ? 'active' : ''}" data-source="favorites" aria-label="只看收藏的队伍">★ 收藏<span class="teams-count" data-count="favorites">${favCount}</span></button>
+            <button type="button" class="filter-chip ${pickFilter === 'premium' ? 'active' : ''}" data-pick="premium" aria-label="只看精品队伍">精品<span class="teams-count" data-count="premium">${premCount}</span></button>
             <button type="button" class="filter-chip ${pickFilter === 'daily' ? 'active' : ''}" data-pick="daily" aria-label="只看今日推荐队伍，${dailyDateLabel(dateKey)}">今日推荐</button>
             <span class="teams-daily-date">${dailyDateLabel(dateKey)}</span>
-            ${pickFilter === 'daily' ? '<button type="button" class="teams-reshuffle" data-reshuffle aria-label="换一批今日推荐队伍">↻ 换一批</button>' : ''}
+            <button type="button" class="teams-reshuffle" data-reshuffle aria-label="换一批今日推荐队伍" ${pickFilter === 'daily' ? '' : 'hidden'}>↻ 换一批</button>
           </div>
           <div class="filter-group" role="group" aria-label="排序">
             ${SORT_OPTIONS.map(
               (s) =>
                 `<button type="button" class="filter-chip ${effSort === s.key ? 'active' : ''}" data-sort="${s.key}">${s.label}</button>`,
             ).join('')}
+          </div>`
+              : `<div class="filter-group" role="group" aria-label="赛事类型筛选">
+            ${TOURNEY_FILTERS.map(
+              (s) =>
+                `<button type="button" class="filter-chip ${tourneyFilter === s.key ? 'active' : ''}" data-tourney="${s.key}">${s.label}<span class="teams-count" data-count="tourney-${s.key}">${tc[s.key]}</span></button>`,
+            ).join('')}
+            <button type="button" class="filter-chip fav ${sourceFilter === 'favorites' ? 'active' : ''}" data-source="favorites" aria-label="只看收藏的队伍">★ 收藏<span class="teams-count" data-count="favorites">${favCount}</span></button>
           </div>
+          <div class="filter-group" role="group" aria-label="排序">
+            ${TOURNEY_SORT_OPTIONS.map(
+              (s) =>
+                `<button type="button" class="filter-chip ${tourneySort === s.key ? 'active' : ''}" data-sort="${s.key}">${s.label}</button>`,
+            ).join('')}
+          </div>`
+          }
         </div>
         <button type="button" class="teams-upload"><span class="teams-upload-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4"/><path d="M12 4L7 9"/><path d="M12 4l5 5"/><path d="M4 20h16"/></svg></span><span class="teams-upload-text"><span class="teams-upload-title">上传我的队伍</span><span class="teams-upload-sub">逐只填写或粘贴配置，公开发布</span></span><svg class="teams-upload-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
         ${!seedOk ? '<p class="teams-warn">种子数据加载失败，仅显示玩家上传的队伍。请检查网络后刷新重试。</p>' : ''}
@@ -518,7 +705,7 @@ export function mountTeams(el: HTMLElement): void {
       </section>
       <div class="teams-list">
         ${filtered.length === 0
-          ? '<section class="card"><p>暂无符合条件的队伍。换个关键词或来源试试。</p></section>'
+          ? emptyStateHtml()
           : filtered
               .slice(0, visibleCount)
               .map((t, i) =>
@@ -570,18 +757,42 @@ export function mountTeams(el: HTMLElement): void {
       void loadTeams(true)
     })
 
+    el.querySelectorAll('[data-view]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const next = (btn as HTMLElement).dataset.view as TeamsView
+        if (next === view) return
+        view = next
+        try {
+          localStorage.setItem(VIEW_KEY, view)
+        } catch {
+          /* ignore */
+        }
+        // 切视图时各视图的筛选互不带过去（精品/今日推荐只在主列表生效）。
+        sourceFilter = 'all'
+        pickFilter = 'none'
+        tourneyFilter = 'all'
+        tourneySort = 'default'
+        visibleCount = PAGE_SIZE
+        expandedId = null
+        render()
+      })
+    })
     el.querySelectorAll('[data-format]').forEach((btn) => {
       btn.addEventListener('click', () => {
         formatFilter = (btn as HTMLElement).dataset.format as FormatFilter
         visibleCount = PAGE_SIZE
-        render()
+        syncToolbar()
+        renderListOnly()
       })
     })
     el.querySelectorAll('[data-source]').forEach((btn) => {
       btn.addEventListener('click', () => {
-        sourceFilter = (btn as HTMLElement).dataset.source as SourceFilter
+        const next = (btn as HTMLElement).dataset.source as SourceFilter
+        // 点已选中的来源项取消回全部（v1.3.2）。
+        sourceFilter = sourceFilter === next ? 'all' : next
         visibleCount = PAGE_SIZE
-        render()
+        syncToolbar()
+        renderListOnly()
       })
     })
     el.querySelectorAll('[data-pick]').forEach((btn) => {
@@ -589,19 +800,36 @@ export function mountTeams(el: HTMLElement): void {
         const next = (btn as HTMLElement).dataset.pick as PickFilter
         pickFilter = pickFilter === next ? 'none' : next
         visibleCount = PAGE_SIZE
-        render()
+        syncToolbar()
+        renderListOnly()
+      })
+    })
+    el.querySelectorAll('[data-tourney]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const next = (btn as HTMLElement).dataset.tourney as TourneyFilter
+        // 点已选中的类型取消回全部（与来源项同一规则）。
+        tourneyFilter = tourneyFilter === next ? 'all' : next
+        visibleCount = PAGE_SIZE
+        syncToolbar()
+        renderListOnly()
       })
     })
     el.querySelectorAll('[data-sort]').forEach((btn) => {
       btn.addEventListener('click', () => {
-        sortKey = (btn as HTMLElement).dataset.sort as SortKey
-        try {
-          localStorage.setItem(SORT_KEY, sortKey)
-        } catch {
-          /* ignore */
+        const next = (btn as HTMLElement).dataset.sort as string
+        if (view === 'tournament') {
+          tourneySort = next as TourneySortKey
+        } else {
+          sortKey = next as SortKey
+          try {
+            localStorage.setItem(SORT_KEY, sortKey)
+          } catch {
+            /* ignore */
+          }
         }
         visibleCount = PAGE_SIZE
-        render()
+        syncToolbar()
+        renderListOnly()
       })
     })
     el.querySelector('[data-reshuffle]')?.addEventListener('click', () => {
@@ -613,7 +841,8 @@ export function mountTeams(el: HTMLElement): void {
       }
       dailyCache = null
       visibleCount = PAGE_SIZE
-      render()
+      syncToolbar()
+      renderListOnly()
     })
 
     bindListEvents()
@@ -626,7 +855,7 @@ export function mountTeams(el: HTMLElement): void {
     const { filtered, champId } = prepareList()
     list.innerHTML =
       filtered.length === 0
-        ? '<section class="card"><p>暂无符合条件的队伍。换个关键词或来源试试。</p></section>'
+        ? emptyStateHtml()
         : filtered
             .slice(0, visibleCount)
             .map((t, i) =>
@@ -681,7 +910,9 @@ export function mountTeams(el: HTMLElement): void {
       btn.addEventListener('click', () => {
         const id = (btn as HTMLElement).dataset.fav as string
         favorites = new Set(toggleFavorite(id))
-        render()
+        // 只同步工具栏收藏计数 + 重绘列表，不整页重绘（v1.3.2）。
+        syncToolbar()
+        renderListOnly()
       })
     })
     el.querySelectorAll('[data-copy]').forEach((btn) => {

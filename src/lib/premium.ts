@@ -1,26 +1,37 @@
 /**
  * 精品与每日推荐（规则只写这里和汇报，不写界面上）。
  *
- * 精品规则（与空间统一，2026-12-04 定）：
+ * 精品规则（与空间统一，2026-12-04 定；2026-12-09 补）：
  * 门槛：配置完整——六只齐全，每只都有特性 + 四个招式。
  * 再命中任一战绩信号：
  *   1. MetaPulse 胜率 ≥50% 且对局 ≥50 场
  *   2. poch 赛事名次前三（rank ≤ 3）
- *   3. poch 天梯评分 ≥1900（team.rating；旧种子未带 rating 时该信号不命中，
- *      rating 由同步脚本从 poch 排行榜原始记录里抓，见 scripts/sync-data.mjs）
- *      注：2026-12-04 用户决定没能力点的队伍直接不要，同步脚本会剔除整支；
- *      poch 不公布能力点数，所以它的队伍目前都进不了种子，信号 2、3 暂无命中，
- *      规则本身保留，poch 将来公布能力点数后自动生效。
+ *   3. poch 天梯评分 ≥1900（team.rating；rating 由同步脚本从 poch 排行榜原始记录里抓，见 scripts/sync-data.mjs）
+ *      注：2026-12-09 用户放宽规则后 poch 队已进种子（能力点未公布），信号 2、3 现在会命中；
+ *      但 poch / pikalytics 是无能力点的赛事来源队，不进精品池与每日推荐（见 TOURNAMENT_SOURCES），
+ *      信号本身照常算（premiumSignals 只描述一支队伍打出了什么战绩），池子在 premiumTeams 里按来源排除。
  *   4. pokemonchamp.club 带租借码且标题写明 1800+ 分 / 大师球 / 赛事冠军
  *      （标题含 "1800"、"大师球"、"赛事冠军"，或 "Public Score ≥1800"）
  *   5. PokeFeed 当前规则 M-D
  * （App 里已没有玩家上传，v1.0.4 随服务器去掉；空间那边玩家上传仍不入选。）
  *
+ * 赛事来源队（TOURNAMENT_SOURCES）：poch.ms / Pikalytics 的锦标赛队伍，能力点未公布，
+ * 只进队伍配置页的赛事入口，不进主列表、不进精品池、不进每日推荐。
+ * 以后再有同类来源（无能力点、只赛事/天梯数据）加进 TOURNAMENT_SOURCES 即可，结构不用改。
+ *
  * 每日推荐：每天按日期种子从精品池抽 20 支，同一天所有人同一批，
  * 第二天换一批；「换一批」在当天内用盐值重抽。
  */
 
-import type { Team } from './types'
+import type { Team, TeamSource } from './types'
+
+/** 无能力点的赛事来源队：能力点未公布，只进赛事入口。 */
+export const TOURNAMENT_SOURCES: TeamSource[] = ['poch', 'pikalytics']
+
+/** 是不是赛事来源队（能力点未公布的那类）。 */
+export function isTournamentTeam(team: Team): boolean {
+  return (TOURNAMENT_SOURCES as string[]).includes(team.source)
+}
 
 /** 战绩信号键（仅内部统计与注释用，不展示）。 */
 export type PremiumSignal =
@@ -88,9 +99,11 @@ export function isPremium(team: Team): boolean {
   return premiumSignals(team).length > 0
 }
 
-/** 精品池（保持输入顺序，即 M-D 在前、同规则内从新到旧）。 */
+/** 精品池（保持输入顺序，即 M-D 在前、同规则内从新到旧）。
+ * 赛事来源队（poch / pikalytics）即使命中信号也不进池：它们能力点
+ * 未公布，只在赛事入口里看，绝不混进主列表的精品与每日推荐。 */
 export function premiumTeams(teams: Team[]): Team[] {
-  return teams.filter(isPremium)
+  return teams.filter((t) => !isTournamentTeam(t) && isPremium(t))
 }
 
 /** 各信号命中数与去重后总数（核对用）。 */

@@ -39,7 +39,7 @@ export interface TeamMember {
 
 export type TeamFormat = 'double' | 'single'
 
-export type TeamSource = 'metapulse' | 'poch' | 'pokemonchamp' | 'pokefeed' | 'user'
+export type TeamSource = 'metapulse' | 'poch' | 'pikalytics' | 'pokemonchamp' | 'pokefeed' | 'user'
 
 export interface Team {
   id: string

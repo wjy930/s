@@ -38,6 +38,11 @@
   color: #fff;
 }
 
+/* v1.3.2：视图切换（队伍/赛事）只有两段，与三段的赛制分段共用同一套样式。 */
+.teams-segmented--2col {
+  grid-template-columns: repeat(2, 1fr);
+}
+
 /* 分段控件：半透明实底（v1.1.2 起不用 backdrop-filter：底下是白卡，
  * 磨砂看不出区别还占性能）。 */
 .teams-segmented {
