@@ -491,6 +491,21 @@
   font-weight: 700;
 }
 
+/* v1.3.1：两列并排的字段格——格内改纵向 flex、标签占满剩余高度，
+ * 同一行两格的控件永远底对齐；以后标签再换行也不会把控件顶错位。
+ * 覆盖伤害选项两列（.calc-sides）和编辑器性格/特性两列（.calc-fields-2col）。 */
+.calc-sides .calc-field,
+.calc-fields-2col .calc-field {
+  display: flex;
+  flex-direction: column;
+  margin-top: 0;
+}
+
+.calc-sides .calc-field label,
+.calc-fields-2col .calc-field label {
+  flex: 1;
+}
+
 /* v1.3.0：伤害选项收紧——天气/倍率/等级两列排，不再全宽大框。 */
 .calc-sides .calc-field {
   margin-top: 0;

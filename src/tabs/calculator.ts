@@ -1255,10 +1255,10 @@ export function mountCalculator(el: HTMLElement): void {
             .join('')}
         </div>
       </div>
-      <div class="calc-field"><label>攻击方攻击 / 特攻等级</label>
+      <div class="calc-field"><label>攻击方等级</label>
         <select id="dmgAtkStage">${stageOptions()}</select>
       </div>
-      <div class="calc-field"><label>防守方防御 / 特防等级</label>
+      <div class="calc-field"><label>防守方等级</label>
         <select id="dmgDefStage">${stageOptions()}</select>
       </div>
     </div>
