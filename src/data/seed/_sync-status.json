@@ -1,24 +1,24 @@
 {
-  "generatedAt": "2026-12-08T06:18:14.966Z",
+  "generatedAt": "2026-12-09T03:58:31.939Z",
   "season": "M9",
   "regulation": "M-D",
   "status": "partial",
   "sources": {
     "metapulse": {
-      "teams": 18,
+      "teams": 19,
       "failures": []
     },
     "poch": {
-      "teams": 388,
-      "rawEntries": 617,
+      "teams": 315,
+      "rawEntries": 526,
       "deduped": 4,
-      "rosterOnlySkipped": 225,
+      "rosterOnlySkipped": 207,
       "failures": []
     },
     "pokemonchamp": {
-      "teams": 289,
+      "teams": 287,
       "pages": 13,
-      "ids": 304,
+      "ids": 302,
       "failures": [
         "16：赛制未公布（站内标注待核验），跳过",
         "14：赛制未公布（站内标注待核验），跳过",
@@ -26,21 +26,21 @@
         "13：赛制未公布（站内标注待核验），跳过",
         "11：赛制未公布（站内标注待核验），跳过",
         "10：赛制未公布（站内标注待核验），跳过",
-        "8：赛制未公布（站内标注待核验），跳过",
         "9：赛制未公布（站内标注待核验），跳过",
-        "5：赛制未公布（站内标注待核验），跳过",
+        "8：赛制未公布（站内标注待核验），跳过",
         "7：赛制未公布（站内标注待核验），跳过",
+        "5：赛制未公布（站内标注待核验），跳过",
         "6：赛制未公布（站内标注待核验），跳过",
         "4：赛制未公布（站内标注待核验），跳过",
-        "3：赛制未公布（站内标注待核验），跳过",
         "2：赛制未公布（站内标注待核验），跳过",
-        "1：赛制未公布（站内标注待核验），跳过"
+        "1：赛制未公布（站内标注待核验），跳过",
+        "3：赛制未公布（站内标注待核验），跳过"
       ]
     },
     "pokefeed": {
-      "teams": 333,
+      "teams": 336,
       "byRegulation": {
-        "M-D": 36,
+        "M-D": 39,
         "M-C": 208,
         "M-B": 89
       },
@@ -48,16 +48,16 @@
     }
   },
   "deduped": {
-    "mergedRaw": 1028,
+    "mergedRaw": 957,
     "byRentalCode": 3,
-    "byConfig": 8
+    "byConfig": 7
   },
   "droppedNoPoints": {
-    "total": 483,
+    "total": 398,
     "bySource": {
-      "poch": 385,
-      "pokemonchamp": 50,
-      "pokefeed": 48
+      "poch": 313,
+      "pokemonchamp": 36,
+      "pokefeed": 49
     }
   },
   "droppedIllegal": {
@@ -65,16 +65,16 @@
     "bySource": {}
   },
   "ordering": "regulation desc, updatedAt desc",
-  "totalTeams": 534,
+  "totalTeams": 549,
   "rankedNames": 288,
   "invalidPointsMembers": {
     "metapulse": 0,
     "poch": 0,
-    "pokemonchamp": 162,
+    "pokemonchamp": 75,
     "pokefeed": null
   },
   "zhUnmapped": {
-    "count": 33,
+    "count": 37,
     "sample": [
       "Ace",
       "Baxcaliburite",
@@ -85,6 +85,7 @@
       "Dragalgeite",
       "Dragonite Mega Stone",
       "Drain",
+      "Falinks Mega Stone",
       "Feraligatrite",
       "Find a Partner",
       "Flabébéite",
@@ -93,7 +94,9 @@
       "Iron Treads",
       "Leek",
       "Malic Acid",
+      "Mega Phalanx",
       "Nectar of the Gods",
+      "None",
       "Omni-Transform",
       "Postpone",
       "Raichu Mega StoneX",
@@ -102,6 +105,7 @@
       "Revival Prayer",
       "Rumination",
       "Sableyeite",
+      "Scolipedeite",
       "Seclusion",
       "Secret Sword: Thousand Waves",
       "Soul Charge",

@@ -1,9 +1,11 @@
 {
-  "generatedAt": "2026-12-08T06:21:26.200Z",
-  "resolved": 282,
-  "total": 282,
-  "missing": [],
-  "champions": 273,
+  "generatedAt": "2026-12-09T04:03:33.069Z",
+  "resolved": 283,
+  "total": 284,
+  "missing": [
+    "Phalanx|超级进化"
+  ],
+  "champions": 274,
   "artworkFallbackCount": 9,
   "pixelFallback": 0,
   "usageResolved": 288,
@@ -12,8 +14,8 @@
   "artworkFallback": [
     "Garchomp|超级进化Z",
     "Tatsugiri Stretchy|超级进化",
-    "Maushold|",
     "Lucario|超级进化Z",
+    "Maushold|",
     "Pawmot|",
     "Tauros Paldea Aqua|",
     "Absol|超级进化Z",
