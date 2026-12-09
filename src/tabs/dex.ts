@@ -25,10 +25,12 @@ import {
   getGenerations,
   getMoveDetail,
   getPokemonDetail,
+  itemSpriteUrl,
   loadSeedAbilityDetails,
   loadSeedBalls,
   loadSeedEggGroups,
   loadSeedGameDexes,
+  loadSeedItemDetails,
   loadSeedMoveDetails,
   megaShortLabel,
   preloadImage,
@@ -47,6 +49,7 @@ import {
   type SeedBallDetail,
   type SeedEggGroup,
   type SeedGameDex,
+  type SeedItemDetail,
   type SeedMoveDetail,
   type SpeciesListItem,
 } from '../lib/pokeapi'
@@ -75,6 +78,27 @@ import {
  * 占位滚回视野时重新尝试原画。网格坚持用官方原画，像素图只做兜底。
  */
 installDexImgFallbacks()
+
+/**
+ * 道具图鉴图标回落（v1.2.8，与 dex-images.ts 的网格回落同路，但道具图
+ * 只有两级：本地 27 张 → PokeAPI 远程图 → 藏掉只留文字，绝不破图）。
+ * 供 img 内联 onerror 调用（window.__itemIconFallback）。
+ */
+function itemIconFallback(img: HTMLImageElement): void {
+  if (img.dataset.stage === '1') {
+    img.style.display = 'none'
+    return
+  }
+  img.dataset.stage = '1'
+  const remote = img.dataset.remote
+  if (remote) {
+    img.src = remote
+    return
+  }
+  img.style.display = 'none'
+}
+;(window as unknown as { __itemIconFallback?: (img: HTMLImageElement) => void }).__itemIconFallback =
+  itemIconFallback
 
 /**
  * 属性徽标：统一用参考图样式的圆角药丸（typePillHtml，reference-data.ts），
@@ -163,6 +187,37 @@ function abilityDetailCardHtml(a: AbilityDetail, owners?: SeedAbilityOwner[]): s
           ? `<div class="dex-owners"><h4>拥有该特性的宝可梦</h4>${owners.length ? owners.map((o) => `<button type="button" class="dex-owner" data-species="${esc(o.species)}">${esc(o.zh ?? o.species)}${o.hidden ? ' <span class="dex-owner-hidden">梦特</span>' : ''}</button>`).join('') : '<p class="dex-note">暂无宝可梦拥有该特性。</p>'}</div>`
           : ''
       }
+      <div class="dex-detail-close-row"><button type="button" class="secondary dex-detail-close">关闭</button></div>
+    </div>`
+}
+
+/** 道具详情卡（道具图鉴行内展开）：中文说明（PokeAPI 中文 flavor）优先，
+ * 效果只有英文原文时标注、不翻译、不编造；两项都没有时只写“暂无说明”。 */
+const ITEM_GROUP_LABEL: Record<SeedItemDetail['group'], string> = {
+  held: '携带道具',
+  evolution: '进化道具',
+  berry: '树果',
+  medicine: '恢复药品',
+  machine: '招式学习',
+  other: '贵重物品和剧情道具',
+}
+
+function itemDetailCardHtml(slug: string, it: SeedItemDetail): string {
+  return `
+    <div class="dex-move-detail">
+      <span class="dex-item-head">
+        <img class="dex-item-icon" src="${itemSpriteUrl(slug)}" data-remote="${esc(it.sprite)}" alt="" loading="lazy" decoding="async" onerror="window.__itemIconFallback(this)">
+        <strong>${esc(it.zh ?? it.en)}</strong> ${it.zh ? `(${esc(it.en)})` : ''}
+        ${it.champions ? '<span class="dex-champ-badge">宝冠军可带</span>' : ''}
+      </span>
+      <br>分组：${ITEM_GROUP_LABEL[it.group]}${it.categoryZh !== ITEM_GROUP_LABEL[it.group] ? ` · 分类：${esc(it.categoryZh)}` : ''}
+      ${it.flavor ? `<p style="margin:8px 0 0">${esc(it.flavor)}</p>` : ''}
+      ${
+        it.effect
+          ? `<p style="margin:8px 0 0">${esc(it.effect)}</p><p class="dex-note" style="margin:4px 0 0">效果暂无中文，显示英文原文。</p>`
+          : ''
+      }
+      ${!it.flavor && !it.effect ? '<p style="margin:8px 0 0">暂无说明。</p>' : ''}
       <div class="dex-detail-close-row"><button type="button" class="secondary dex-detail-close">关闭</button></div>
     </div>`
 }
@@ -269,6 +324,7 @@ export function mountDex(el: HTMLElement): void {
         <button type="button" data-dex-mode="species" class="active">宝可梦</button>
         <button type="button" data-dex-mode="move">招式</button>
         <button type="button" data-dex-mode="ability">特性</button>
+        <button type="button" data-dex-mode="item">道具</button>
         <button type="button" data-dex-mode="ball">精灵球</button>
         <button type="button" data-dex-mode="egg">蛋群</button>
       </div>
@@ -314,6 +370,18 @@ export function mountDex(el: HTMLElement): void {
         </div>
       </section>
       <div id="dexAbilityList" style="margin-top:12px"></div>
+    </div>
+    <div id="dexItemPane" hidden>
+      <section class="card">
+        <div class="dex-search-row">
+          <div class="dex-search-wrap">
+            <input id="dexItemSearch" type="search" autocomplete="off" placeholder="搜索道具" aria-label="搜索道具">
+          </div>
+        </div>
+        <div class="dex-filter-row" id="dexItemGroupFilter"></div>
+        <div class="dex-filter-row" id="dexItemChampFilter"></div>
+      </section>
+      <div id="dexItemList" style="margin-top:12px"></div>
     </div>
     <div id="dexBallPane" hidden>
       <section class="card">
@@ -1258,10 +1326,11 @@ export function mountDex(el: HTMLElement): void {
 
   /* ---------------- 招式图鉴 / 特性图鉴 / 精灵球图鉴 / 蛋群图鉴（v1.0.13 / v1.1.3） ---------------- */
 
-  type DexSubMode = 'species' | 'move' | 'ability' | 'ball' | 'egg'
+  type DexSubMode = 'species' | 'move' | 'ability' | 'item' | 'ball' | 'egg'
   let dexMode: DexSubMode = 'species'
   let moveDexData: Array<[string, SeedMoveDetail]> | null = null
   let abilityDexData: Array<[string, SeedAbilityDetail]> | null = null
+  let itemDexData: Array<[string, SeedItemDetail]> | null = null
   let moveQuery = ''
   let moveTypeFilter: string | null = null
   let moveCatFilter: string | null = null
@@ -1272,6 +1341,12 @@ export function mountDex(el: HTMLElement): void {
   let abilityVisible = 60
   let selectedDexMove: string | null = null
   let selectedDexAbility: string | null = null
+  /** 道具图鉴（v1.2.8）：六组主分组 + “只看宝冠军可带”跨组筛选。 */
+  let itemQuery = ''
+  let itemGroupFilter: SeedItemDetail['group'] | null = null
+  let itemChampOnly = false
+  let itemVisible = 60
+  let selectedDexItem: string | null = null
   /** 精灵球图鉴（种子，38 只）。 */
   let ballData: SeedBallDetail[] | null = null
   let ballQuery = ''
@@ -1292,15 +1367,18 @@ export function mountDex(el: HTMLElement): void {
 
   const movePane = el.querySelector('#dexMovePane') as HTMLElement
   const abilityPane = el.querySelector('#dexAbilityPane') as HTMLElement
+  const itemPane = el.querySelector('#dexItemPane') as HTMLElement
   const ballPane = el.querySelector('#dexBallPane') as HTMLElement
   const eggPane = el.querySelector('#dexEggPane') as HTMLElement
   const speciesHead = el.querySelector('#dexSpeciesHead') as HTMLElement
   const moveSearchInput = el.querySelector('#dexMoveSearch') as HTMLInputElement
   const abilitySearchInput = el.querySelector('#dexAbilitySearch') as HTMLInputElement
+  const itemSearchInput = el.querySelector('#dexItemSearch') as HTMLInputElement
   const ballSearchInput = el.querySelector('#dexBallSearch') as HTMLInputElement
   const eggSearchInput = el.querySelector('#dexEggSearch') as HTMLInputElement
   const moveListEl = el.querySelector('#dexMoveList') as HTMLElement
   const abilityListEl = el.querySelector('#dexAbilityList') as HTMLElement
+  const itemListEl = el.querySelector('#dexItemList') as HTMLElement
   const ballListEl = el.querySelector('#dexBallList') as HTMLElement
   const eggListEl = el.querySelector('#dexEggList') as HTMLElement
 
@@ -1313,6 +1391,7 @@ export function mountDex(el: HTMLElement): void {
     body.hidden = mode !== 'species'
     movePane.hidden = mode !== 'move'
     abilityPane.hidden = mode !== 'ability'
+    itemPane.hidden = mode !== 'item'
     ballPane.hidden = mode !== 'ball'
     eggPane.hidden = mode !== 'egg'
     if (mode === 'species') {
@@ -1331,6 +1410,7 @@ export function mountDex(el: HTMLElement): void {
     }
     if (mode === 'move') void renderMoveDex()
     if (mode === 'ability') void renderAbilityDex()
+    if (mode === 'item') void renderItemDex()
     if (mode === 'ball') void renderBallDex()
     if (mode === 'egg') void renderEggDex()
   }
@@ -1580,6 +1660,142 @@ export function mountDex(el: HTMLElement): void {
     abilityVisible = 60
     selectedDexAbility = null
     void renderAbilityDex()
+  })
+
+  /* ---------------- 道具图鉴（v1.2.8） ---------------- */
+
+  const ITEM_GROUP_ORDER: Array<SeedItemDetail['group']> = [
+    'held',
+    'evolution',
+    'berry',
+    'medicine',
+    'machine',
+    'other',
+  ]
+
+  function filteredItems(): Array<[string, SeedItemDetail]> {
+    const q = itemQuery.trim().toLowerCase()
+    return (itemDexData ?? []).filter(([slug, it]) => {
+      if (itemGroupFilter && it.group !== itemGroupFilter) return false
+      if (itemChampOnly && !it.champions) return false
+      if (!q) return true
+      return bestNameTier(q, it.zh ?? undefined, it.en, it.pinyin ?? undefined) >= 0
+    })
+  }
+
+  function itemIconHtml(slug: string, it: SeedItemDetail): string {
+    return `<img class="dex-item-icon" src="${itemSpriteUrl(slug)}" data-remote="${esc(it.sprite)}" alt="" loading="lazy" decoding="async" onerror="window.__itemIconFallback(this)">`
+  }
+
+  async function renderItemDex(): Promise<void> {
+    if (!itemDexData) {
+      itemListEl.innerHTML = '<div class="dex-loading">正在加载道具列表…</div>'
+      const table = await loadSeedItemDetails()
+      itemDexData = Object.entries(table)
+      // 分组筛选只建一次：全部 + 六组（带数量）。
+      const groupFilter = el.querySelector('#dexItemGroupFilter') as HTMLElement
+      const groupCounts = new Map<SeedItemDetail['group'], number>()
+      let champCount = 0
+      for (const [, it] of itemDexData) {
+        groupCounts.set(it.group, (groupCounts.get(it.group) ?? 0) + 1)
+        if (it.champions) champCount++
+      }
+      groupFilter.innerHTML =
+        `<button type="button" class="dex-filter-chip active" data-group="">全部（${itemDexData.length}）</button>` +
+        ITEM_GROUP_ORDER.map(
+          (g) =>
+            `<button type="button" class="dex-filter-chip" data-group="${g}">${ITEM_GROUP_LABEL[g]}（${groupCounts.get(g) ?? 0}）</button>`,
+        ).join('')
+      groupFilter.querySelectorAll<HTMLButtonElement>('[data-group]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          itemGroupFilter = (btn.dataset.group as SeedItemDetail['group']) || null
+          itemVisible = 60
+          selectedDexItem = null
+          groupFilter.querySelectorAll('.dex-filter-chip').forEach((c) => c.classList.toggle('active', c === btn))
+          void renderItemDex()
+        })
+      })
+      // “只看宝冠军可带”开关（v1.2.8）：跨六组筛选，再点恢复全部。
+      const champFilter = el.querySelector('#dexItemChampFilter') as HTMLElement
+      champFilter.innerHTML = `<button type="button" class="dex-filter-chip" data-champ="1">只看宝冠军可带（${champCount}）</button>`
+      champFilter.querySelector<HTMLButtonElement>('[data-champ]')?.addEventListener('click', (e) => {
+        itemChampOnly = !itemChampOnly
+        itemVisible = 60
+        selectedDexItem = null
+        ;(e.currentTarget as HTMLElement).classList.toggle('active', itemChampOnly)
+        void renderItemDex()
+      })
+    }
+    const list = filteredItems()
+    const shown = list.slice(0, itemVisible)
+    if (list.length === 0) {
+      itemListEl.innerHTML = '<p class="dex-note">没有匹配的道具，换个关键词或筛选试试。</p>'
+      return
+    }
+    itemListEl.innerHTML =
+      shown
+        .map(
+          ([slug, it]) => `
+        <button type="button" class="dex-dex-row" data-item="${esc(slug)}">
+          <span class="dex-item-head">${itemIconHtml(slug, it)}<span class="dex-dex-name">${esc(it.zh ?? it.en)}<span class="dex-dex-en">${esc(it.en)}</span></span>${it.champions ? '<span class="dex-champ-badge">宝冠军可带</span>' : ''}</span>
+          <span class="dex-dex-meta"><span class="dex-dex-tag">${ITEM_GROUP_LABEL[it.group]}</span>${it.categoryZh !== ITEM_GROUP_LABEL[it.group] ? `<span class="dex-dex-tag">${esc(it.categoryZh)}</span>` : ''}</span>
+        </button>`,
+        )
+        .join('') +
+      (list.length > itemVisible
+        ? `<button type="button" class="dex-more" id="dexItemMore">显示更多（还剩 ${list.length - itemVisible} 条）</button>`
+        : '')
+    itemListEl.querySelectorAll<HTMLButtonElement>('[data-item]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        // 点一行后搜索框显示该道具的完整中文名。
+        const it = itemDexData?.find(([s]) => s === btn.dataset.item)?.[1]
+        if (it) {
+          itemSearchInput.value = it.zh ?? it.en
+          itemQuery = itemSearchInput.value
+        }
+        void showDexItemDetail(btn.dataset.item ?? '')
+      })
+    })
+    itemListEl.querySelector('#dexItemMore')?.addEventListener('click', () => {
+      itemVisible += 60
+      void renderItemDex()
+    })
+  }
+
+  /** 道具图鉴行内展开：详情卡贴在被点的道具行正下方（与招式/特性图鉴同一规则）。 */
+  async function showDexItemDetail(slug: string): Promise<void> {
+    const existing = itemListEl.querySelector('#dexItemDexDetail') as HTMLElement | null
+    if (selectedDexItem === slug && existing) {
+      selectedDexItem = null
+      existing.remove()
+      return
+    }
+    selectedDexItem = slug
+    const row = itemListEl.querySelector<HTMLButtonElement>(`[data-item="${CSS.escape(slug)}"]`)
+    let box = existing
+    if (!box) {
+      box = document.createElement('div')
+      box.id = 'dexItemDexDetail'
+    }
+    box.innerHTML = '<div class="dex-move-detail">正在加载道具详情…</div>'
+    row?.after(box)
+    const table = await loadSeedItemDetails()
+    const it = table[slug]
+    if (selectedDexItem !== slug || !box.isConnected) return
+    if (!it) {
+      box.innerHTML = '<div class="dex-move-detail dex-error">道具详情加载失败：种子表里没有这条。</div>'
+      return
+    }
+    box.innerHTML = itemDetailCardHtml(slug, it)
+    box.querySelector('.dex-detail-close')?.addEventListener('click', () => void showDexItemDetail(slug))
+    box.scrollIntoView({ behavior: 'smooth', block: 'center' })
+  }
+
+  bindComposingSearch(itemSearchInput, (q) => {
+    itemQuery = q
+    itemVisible = 60
+    selectedDexItem = null
+    void renderItemDex()
   })
 
   /* ---------------- 精灵球图鉴（v1.1.3） ---------------- */

@@ -16,6 +16,7 @@ import dexSpritesUrl from '../data/seed/dex-sprites.json?url'
 import speciesSeedUrl from '../data/seed/species.json?url'
 import moveDetailsUrl from '../data/seed/move-details.json?url'
 import abilityDetailsUrl from '../data/seed/ability-details.json?url'
+import itemDetailsUrl from '../data/seed/item-details.json?url'
 import ballDetailsUrl from '../data/seed/ball-details.json?url'
 import eggGroupsUrl from '../data/seed/egg-groups.json?url'
 import gameDexesUrl from '../data/seed/game-dexes.json?url'
@@ -2171,6 +2172,59 @@ export function loadSeedBalls(): Promise<SeedBallDetail[]> {
     })()
   }
   return seedBallsPromise
+}
+
+/* ------------------------------------------------------------------ */
+/* 内置全量道具详情种子表（v1.2.8，与招式/特性种子同路）                  */
+/* ------------------------------------------------------------------ */
+
+/**
+ * 道具图鉴种子条目（scripts/gen-item-details.mjs 生成，2184 条）。
+ * group：六组主分组 held / evolution / berry / medicine / machine / other；
+ * champions：宝冠军可携带（Serebii 宝冠军道具页核对，173 个，跨组标记）；
+ * flavor：PokeAPI 中文 flavor（zh-hans，无则 null，不翻译、不编造）；
+ * effect：PokeAPI 英文 short effect（effect 只有英文，effectLang 'en'）。
+ * 精灵球三类不收（精灵球图鉴已有了）。
+ */
+export interface SeedItemDetail {
+  zh?: string | null
+  en: string
+  id: number | null
+  category: string
+  categoryZh: string
+  group: 'held' | 'evolution' | 'berry' | 'medicine' | 'machine' | 'other'
+  champions: boolean
+  flavor?: string | null
+  effect?: string | null
+  effectLang?: string | null
+  pinyin?: string | null
+  sprite: string
+}
+
+let seedItemDetails: Record<string, SeedItemDetail> | null = null
+let seedItemDetailsPromise: Promise<Record<string, SeedItemDetail>> | null = null
+
+/** 加载内置全量道具详情表（2184 条，单例；失败返回空对象）。 */
+export function loadSeedItemDetails(): Promise<Record<string, SeedItemDetail>> {
+  if (!seedItemDetailsPromise) {
+    seedItemDetailsPromise = (async () => {
+      try {
+        const res = await fetch(itemDetailsUrl)
+        if (!res.ok) return {}
+        const json = (await res.json()) as Record<string, SeedItemDetail>
+        seedItemDetails = json
+        return json
+      } catch {
+        return {}
+      }
+    })()
+  }
+  return seedItemDetailsPromise
+}
+
+/** 同步取已加载的种子道具详情（未加载返回 undefined；先调 loadSeedItemDetails）。 */
+export function getSeedItemDetail(slug: string): SeedItemDetail | undefined {
+  return seedItemDetails?.[toSlug(slug)]
 }
 
 export interface SeedEggMember {
