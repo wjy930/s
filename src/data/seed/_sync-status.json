@@ -1,11 +1,11 @@
 {
-  "generatedAt": "2026-12-09T03:58:31.939Z",
+  "generatedAt": "2026-12-09T08:18:49.836Z",
   "season": "M9",
   "regulation": "M-D",
   "status": "partial",
   "sources": {
     "metapulse": {
-      "teams": 19,
+      "teams": 4,
       "failures": []
     },
     "poch": {
@@ -61,11 +61,13 @@
     }
   },
   "droppedIllegal": {
-    "total": 0,
-    "bySource": {}
+    "total": 15,
+    "bySource": {
+      "metapulse": 15
+    }
   },
   "ordering": "regulation desc, updatedAt desc",
-  "totalTeams": 549,
+  "totalTeams": 534,
   "rankedNames": 288,
   "invalidPointsMembers": {
     "metapulse": 0,
