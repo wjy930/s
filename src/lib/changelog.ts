@@ -12,6 +12,15 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.3.6',
+    notes: [
+      '修卡顿：图片加载与预取优化，桌面和手机都顺了',
+      '租借码手机端回卡片头，队员携带物图标往左挪了点',
+      '速度线自动填配置，还加了 M-D 速查表',
+      '桌面端宽屏布局，配信名修正，双打默认不开',
+    ],
+  },
+  {
     version: '1.3.5',
     notes: [
       '队伍配置页租借码收进卡片头，队员立绘上多了携带物小图标',

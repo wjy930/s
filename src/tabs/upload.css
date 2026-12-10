@@ -346,3 +346,20 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* ---------- v1.3.6：桌面端上传表单多列 ----------
+ * 只在 ≥1024px 生效：队员字段 2 列 → 3 列，能力点数 2 列 → 3 列，
+ * 招式 2 列 → 4 列一排。 */
+@media (min-width: 1024px) {
+  .upload-grid {
+    grid-template-columns: repeat(3, 1fr);
+  }
+
+  .upload-points-grid {
+    grid-template-columns: repeat(3, 1fr);
+  }
+
+  .upload-moves-grid {
+    grid-template-columns: repeat(4, 1fr);
+  }
+}

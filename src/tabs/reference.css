@@ -335,3 +335,24 @@
   /* v1.2.9：道具图标换 Serebii 40×40，平滑渲染。 */
   image-rendering: auto;
 }
+
+/* ---------- v1.3.6：桌面端常用资料 ----------
+ * 只在 ≥1024px 生效。容器加宽后相克矩阵本身已占满 1088px（每格约
+ * 55px）；这里只把矩阵字号与行高略放大、汇总组与表格松一点。 */
+@media (min-width: 1024px) {
+  .ref-type-chart {
+    font-size: 11px;
+  }
+
+  .ref-type-cell {
+    min-height: 24px;
+  }
+
+  .ref-type-summary {
+    gap: 16px;
+  }
+
+  .ref-table {
+    font-size: 15px;
+  }
+}

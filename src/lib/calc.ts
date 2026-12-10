@@ -225,6 +225,40 @@ export function speedLineTable(
 }
 
 /* ------------------------------------------------------------------ */
+/* 速度线速查表（v1.3.6，M-D）                                           */
+/* ------------------------------------------------------------------ */
+
+/** 50 级速度三档（M-D 速度线速查表用）：0努力 / 满速（加速性格 + 32 点）/
+ * 极速（满速 × 讲究围巾 1.5）。整数运算：floor((种族值+52) × 1.1) 与
+ * floor(满速 × 1.5)，不直接乘 1.1 / 1.5，避免浮点尾差。 */
+export function speedTiers(baseSpe: number): { zero: number; full: number; scarf: number } {
+  const zero = baseSpe + 20
+  const full = Math.floor(((baseSpe + 52) * 11) / 10)
+  const scarf = Math.floor((full * 3) / 2)
+  return { zero, full, scarf }
+}
+
+/** 速查表速度段（按满速分段，段内再按满速排）；只渲染有宝可梦的段。 */
+export const SPEED_TIER_BANDS: ReadonlyArray<{ min: number; label: string }> = [
+  { min: 200, label: '200+' },
+  { min: 180, label: '180–199' },
+  { min: 160, label: '160–179' },
+  { min: 140, label: '140–159' },
+  { min: 120, label: '120–139' },
+  { min: 100, label: '100–119' },
+  { min: 80, label: '80–99' },
+  { min: 0, label: '79 及以下' },
+]
+
+/** 满速所属的速度段。 */
+export function speedTierBand(full: number): { min: number; label: string } {
+  return (
+    SPEED_TIER_BANDS.find((b) => full >= b.min) ??
+    SPEED_TIER_BANDS[SPEED_TIER_BANDS.length - 1]
+  )
+}
+
+/* ------------------------------------------------------------------ */
 /* 打击联防盲点                                                          */
 /* ------------------------------------------------------------------ */
 

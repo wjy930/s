@@ -14,7 +14,13 @@
  * 3000 条（public/sw.js），不会把原画挤出去。
  */
 import { dexArtworkUrl, getBundledSpeciesIds } from './pokeapi'
-import { isPrefetchPaused } from './prefetch-pause'
+import {
+  acquirePrefetchSlot,
+  consumeResponseBody,
+  isPrefetchPaused,
+  pollCacheFor,
+  waitForPrefetchStartGate,
+} from './prefetch-pause'
 
 const DONE_KEY = 'pca:dexArtworkDone'
 const CONCURRENCY = 4
@@ -138,13 +144,12 @@ export function prioritizeDexArtworkPrefetch(ids: number[]): void {
 
 /** 查某只原画是否已在 SW 图片缓存里（直接验缓存，不靠推测）。 */
 async function isArtworkCached(id: number): Promise<boolean> {
-  try {
-    const cache = await caches.open('pca-img-v1')
-    return !!(await cache.match(dexArtworkUrl(id)))
-  } catch {
-    return false
-  }
+  return pollCacheFor(dexArtworkUrl(id))
 }
+
+/** 每条目每轮最多验证失败重排几次（超过则本轮放弃，下次进页再试）。 */
+const MAX_VERIFY_ATTEMPTS = 3
+const verifyAttempts = new Map<number, number>()
 
 async function pump(): Promise<void> {
   const startedAt = Date.now()
@@ -155,7 +160,7 @@ async function pump(): Promise<void> {
       await new Promise((r) => window.setTimeout(r, 2000))
       continue
     }
-    // v1.3.4：用户正在打字/滚动时暂停，停下 1.5s 后续跑。
+    // v1.3.4：用户正在打字/滚动时暂停，停下 5s 后续跑（v1.3.6：1.5s 太短）。
     if (isPrefetchPaused()) {
       const p0 = Date.now()
       await new Promise((r) => window.setTimeout(r, 500))
@@ -165,39 +170,62 @@ async function pump(): Promise<void> {
     // 本次运行预算用完就停，下次进图鉴页续跑（避免一次占带宽太久）。
     if (Date.now() - startedAt - pausedMs > RUN_BUDGET_MS) break
     const batch = queue.splice(0, CONCURRENCY)
+    let batchFailed = false
     await Promise.all(
       batch.map(async (id) => {
+        // 位只占到 fetch + 消费 body 为止：随后的轮询验缓存不占网，
+        // 不应卡着信号量。
+        let fetchOk = false
+        const release = await acquirePrefetchSlot()
         try {
           const res = await fetch(dexArtworkUrl(id), {
             mode: 'cors',
             credentials: 'omit',
+            // Pikalytics 同理：预取不带 Referer（见 sprite-prefetch）。
+            referrerPolicy: 'no-referrer',
           })
-          if (!res.ok) return
-          // 只有真正进了 SW 缓存才算“已缓存”：fetch 可能直连网络（SW 未接管时）
-          // 拿到 200 却没进缓存，标记了就是谎报进度。SW 的 cache.put 是异步
-          // 的，等 300ms 再验，验到才标记；验不到不标记，下次续跑。
-          await new Promise((r) => window.setTimeout(r, 300))
-          if (!(await isArtworkCached(id))) return
-          doneSet.add(id)
-          saveDone()
-          onProgressCb?.(doneSet.size, total)
-          window.dispatchEvent(
-            new CustomEvent('dex-artwork-cached', { detail: { id } }),
-          )
-          // 失败或未进缓存时不标记，下次续跑
+          if (!res.ok) {
+            batchFailed = true
+            return
+          }
+          // 根因 3 修复之一：把 body 消费掉。fetch 在响应头到时就 resolve，
+          // 100KB 原画 body 在弱网下还要再流几秒；不读 body，SW 的
+          // cache.put 要独自流完 body，固定 300ms 的验证必然系统性 miss。
+          await consumeResponseBody(res)
+          fetchOk = true
         } catch {
-          /* 失败不标记 */
+          batchFailed = true
+          const n = (verifyAttempts.get(id) ?? 0) + 1
+          verifyAttempts.set(id, n)
+          if (n < MAX_VERIFY_ATTEMPTS) queue.push(id)
+          return
+        } finally {
+          release()
         }
+        if (!fetchOk) return
+        // 根因 3 修复之二：退避轮询验缓存（总跨度约 5.5s），不是固定
+        // 300ms 验一次。验不到也不丢：重新排队（上限 3 次），下次再试。
+        if (!(await isArtworkCached(id))) {
+          batchFailed = true
+          const n = (verifyAttempts.get(id) ?? 0) + 1
+          verifyAttempts.set(id, n)
+          if (n < MAX_VERIFY_ATTEMPTS) queue.push(id)
+          return
+        }
+        verifyAttempts.delete(id)
+        doneSet.add(id)
+        saveDone()
+        onProgressCb?.(doneSet.size, total)
+        window.dispatchEvent(
+          new CustomEvent('dex-artwork-cached', { detail: { id } }),
+        )
+        // 失败或未进缓存时不标记，下次续跑
       }),
     )
-    // 批间让出主线程：空闲时继续，否则等一会
-    await new Promise<void>((resolve) => {
-      if (typeof requestIdleCallback === 'function') {
-        requestIdleCallback(() => resolve(), { timeout: 1500 })
-      } else {
-        window.setTimeout(resolve, 300)
-      }
-    })
+    // 批间让出：固定小延迟；本批有失败/未验到时退避 1.5s 再继续，
+    // 别在弱网下拿满并发去撞墙。requestIdleCallback 在无头/弱网下
+    // 不可靠（v1.3.6 改掉）。
+    await new Promise((r) => window.setTimeout(r, batchFailed ? 1500 : 400))
   }
   saveDoneNow()
   onProgressCb?.(doneSet.size, total)
@@ -242,6 +270,8 @@ export function startDexArtworkPrefetch(
     window.setTimeout(() => {
       void waitForSWReady()
         .then(() => buildQueue(priorityIds))
+        // v1.3.6 起跑门：首屏可见图先沉降 + 静默 3s，预取不跟首屏抢网。
+        .then(() => waitForPrefetchStartGate())
         .then(() => {
           onProgressCb?.(doneSet.size, total)
           return pump()
@@ -270,6 +300,10 @@ export async function verifyDexArtworkCache(): Promise<{ verified: number; missi
     return { verified: 0, missing: 0 }
   }
   const ids = [...doneSet].sort((a, b) => a - b)
+  // v1.3.6：刻意不做抽样验证——10/1025 的稀疏缺失会被 50 张抽样以约 60%
+  // 的概率漏掉（scenario-ag-dex 的 1025→1015 纠正就是这种情况），而全量
+  // 扫描本身很便宜（实测 100 张 3–65ms）。补跑风暴的根因在泵（消费 body、
+  // 轮询验缓存、重排队、并发上限），不在 verify，见 pump。
   let missing = 0
   for (let i = 0; i < ids.length; i += 100) {
     const batch = ids.slice(i, i + 100)

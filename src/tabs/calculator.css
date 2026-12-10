@@ -1019,3 +1019,41 @@
   justify-content: flex-end;
   padding: 12px 16px calc(12px + env(safe-area-inset-bottom));
 }
+
+/* ---------- v1.3.6：M-D 速度线速查表 ---------- */
+/* 速度线子页、现有结果下方：按满速分段，每只给 0努力 / 满速 / 极速三档。 */
+.calc-speed-tiers {
+  margin-top: 16px;
+}
+
+.calc-speed-band {
+  font-size: 14px;
+  font-weight: 800;
+  margin: 14px 0 6px;
+}
+
+/* “我的速度”段徽标：落在哪个速度段，就贴在那段标题后面。 */
+.calc-speed-mine {
+  display: inline-block;
+  margin-left: 8px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--brand-soft);
+  color: var(--brand);
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+/* ---------- v1.3.6：桌面端计算器选宝可梦弹层放大 ---------- */
+/* 只在 ≥768px 生效，手机端不动：基础 .sheet 上限 480px，这里放宽到 860px；
+ * 弹层内的点数区也随之放宽成三列，不然宽弹层只剩空白。 */
+@media (min-width: 768px) {
+  .sheet.calc-sheet {
+    max-width: 860px;
+  }
+
+  .calc-sheet .calc-points-grid {
+    grid-template-columns: repeat(3, 1fr);
+  }
+}

@@ -320,3 +320,22 @@
   min-height: 36px;
   padding: 0 16px;
 }
+
+/* ---------- v1.3.6：桌面端留言板左右分栏 ----------
+ * 只在 ≥1024px 生效：发布表单 380px 贴左、吸顶，留言列表占右栏；
+ * 加载失败提示（平时 display:none）出现时通栏占一行。 */
+@media (min-width: 1024px) {
+  .feedback-body {
+    grid-template-columns: 380px 1fr;
+    align-items: start;
+  }
+
+  .feedback-body .feedback-form {
+    position: sticky;
+    top: 84px;
+  }
+
+  .feedback-load-error {
+    grid-column: 1 / -1;
+  }
+}

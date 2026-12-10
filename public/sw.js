@@ -26,7 +26,7 @@
  * 就会在新 SW 激活时被清掉、重新拉新壳；写死 'v1' 会导致已安装的
  * PWA 永远停在旧版（v1.0.6→v1.0.10 的教训）。图片缓存 pca-img-v1
  * 不跟版本走，图鉴图片跨版本保留。 */
-const CACHE_VERSION = 'v1.3.5'
+const CACHE_VERSION = 'v1.3.6'
 const CACHE_NAME = `pca-shell-${CACHE_VERSION}`
 const IMG_CACHE_NAME = 'pca-img-v1'
 /* 运行时队伍数据缓存（v1.1.10，见 src/lib/remote-data.ts）：不跟 App 版本
@@ -128,6 +128,20 @@ self.addEventListener('activate', (event) => {
             .map((key) => caches.delete(key)),
         ),
       )
+      // v1.3.6 清毒：旧版把 Pikalytics 403 的 opaque 响应也写进了
+      // pca-img-v1，cache-first 此后永远喂空图。只删
+      // cdn.pikalytics.com 的条目，不动已缓存的好原画（不改缓存名，
+      // 不丢全量 jsDelivr 原画）。
+      .then(async () => {
+        const cache = await caches.open(IMG_CACHE_NAME)
+        const keys = await cache.keys()
+        await Promise.all(
+          keys
+            .filter((key) => key.url.includes('cdn.pikalytics.com'))
+            .map((key) => cache.delete(key)),
+        )
+      })
+      .catch(() => {})
       .then(() => self.clients.claim()),
   )
 })
@@ -146,8 +160,9 @@ function isApiRequest(url) {
  * 队伍 3D 立绘（Pikalytics，cdn.pikalytics.com）：与图鉴图同路
  * cache-first（v1.2.2：之前不拦截，每次都走网络；队伍页一屏 30 张
  * 卡 × 6 张图反复拉，慢网下图出不来、翻页也卡；立绘 URL 固定不变，
- * 可放心缓存；Pikalytics 带 Access-Control-Allow-Origin: *，
- * cors 拉取能看到真实状态码）。 */
+ * 可放心缓存）。v1.3.6：只缓存经 no-referrer cors 重验为 200 的响应，
+ * opaque（不可验状态，实为带 Referer 时的 403）绝不缓存；旧毒条目
+ * 在 activate 时按域名清掉（见 activate）。 */
 function isSpriteImageRequest(url) {
   if (
     url.hostname === 'cdn.pikalytics.com' &&
@@ -218,15 +233,19 @@ const inflightSprites = new Map()
 /**
  * 图鉴图片 cache-first：
  * 命中缓存直接返回；未命中走网络，200 才写缓存；jsDelivr 403 时换域名重试一次。
- * Pikalytics 立绘：请求本身是 no-cors，直接透传原请求；opaque 响应
- * （status 0）也可作为图片使用、直接缓存。不要用 cors 重拉——实测
- * SW 内 cors 拉 Pikalytics 会抛错（中继环境下返回 504，图全灭）。
+ * Pikalytics 立绘：先用 no-referrer 的 cors 请求重验真实状态——带 Referer
+ * 时它回 403（且 403 响应无 CORS 头，cors 模式直接抛错）；旧代码直接透传
+ * 原请求、把 403 的 opaque 响应当好图缓存，是投毒根因（v1.3.6）。
+ * 重验 200 才缓存（存的是可验状态的 cors 响应）；重验失败/非 200 时只透传
+ * 不缓存——403 只有几十毫秒，下次再拉也不贵，绝不再把不可验的 opaque 写进缓存。
  * 同 URL 并发时只发一次网络（inflightSprites 去重），各等待者拿克隆。
+ * 另：缓存里的 opaque 响应绝不喂给 cors 模式的请求（浏览器会直接 TypeError），
+ * 命中 opaque 时当未命中、重新走网络。
  */
 async function handleSpriteImage(request) {
   const cache = await caches.open(IMG_CACHE_NAME)
   const cached = await cache.match(request)
-  if (cached) return cached
+  if (cached && !(cached.type === 'opaque' && request.mode === 'cors')) return cached
 
   const key = request.url
   let p = inflightSprites.get(key)
@@ -240,21 +259,32 @@ async function handleSpriteImage(request) {
   return res.clone()
 }
 
-/** 拉一张精灵图并在 200/opaque 时写缓存（供 handleSpriteImage 去重包装调用）。 */
+/** 拉一张精灵图并在 200 时写缓存（供 handleSpriteImage 去重包装调用）。 */
 async function fetchSpriteAndCache(request, cache) {
   const url = new URL(request.url)
   if (url.hostname === 'cdn.pikalytics.com') {
-    let res
+    // 先重验：no-referrer + cors 才能看到真实状态码。200 → 缓存并返回；
+    // 非 200 / 抛错 → 透传原请求、不缓存（绝不缓存 opaque）。
     try {
-      res = await fetch(request)
+      const check = await fetch(url.toString(), {
+        mode: 'cors',
+        credentials: 'omit',
+        referrerPolicy: 'no-referrer',
+        signal: AbortSignal.timeout(15000),
+      })
+      if (check.ok) {
+        cache.put(request, check.clone()).catch(() => {})
+        trimImgCache(cache)
+        return check
+      }
+    } catch {
+      /* 重验失败：下面透传原请求，不缓存 */
+    }
+    try {
+      return await fetch(request)
     } catch {
       return new Response('', { status: 504, statusText: 'Gateway Timeout' })
     }
-    if (res.ok || res.type === 'opaque') {
-      cache.put(request, res.clone()).catch(() => {})
-      trimImgCache(cache)
-    }
-    return res
   }
 
   let res = await fetchSprite(url)

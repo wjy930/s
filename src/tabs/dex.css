@@ -1276,3 +1276,47 @@
   font-weight: 700;
   white-space: nowrap;
 }
+
+/* ---------- v1.3.6：桌面端图鉴多列 ----------
+ * 只在 ≥768px / ≥1024px 生效，手机端（3 列）不动。 */
+@media (min-width: 768px) {
+  .dex-grid {
+    grid-template-columns: repeat(5, 1fr);
+  }
+}
+
+@media (min-width: 1024px) {
+  .dex-grid {
+    grid-template-columns: repeat(6, 1fr);
+  }
+
+  /* 格子大一点，原画跟着放大（无图占位也同步）。 */
+  .dex-cell img,
+  .dex-no-art.dex-cell-no-art {
+    width: 72px;
+    height: 72px;
+  }
+
+  /* 无图占位与详情大图同尺寸（112px → 144px），保持对齐。 */
+  .dex-detail-top > img,
+  .dex-no-art {
+    width: 144px;
+    height: 144px;
+  }
+
+  /* 世代行两列，少滚一半。 */
+  .dex-gen-list {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  /* 习得表三列。 */
+  .dex-move-list {
+    grid-template-columns: repeat(3, 1fr);
+  }
+
+  /* 基本资料两列，省纵向空间。 */
+  .dex-basics {
+    grid-template-columns: 1fr 1fr;
+    column-gap: 32px;
+  }
+}

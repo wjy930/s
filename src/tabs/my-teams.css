@@ -164,3 +164,13 @@
   gap: 8px;
   margin: 10px 0;
 }
+
+/* ---------- v1.3.6：桌面端我的配队两列 ----------
+ * 只在 ≥1024px 生效：配队卡片两列排布（与队伍页两列布局同宽衔接）。 */
+@media (min-width: 1024px) {
+  .myteams-list {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+  }
+}

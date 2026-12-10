@@ -296,11 +296,16 @@ function teamCardHtml(
   // 租借码放卡片头右上角（v1.3.5 反馈修复）：之前是标题下一行的全宽粉色
   // 横条，太占地方；现在收紧凑放进卡片头，收藏星挪到标题后面紧贴标题。
   // 卡片头允许换行：标题短时租借码就贴在标题行右上角，标题长时换到下一行
-  // 右对齐，始终不挤标题。复制次数跟在复制按钮后面小字显示。
+  // 右对齐，始终不挤标题。
+  // v1.3.6：窄屏（<768px）下头不换行、码 + 复制留在标题行——CSS 里把
+  // .team-rental-head 的“租借码”标签（.rental-label）与复制次数
+  // （.copy-count）隐藏，只留码 + 复制按钮；复制次数同时进展开详情
+  // （.team-copy-count），桌面端收起态的卡片头与原来完全一致。
+  // 复制次数跟在复制按钮后面小字显示（窄屏下隐藏，见上）。
   const favBtnHtml = `<button type="button" class="fav-btn ${favorite ? 'fav-active' : ''}" data-fav="${escapeHtml(team.id)}" aria-label="收藏">${favorite ? '★' : '☆'}</button>`
   const rentalHeadHtml = team.rentalCode
     ? `<div class="team-rental-head">
-         <span class="rental-code">租借码 <code>${escapeHtml(team.rentalCode)}</code></span>
+         <span class="rental-code"><span class="rental-label">租借码</span> <code>${escapeHtml(team.rentalCode)}</code></span>
          <button type="button" class="secondary team-copy" data-copy="${escapeHtml(team.rentalCode)}" data-team="${escapeHtml(team.id)}">复制</button>
          <span class="copy-count" data-copy-count="${escapeHtml(team.id)}"></span>
        </div>`
@@ -335,7 +340,7 @@ function teamCardHtml(
       <div class="team-actions">
         <button type="button" class="team-expand" data-expand="${escapeHtml(team.id)}">${expanded ? '收起详情 ▴' : '看完整配置（道具 · 特性 · 性格 · 能力点 · 招式） ▾'}</button>
       </div>
-      ${expanded ? `<div class="team-detail">${team.members.map((m) => memberDetailHtml(m, query)).join('')}<button type="button" class="secondary team-detail-close" data-expand="${escapeHtml(team.id)}">关闭</button></div>` : ''}
+      ${expanded ? `<div class="team-detail">${team.members.map((m) => memberDetailHtml(m, query)).join('')}${team.rentalCode ? `<p class="team-copy-count" data-copy-count="${escapeHtml(team.id)}"></p>` : ''}<button type="button" class="secondary team-detail-close" data-expand="${escapeHtml(team.id)}">关闭</button></div>` : ''}
     </article>
   `
 }
@@ -1037,10 +1042,11 @@ export function mountTeams(el: HTMLElement): void {
           // 本地先 +1：服务器次数 + 本设备还没同步的次数，立刻显示、看着
           // 是实时的。注意不改 copyCounts 缓存（它是服务器数）：同步成功
           // 后待同步数归零、批量计数补上，总数不回落、不重复记。
-          const span = el.querySelector<HTMLElement>(
+          // v1.3.6：同一队伍的计数可能出现两处（卡片头 + 展开详情），都更新。
+          const spans = el.querySelectorAll<HTMLElement>(
             `[data-copy-count="${CSS.escape(teamId)}"]`,
           )
-          if (span) {
+          for (const span of spans) {
             const server = copyCounts.get(teamId)
             const pending = getPendingCopyCount(teamId)
             if (server != null || pending > 0) {

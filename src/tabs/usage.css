@@ -337,3 +337,22 @@
     width: 44%;
   }
 }
+
+/* ---------- v1.3.6：桌面端使用率两列 ----------
+ * 只在 ≥1024px 生效：排名列表两列排布，少滚一半。行间分隔线只画在
+ * 每列内部（第 3 只起），第 2 只顶上不画线，与左列首行对齐。 */
+@media (min-width: 1024px) {
+  .usage-list {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    column-gap: 32px;
+  }
+
+  .usage-list li + li {
+    border-top: none;
+  }
+
+  .usage-list li:nth-child(n + 3) {
+    border-top: 1px solid var(--border);
+  }
+}

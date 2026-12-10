@@ -505,7 +505,10 @@
 }
 
 /* 队员携带物图标（v1.3.5）：叠在立绘左下角的小图标，不占布局、
-   不撑高 chip；外层 wrap 与立绘同尺寸，图标纯覆盖。 */
+   不撑高 chip；外层 wrap 与立绘同尺寸，图标纯覆盖。
+   v1.3.6：往左挪 4px（left:-4px），少挡一点立绘；chip 不裁剪
+   （.member-chip / .team-members 都没有 overflow:hidden），
+   图标左缘只探进 4px 间隙，不碰隔壁 chip 的立绘。 */
 .member-sprite-wrap {
   position: relative;
   width: 52px;
@@ -515,7 +518,7 @@
 
 .member-item-icon {
   position: absolute;
-  left: 0;
+  left: -4px;
   bottom: 0;
   width: 20px;
   height: 20px;
@@ -583,6 +586,19 @@
   font-size: 12px;
   color: var(--muted);
   white-space: nowrap;
+}
+
+/* 展开详情里的租借码复制次数（v1.3.6）：与卡片头的计数同一数据源
+ * （refreshCopyCounts 按 data-copy-count 统一填）；没读到数时不占地方。 */
+.team-copy-count {
+  margin: 0;
+  font-size: 12px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.team-copy-count:empty {
+  display: none;
 }
 
 .rental-code code {
@@ -690,5 +706,56 @@
 @media (max-width: 560px) {
   .member-fields {
     grid-template-columns: 1fr;
+  }
+}
+
+/* v1.3.6：窄屏（<768px）卡片头不换行——租借码 + 复制按钮留在标题行。
+ * 头改 nowrap、标题可缩到 0（标题字自己换行，h3 有 overflow-wrap:anywhere），
+ * 租借码块定宽不换行；“租借码”标签与复制次数在头里隐藏（次数进展开详情，
+ * 见 .team-copy-count），只留码 + 复制，390px 下约 150px，标题还剩约 150px。
+ * 无码的“租借码 暂无”本来就在标题行，不动。 */
+@media (max-width: 767px) {
+  .team-card-head {
+    flex-wrap: nowrap;
+  }
+
+  .team-card-title {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+
+  .team-rental-head {
+    flex: none;
+    flex-wrap: nowrap;
+  }
+
+  .team-rental-head .rental-label {
+    display: none;
+  }
+
+  .team-rental-head .copy-count {
+    display: none;
+  }
+}
+
+/* v1.3.6：桌面端队伍两列。只在 min-width:768px 里加规则，手机端单列不动。
+ * fr 单位：768px 容器下每列约 362px，1120px 容器（另一路把 --max-width
+ * 设到 1120px @1024px）下每列约 538px；minmax(0, 1fr) 防长标题把列撑宽。
+ * 显示更多按钮与空状态卡片占满两列（空状态是 .card 但不是 .team-card）。 */
+@media (min-width: 768px) {
+  .teams-list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  /* 全局 .card + .card 的 margin-top:12px 在 grid 里会让除首卡外的每张卡
+   * 都下沉 12px——首行右卡比左卡低 12px，其余行左右对齐但行距变成
+   * 12（gap）+12（margin）。两列时清掉它，间距只留 grid 的 12px gap。 */
+  .teams-list > .card {
+    margin-top: 0;
+  }
+
+  .teams-list > .teams-more,
+  .teams-list > .card:not(.team-card) {
+    grid-column: 1 / -1;
   }
 }

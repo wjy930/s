@@ -12,13 +12,24 @@
  *   拿 200 却没进缓存，进度会谎报）；
  * - 图鉴原画 1–1025 号已由图鉴预取覆盖，这里跳过，不重复拉；
  *   只拉 Pikalytics 3D 立绘、形态原画（id > 1025）、像素图；
- * - Pikalytics 用 no-cors 拉（SW 直通、opaque 响应也进缓存），
- *   jsDelivr 用 cors；验到进了 pca-img-v1 才标记完成。
+ * - Pikalytics 用 no-cors 拉（v1.3.6：加 referrerPolicy: 'no-referrer'，
+ *   否则带 Referer 拿到的全是 403；SW 只缓存经 no-referrer cors 重验
+ *   为 200 的响应，opaque 绝不缓存——旧代码把 403 opaque 当好图缓存，
+ *   是投毒根因），jsDelivr 用 cors；验到进了 pca-img-v1 才标记完成。
+ * - v1.3.6：全站预取共享信号量（最多 2 个在途），起跑前等首屏可见图
+ *   沉降 + 静默 3s；响应体要消费掉、验缓存用退避轮询、验不到重新排队
+ *   （不丢弃，见 dex-prefetch.ts 根因 3 的同一套修复）。
  *
  * 不打包进 APK：图只进 SW 运行时缓存，包大小不受影响（见 150MB 约束）。
  */
 import { waitForSWReady } from './dex-prefetch'
-import { isPrefetchPaused } from './prefetch-pause'
+import {
+  acquirePrefetchSlot,
+  consumeResponseBody,
+  isPrefetchPaused,
+  pollCacheFor,
+  waitForPrefetchStartGate,
+} from './prefetch-pause'
 import spritesUrl from '../data/seed/sprites.json?url'
 import spriteFallbacksUrl from '../data/seed/sprite-fallbacks.json?url'
 
@@ -80,6 +91,8 @@ interface PrefetchJob {
   doneSet: Set<string>
   queue: string[]
   running: boolean
+  /** 每 URL 每轮验证失败重排次数（上限 3 次，超过本轮放弃）。 */
+  attempts: Map<string, number>
 }
 
 function loadDone(key: string): Set<string> {
@@ -102,12 +115,9 @@ function saveDone(key: string, done: Set<string>): void {
 }
 
 async function isCached(url: string): Promise<boolean> {
-  try {
-    const cache = await caches.open('pca-img-v1')
-    return !!(await cache.match(url))
-  } catch {
-    return false
-  }
+  // 退避轮询：SW 的 cache.put 要等 body 流完，固定 300ms 验一次在弱网下
+  // 系统性 miss（根因 3，见 dex-prefetch.ts）。
+  return pollCacheFor(url)
 }
 
 const jobs = new Map<string, PrefetchJob>()
@@ -129,7 +139,7 @@ async function pump(job: PrefetchJob): Promise<void> {
       await new Promise((r) => window.setTimeout(r, 2000))
       continue
     }
-    // v1.3.4：用户正在打字/滚动时暂停，停下 1.5s 后续跑。
+    // v1.3.4：用户正在打字/滚动时暂停，停下 5s 后续跑（v1.3.6：1.5s 太短）。
     if (isPrefetchPaused()) {
       const p0 = Date.now()
       await new Promise((r) => window.setTimeout(r, 500))
@@ -138,31 +148,55 @@ async function pump(job: PrefetchJob): Promise<void> {
     }
     if (Date.now() - startedAt - pausedMs > RUN_BUDGET_MS) break
     const batch = job.queue.splice(0, CONCURRENCY)
+    let batchFailed = false
     await Promise.all(
       batch.map(async (url) => {
+        // 位只占到 fetch + 消费 body 为止；轮询验缓存不占网，不卡信号量。
+        let fetchOk = false
+        let fetchUsable = false
+        const release = await acquirePrefetchSlot()
         try {
           const res = await fetch(url, {
             mode: isPikalytics(url) ? 'no-cors' : 'cors',
             credentials: 'omit',
+            // 根因 1：预取不带 Referer，否则 Pikalytics 全是 403。
+            // index.html 的 referrer meta 是第二道防线，这里显式指定最稳妥。
+            referrerPolicy: 'no-referrer',
           })
-          if (!res.ok && res.type !== 'opaque') return
-          // SW 的 cache.put 是异步的，等 300ms 再验，验到才标记。
-          await new Promise((r) => window.setTimeout(r, 300))
-          if (!(await isCached(url))) return
-          job.doneSet.add(url)
-          saveSoon()
+          // no-cors 下 res.ok 恒为 false、type 为 opaque：这是正常的 200
+          // 还是 403 从页面侧看不出来——以 SW 侧重验 + 轮询验缓存为准，
+          // 这里只排除明确的非 ok cors 失败。
+          if (!res.ok && res.type !== 'opaque') {
+            batchFailed = true
+            requeue(job, url)
+            return
+          }
+          fetchUsable = true
+          // 根因 3：把 body 消费掉（opaque 读出来是空的也无妨），再验缓存。
+          await consumeResponseBody(res)
+          fetchOk = true
         } catch {
-          /* 失败不标记，下次续跑 */
+          batchFailed = true
+          requeue(job, url)
+          return
+        } finally {
+          release()
         }
+        if (!fetchOk || !fetchUsable) return
+        // SW 的 cache.put 是异步的，退避轮询验到才标记；验不到重新排队。
+        if (!(await isCached(url))) {
+          batchFailed = true
+          requeue(job, url)
+          return
+        }
+        job.attempts.delete(url)
+        job.doneSet.add(url)
+        saveSoon()
       }),
     )
-    await new Promise<void>((resolve) => {
-      if (typeof requestIdleCallback === 'function') {
-        requestIdleCallback(() => resolve(), { timeout: 1500 })
-      } else {
-        window.setTimeout(resolve, 300)
-      }
-    })
+    // 批间固定小延迟；本批有失败/未验到时退避 1.5s。requestIdleCallback
+    // 在无头/弱网下不可靠（v1.3.6 改掉）。
+    await new Promise((r) => window.setTimeout(r, batchFailed ? 1500 : 400))
   }
   if (saveTimer !== null) {
     window.clearTimeout(saveTimer)
@@ -170,6 +204,13 @@ async function pump(job: PrefetchJob): Promise<void> {
   }
   saveDone(job.key, job.doneSet)
   job.running = false
+}
+
+/** 验证失败/抛错时重新排队（上限 3 次），而不是悄悄丢掉。 */
+function requeue(job: PrefetchJob, url: string): void {
+  const n = (job.attempts.get(url) ?? 0) + 1
+  job.attempts.set(url, n)
+  if (n < 3) job.queue.push(url)
 }
 
 /**
@@ -186,7 +227,7 @@ export function startSpritePrefetch(key: string, urls: string[]): void {
   )
   if (pending.length === 0) return
   if (!job) {
-    job = { key, urls, doneSet, queue: [], running: false }
+    job = { key, urls, doneSet, queue: [], running: false, attempts: new Map() }
     jobs.set(key, job)
   }
   // 已在跑时把新地址并进队列：调用方可能分两次传地址（使用率页先传
@@ -197,11 +238,14 @@ export function startSpritePrefetch(key: string, urls: string[]): void {
   job.doneSet = doneSet
   if (job.running) return
   job.running = true
-  // 首屏先走：延迟 2s、等 SW 接管后再开始后台预取。
+  // 首屏先走：延迟 2s、等 SW 接管后再开始后台预取；起跑前再等首屏
+  // 可见图沉降 + 静默 3s（v1.3.6 起跑门），不跟首屏抢网。
   window.setTimeout(() => {
-    void waitForSWReady().then(() => {
-      if (job) void pump(job)
-    })
+    void waitForSWReady()
+      .then(() => waitForPrefetchStartGate())
+      .then(() => {
+        if (job) void pump(job)
+      })
   }, 2000)
 }
 

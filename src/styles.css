@@ -876,3 +876,18 @@ a:focus-visible {
 .dist-expired .dist-note {
   color: var(--muted);
 }
+
+/* ---------- v1.3.6：桌面端容器加宽 ----------
+ * 只在 ≥1024px 生效：--max-width 768px → 1120px。.view 与 .topbar-inner
+ * 共用这个令牌，一起变宽；队伍页的两列布局与计算器的桌面弹层都按
+ * 这个宽度衔接，不另起一套宽度。768–1023px 保持 768px 不动。 */
+@media (min-width: 1024px) {
+  :root {
+    --max-width: 1120px;
+  }
+
+  /* 桌面端弹窗不再缩在 440px 里。 */
+  .modal {
+    width: min(520px, 100%);
+  }
+}
