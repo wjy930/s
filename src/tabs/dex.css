@@ -27,7 +27,11 @@
   border: 1px solid var(--border);
   border-radius: var(--radius-input);
   box-shadow: var(--shadow-float);
-  overflow: hidden;
+  /* 联想可滚动（v1.3.5）：只出 8 条又翻不动，热门排后面的根本点不到。 */
+  max-height: min(280px, 45vh);
+  overflow-y: auto;
+  overflow-x: hidden;
+  overscroll-behavior: contain;
 }
 
 .dex-suggest button {
@@ -578,9 +582,41 @@
   margin-top: 12px;
 }
 
+/* 习得表版本切换（v1.3.5）：复用 .dex-filter-chip 药丸样式。 */
+.dex-version-switch {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 2px 0 4px;
+}
+
+/* 版本习得表里的 PP（种子招式详情表本地有，不现网拉）。 */
+.dex-move-pp {
+  flex-shrink: 0;
+  font-size: 11px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
 .dex-learnset-group h3 {
   margin: 0 0 6px;
   font-size: 15px;
+}
+
+/* 习得表冠军/非冠军分流（v1.3.5）：两组之间用分隔线隔开。 */
+.dex-learnset-split + .dex-learnset-split {
+  margin-top: 18px;
+  padding-top: 14px;
+  border-top: 1px solid var(--border);
+}
+
+.dex-learnset-split > h3 {
+  margin: 0 0 6px;
+  font-size: 15px;
+}
+
+.dex-learnset-split > .dex-note {
+  margin: 0 0 6px;
 }
 
 .dex-move-list {
@@ -627,6 +663,17 @@
 .dex-move-lv {
   color: var(--gold);
   font-weight: 700;
+}
+
+/* 习得方式小标签（v1.3.5）：按属性分组后，学习器/遗传/教授招式的
+   方式信息用这个小标签保留；升级招式已有 Lv. 前缀，不再重复标。 */
+.dex-move-method {
+  flex-shrink: 0;
+  font-size: 11px;
+  color: var(--muted);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 1px 5px;
 }
 
 .dex-move-meta {

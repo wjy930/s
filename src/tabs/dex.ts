@@ -1,7 +1,9 @@
 /**
  * 图鉴页签 — PokeAPI 实时拉取（CORS *）。
  * 九个世代 → 世代网格 → 单只详情（含形态切换 / 闪光切换 / 习得表）。
- * 习得表是主系列游戏的习得表，界面上明确标注，绝不说成“宝冠军可学”。
+ * 习得表是主系列游戏的习得表：宝冠军能学的在前、学不了的在后并标注，
+ * 依据 HoopaDex 的冠军招式池（M-D，见 src/lib/champions-learnsets.ts）；
+ * 池子里没有的物种不分流、保持原样，池子里没有的招式当“未知”处理、不贴标签。
  */
 
 import './dex.css'
@@ -12,7 +14,9 @@ import { navigateTo } from '../lib/router'
 import { TYPE_CHART, TYPE_COLORS, TYPE_ZH, TYPES, formatStatChange, statLinesHtml, typePillHtml } from '../lib/reference-data'
 import { abilityStatLines } from '../lib/ability-stat-changes'
 import { bestNameTier } from '../lib/search'
+import { championsSidFor, getChampionsMoves, loadChampionsLearnsets, partitionLearnset } from '../lib/champions-learnsets'
 import { bindComposingSearch } from '../lib/composition'
+import { attachHorizontalSwipe } from '../lib/swipe'
 import type { Team } from '../lib/types'
 import {
   displayAbilityName,
@@ -25,6 +29,7 @@ import {
   getGenerations,
   getMoveDetail,
   getPokemonDetail,
+  getSeedMoveDetail,
   itemSpriteUrl,
   loadSeedAbilityDetails,
   loadSeedBalls,
@@ -37,6 +42,7 @@ import {
   resolveDetailTarget,
   searchSpeciesCandidates,
   spriteUrl,
+  toSlug,
   Z_MOVE_SLUGS,
   type AbilityDetail,
   type DexBasics,
@@ -309,9 +315,15 @@ export function mountDex(el: HTMLElement): void {
     requestAnimationFrame(() => window.scrollTo(0, y))
   }
   let detail: DexDetail | null = null
+  /** 详情页左右滑动的顺序表：从图鉴网格点进来时记下当前网格的顺序
+   * （同一世代 / 同一筛选 / 同一搜索结果）；从队伍、使用率、蛋群、
+   * 跳转进来时没有列表上下文，滑动不启用。 */
+  let detailSwipeList: number[] | null = null
   let formKey = ''
   let shiny = false
   let selectedMove: string | null = null
+  /** 习得表当前版本（v1.3.5）：默认宝冠军；切详情 / 形态时重置回宝冠军。 */
+  let learnsetVersion: 'champions' | 'scarlet-violet' | 'sword-shield' = 'champions'
   /** 图鉴详情页当前展开的特性（形态切换后只恢复当前形态仍有的特性）。 */
   let selectedAbility: string | null = null
   /** 从队伍页 / 使用率页跳过来时记下回跳信息（详情页 FAB“← 返回队伍 /
@@ -424,11 +436,25 @@ export function mountDex(el: HTMLElement): void {
     fab.onclick = null
   }
 
+  /**
+   * 回到列表/网格时清掉物种搜索：query 状态、待回联想、搜索框值、联想框。
+   * 搜完从详情点悬浮返回，旧词不能留在搜索框里——回列表时搜索框还写
+   * 着“烈空坐”，进的网格还会被旧词过滤。liveQuery 也清，否则在途的
+   * 联想回包会把下拉重新顶出来（fetchSuggestions 靠它拦截过期回包）。
+   */
+  function clearDexQuery(): void {
+    query = ''
+    liveQuery = ''
+    searchInput.value = ''
+    suggestBox.hidden = true
+  }
+
   /** 详情页悬浮返回按钮：按当前浏览位置回蛋群 / 世代网格 / 游戏图鉴网格 / 列表。 */
   function showDetailFab(): void {
     if (detailReturn === 'egg') {
       showFab('← 返回蛋群', () => {
         detailReturn = null
+        clearDexQuery()
         setDexMode('egg')
       })
     } else if (genId !== null) {
@@ -459,10 +485,7 @@ export function mountDex(el: HTMLElement): void {
       })
       // 切浏览方式回到列表页：把物种搜索框的旧查询也清掉，否则新列表会被
       // 上一个搜索词过滤（比如搜完太乐巴戈斯再切按游戏，帕底亚图鉴会显示 0 只）。
-      query = ''
-      const searchInput = el.querySelector('#dexSearch') as HTMLInputElement | null
-      if (searchInput) searchInput.value = ''
-      if (suggestBox) suggestBox.hidden = true
+      clearDexQuery()
       void renderGenerations()
     })
   })
@@ -474,6 +497,10 @@ export function mountDex(el: HTMLElement): void {
     genId = null
     gameSlug = null
     detailReturn = null
+    // 回到列表页就清掉物种搜索：详情/网格的悬浮返回、重试都走这里。
+    clearDexQuery()
+    // 详情还在加载就回来：在途回包不准再碰视图（见 invalidateDetailLoad）。
+    invalidateDetailLoad()
     // 离开详情回到图鉴浏览：丢弃待用的回跳（v1.3.3），之后再进队伍页
     // 不应再滚回那支旧队伍。
     clearTeamsReturn()
@@ -610,7 +637,8 @@ export function mountDex(el: HTMLElement): void {
     body.querySelectorAll<HTMLButtonElement>('.dex-cell').forEach((btn) => {
       btn.addEventListener('click', () => {
         rememberDexScroll('grid')
-        void openDetail(Number(btn.dataset.id))
+        // 详情页左右滑动按这个网格的顺序走（同一世代 / 同一筛选 / 同一搜索结果）。
+        void openDetail(Number(btn.dataset.id), { swipeList: sorted.map((s) => s.id) })
       })
     })
     // 全量原画预取（v1.2.3）：后台渐进式缓存全部 1025 只原画；当前世代优先，
@@ -621,10 +649,13 @@ export function mountDex(el: HTMLElement): void {
   }
 
   async function renderGeneration(id: number): Promise<void> {
+    // 新进网格不被旧搜索词过滤（详情“← 返回这一世代”走这里）。
+    clearDexQuery()
     genId = id
     gameSlug = null
     detail = null
     detailReturn = null
+    invalidateDetailLoad()
     clearTeamsReturn()
     clearUsageReturn()
     gridTitle = `第${id}世代`
@@ -653,10 +684,13 @@ export function mountDex(el: HTMLElement): void {
 
   /** 打开某个游戏的图鉴列表（按该游戏图鉴的编号顺序，种子数据，离线可用）。 */
   async function renderGameDex(slug: string): Promise<void> {
+    // 新进网格不被旧搜索词过滤（详情“← 返回该游戏图鉴”走这里）。
+    clearDexQuery()
     gameSlug = slug
     genId = null
     detail = null
     detailReturn = null
+    invalidateDetailLoad()
     clearTeamsReturn()
     clearUsageReturn()
     if (!gameDexes) gameDexes = await loadSeedGameDexes()
@@ -784,6 +818,167 @@ export function mountDex(el: HTMLElement): void {
     bindFormRow()
   }
 
+  /**
+   * 习得表按属性分组渲染（v1.3.5，AG 反馈：和冠军一样按属性分类），
+   * 再按宝冠军招式池分流：宝冠军能学的在前、学不了的在后并标注。
+   * 数据仍是 PokeAPI 主系列习得表（form.learnset），属性来自种子招式
+   * 详情表（938 招，getSeedMoveDetail），不编造；种子里查不到属性的
+   * 招式进“其他”组、排最后。分流依据 HoopaDex 冠军招式池（M-D，
+   * 种子 src/data/seed/champions-learnsets.json，见生成脚本
+   * scripts/gen-champions-learnsets.mjs）；物种不在池子里时不分流、
+   * 标题保持“习得表（主系列）”；池子里没有的招式按白皮书规则当
+   * “未知”处理，单独成组、不贴“宝冠军不可学”标签。
+   * 分组顺序按 TYPES（冠军内部的属性顺序）；组内保持原习得顺序。
+   * 招式行保留等级前缀（升级招式）与习得方式小标签（学习器/遗传/
+   * 教授招式），分组后方式信息不丢。填完再绑点招式行的点击、补
+   * enrichMoveRows、恢复之前展开的招式详情——renderDetail 里原来
+   * 那三处都移到这里，因为招式按钮现在是异步填出来的。
+   */
+  async function renderLearnsetByType(form: DexFormData): Promise<void> {
+    const container = body.querySelector('[data-learnset]') as HTMLElement | null
+    if (!container) return
+    await Promise.all([loadSeedMoveDetails(), loadChampionsLearnsets()])
+    // 形态切换会重绘 body、旧容器脱离文档：只给还连着的容器填。
+    if (!container.isConnected) return
+    // 版本视图（朱 / 紫、剑 / 盾）不走冠军分流，按学习方式分组渲染。
+    if (learnsetVersion !== 'champions') {
+      renderLearnsetVersion(form, container)
+      return
+    }
+    const flat: Array<{ moveEn: string; moveZh?: string; level?: number; methodZh: string }> = []
+    for (const g of form.learnset) {
+      for (const e of g.entries) {
+        flat.push({ moveEn: e.moveEn, moveZh: e.moveZh, level: e.level, methodZh: g.methodZh })
+      }
+    }
+    if (flat.length === 0) {
+      container.innerHTML = '<p class="dex-note">该形态暂无习得表数据。</p>'
+      return
+    }
+    // 按属性分组（与原来一致）：组内保持原习得顺序，“其他”组排最后。
+    const typeOrder = new Map(TYPES.map((t, i) => [t.en, i]))
+    const renderTypeGroups = (entries: typeof flat): string => {
+      const groups = new Map<string, typeof flat>()
+      for (const e of entries) {
+        const type = getSeedMoveDetail(e.moveEn)?.type ?? ''
+        const key = typeOrder.has(type) ? type : 'unknown'
+        const arr = groups.get(key) ?? []
+        arr.push(e)
+        groups.set(key, arr)
+      }
+      const orderedKeys = [...groups.keys()].sort((a, b) => {
+        if (a === 'unknown') return 1
+        if (b === 'unknown') return -1
+        return (typeOrder.get(a) ?? 99) - (typeOrder.get(b) ?? 99)
+      })
+      return orderedKeys
+        .map(
+          (type) => `
+          <div class="dex-learnset-group">
+            <h3>${type === 'unknown' ? '其他' : typeBadge(type)}</h3>
+            <div class="dex-move-list">
+              ${groups
+                .get(type)!
+                .map(
+                  (e) =>
+                    `<button type="button" data-move="${esc(e.moveEn)}"><span class="dex-move-name">${e.level !== undefined ? `<span class="dex-move-lv">${e.level === 0 ? '进化时' : `Lv.${e.level}`}</span> ` : ''}${esc(e.moveZh ?? e.moveEn)}</span>${e.methodZh !== '升级' ? `<span class="dex-move-method">${esc(e.methodZh)}</span>` : ''}<span class="dex-move-meta" data-meta></span></button>`,
+                )
+                .join('')}
+            </div>
+          </div>`,
+        )
+        .join('')
+    }
+    // 宝冠军分流：物种在池子里才分；分流后标题改成“习得表”，
+    // 不再写“（主系列）”——两组各自的标注已经说明来源。
+    const speciesSlug = detail ? toSlug(detail.nameEn) : ''
+    const sid = speciesSlug ? championsSidFor(form.key, speciesSlug, form.isMega, !!form.isSubForm) : null
+    const championsMoves = sid ? await getChampionsMoves(sid) : undefined
+    if (!container.isConnected) return
+    const split = partitionLearnset(flat, championsMoves)
+    // 标题随分流走：分流时“习得表”，不分流（物种不在冠军池里）时保持
+    // “习得表（主系列）”——从版本视图切回来时也要恢复，不能残留旧标题。
+    const card = container.closest('.card')
+    const title = card?.querySelector('h2')
+    if (!split || (split.nonChampions.length === 0 && split.unknown.length === 0)) {
+      if (title) title.textContent = '习得表（主系列）'
+      container.innerHTML = renderTypeGroups(flat)
+    } else {
+      if (title) title.textContent = '习得表'
+      const sections: string[] = [
+        `<div class="dex-learnset-split"><h3>宝冠军可学</h3>${renderTypeGroups(split.champions)}</div>`,
+        `<div class="dex-learnset-split"><h3>宝冠军不可学</h3><p class="dex-note">以下招式在主系列游戏里能学，但在宝冠军里学不了。</p>${renderTypeGroups(split.nonChampions)}</div>`,
+      ]
+      if (split.unknown.length > 0) {
+        sections.push(
+          `<div class="dex-learnset-split"><h3>未确认</h3><p class="dex-note">以下招式在宝冠军招式池里查不到，暂时不判断能不能学。</p>${renderTypeGroups(split.unknown)}</div>`,
+        )
+      }
+      container.innerHTML = sections.join('')
+    }
+    finishLearnsetRender(container, flat.map((e) => e.moveEn))
+  }
+
+  /**
+   * 习得表渲染收尾（冠军分流 / 版本分组共用）：绑招式行点击、补属性 /
+   * 威力 / 物特、恢复之前展开的招式（新表里没有就收起）。
+   */
+  function finishLearnsetRender(container: HTMLElement, moveEns: string[]): void {
+    container.querySelectorAll<HTMLButtonElement>('[data-move]').forEach((btn) => {
+      btn.addEventListener('click', () => void showMoveDetail(btn.dataset.move ?? ''))
+    })
+    enrichMoveRows(body)
+    // 形态 / 版本切换后恢复之前展开的招式——只在新表仍有该招式时恢复，
+    // 否则旧详情卡会被贴到不存在的行后面。
+    if (selectedMove && moveEns.includes(selectedMove)) {
+      void showMoveDetail(selectedMove, true)
+    } else {
+      selectedMove = null
+    }
+  }
+
+  /**
+   * 按版本渲染习得表（v1.3.5）：朱 / 紫、剑 / 盾按学习方式分组（升级 /
+   * 招式学习器 / 蛋招式 / 教授招式，只显示该宝可梦在该版本实际有的方式）；
+   * 每行招式名、学会方式（等级 / 进化时）、PP、属性 / 威力 / 物特
+   * （enrichMoveRows 补）。数据是 form.learnsetByGroup（PokeAPI
+   * version_group_details 已随详情拉回本地，不现网拉）；某版本无表时
+   * 一句短句说明，不留空、不编招式。
+   */
+  function renderLearnsetVersion(form: DexFormData, container: HTMLElement): void {
+    const group = learnsetVersion === 'sword-shield' ? 'sword-shield' : 'scarlet-violet'
+    const groupZh = group === 'sword-shield' ? '剑 / 盾' : '朱 / 紫'
+    const card = container.closest('.card')
+    const title = card?.querySelector('h2')
+    if (title) title.textContent = `习得表（${groupZh}）`
+    const groups = form.learnsetByGroup?.[group] ?? []
+    const flat: Array<{ moveEn: string; moveZh?: string; level?: number }> = []
+    for (const g of groups) for (const e of g.entries) flat.push(e)
+    if (flat.length === 0) {
+      container.innerHTML = `<p class="dex-note">该宝可梦在${groupZh}中没有习得表。</p>`
+      selectedMove = null
+      return
+    }
+    container.innerHTML = groups
+      .filter((g) => g.entries.length > 0)
+      .map(
+        (g) => `
+        <div class="dex-learnset-group">
+          <h3>${esc(g.methodZh)}</h3>
+          <div class="dex-move-list">
+            ${g.entries
+              .map((e) => {
+                const pp = getSeedMoveDetail(e.moveEn)?.pp
+                return `<button type="button" data-move="${esc(e.moveEn)}"><span class="dex-move-name">${e.level !== undefined ? `<span class="dex-move-lv">${e.level === 0 ? '进化时' : `Lv.${e.level}`}</span> ` : ''}${esc(e.moveZh ?? e.moveEn)}</span>${pp != null ? `<span class="dex-move-pp">PP ${pp}</span>` : ''}<span class="dex-move-meta" data-meta></span></button>`
+              })
+              .join('')}
+          </div>
+        </div>`,
+      )
+      .join('')
+    finishLearnsetRender(container, flat.map((e) => e.moveEn))
+  }
+
   function renderDetail(): void {
     if (!detail) return
     const form = currentForm()
@@ -882,22 +1077,12 @@ export function mountDex(el: HTMLElement): void {
       </div>
       <div class="card">
         <h2>习得表（主系列）</h2>
-        ${form.learnset
-          .map(
-            (g) => `
-          <div class="dex-learnset-group">
-            <h3>${esc(g.methodZh)}</h3>
-            <div class="dex-move-list">
-              ${g.entries
-                .map(
-                  (e) =>
-                    `<button type="button" data-move="${esc(e.moveEn)}"><span class="dex-move-name">${e.level !== undefined ? `<span class="dex-move-lv">${e.level === 0 ? '进化时' : `Lv.${e.level}`}</span> ` : ''}${esc(e.moveZh ?? e.moveEn)}</span><span class="dex-move-meta" data-meta></span></button>`,
-                )
-                .join('')}
-            </div>
-          </div>`,
-          )
-          .join('') || '<p class="dex-note">该形态暂无习得表数据。</p>'}
+        <div class="dex-version-switch">
+          <button type="button" class="dex-filter-chip active" data-dex-version="champions">宝冠军</button>
+          <button type="button" class="dex-filter-chip" data-dex-version="scarlet-violet">朱 / 紫</button>
+          <button type="button" class="dex-filter-chip" data-dex-version="sword-shield">剑 / 盾</button>
+        </div>
+        <div class="dex-learnset" data-learnset><div class="dex-loading">正在加载习得表…</div></div>
       </div>`
 
     lastFormRowKeys = detail.forms.map((f) => f.key).join('|')
@@ -923,20 +1108,27 @@ export function mountDex(el: HTMLElement): void {
     body.querySelectorAll<HTMLButtonElement>('[data-egg-group]').forEach((btn) => {
       btn.addEventListener('click', () => void openEggGroup(btn.dataset.eggGroup ?? ''))
     })
-    body.querySelectorAll<HTMLButtonElement>('[data-move]').forEach((btn) => {
-      btn.addEventListener('click', () => void showMoveDetail(btn.dataset.move ?? ''))
-    })
     body.querySelectorAll<HTMLButtonElement>('[data-ability]').forEach((btn) => {
       btn.addEventListener('click', () => void showAbilityDetail(btn.dataset.ability ?? ''))
     })
-    enrichMoveRows(body)
-    // 形态切换后恢复之前展开的招式 / 特性——只在新形态仍有该招式 / 特性
-    // 时恢复，否则旧详情卡会被贴到不存在的行后面。
-    if (selectedMove && form.learnset.some((g) => g.entries.some((e) => e.moveEn === selectedMove))) {
-      void showMoveDetail(selectedMove, true)
-    } else {
-      selectedMove = null
-    }
+    // 习得表按属性分组、异步填（招式行的点击、enrichMoveRows、展开招式
+    // 的恢复都在 renderLearnsetByType 里，按钮填出来之后再做）。
+    learnsetVersion = 'champions'
+    void renderLearnsetByType(form)
+    // 习得表版本切换（v1.3.5）：只重绘招式区，不跳回列表；数据本地已有。
+    body.querySelectorAll<HTMLButtonElement>('[data-dex-version]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const v = btn.dataset.dexVersion as typeof learnsetVersion
+        if (!v || v === learnsetVersion) return
+        learnsetVersion = v
+        body
+          .querySelectorAll('[data-dex-version]')
+          .forEach((b) => b.classList.toggle('active', b === btn))
+        const f = currentForm()
+        if (f) void renderLearnsetByType(f)
+      })
+    })
+    // 形态切换后恢复之前展开的特性——只在新形态仍有该特性时恢复。
     if (selectedAbility && form.abilities.some((a) => a.slug === selectedAbility)) {
       void showAbilityDetail(selectedAbility, true)
     } else {
@@ -986,6 +1178,18 @@ export function mountDex(el: HTMLElement): void {
   }
 
   /**
+   * 行内详情收起后把滚动位置恢复到被点开的那一行（v1.3.5，用户反馈：
+   * 精灵球详情点“关闭”后列表跳到沉重球那一行）。
+   * 根因：详情展开把下面内容顶下去，关闭按钮落在了下一行原来的位置；
+   * 收起后滚动位置没恢复，视口里正好是下一行。关闭时把原行滚回视口
+   * 中央（与展开时同一位置），不要跳到别的行。六处行内详情（宝可梦
+   * 详情页的招式/特性、招式/特性/道具/精灵球图鉴）与蛋群收起共用这一处。
+   */
+  function restoreRowInView(row: HTMLElement | null): void {
+    row?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+  }
+
+  /**
    * 习得表招式详情：行内展开——详情卡直接插到被点的那行正下方，
    * 不再跑到列表底部（v1.0.13 全 App 统一规则）。
    * 再点同一行收起；展开后把详情卡滚到视口中部，避免被屏幕底缘
@@ -996,6 +1200,7 @@ export function mountDex(el: HTMLElement): void {
     if (selectedMove === moveEn && existing && !keep) {
       selectedMove = null
       existing.remove()
+      restoreRowInView(body.querySelector<HTMLButtonElement>(`[data-move="${CSS.escape(moveEn)}"]`))
       return
     }
     selectedMove = moveEn
@@ -1031,6 +1236,7 @@ export function mountDex(el: HTMLElement): void {
     if (selectedAbility === slug && existing && !keep) {
       selectedAbility = null
       existing.remove()
+      restoreRowInView(body.querySelector('#dexAbilityRow'))
       return
     }
     selectedAbility = slug
@@ -1070,11 +1276,23 @@ export function mountDex(el: HTMLElement): void {
    * 后只刷新形态行，不重绘、不换形态、不动滚动。
    */
   let detailOpenToken = 0
+  /**
+   * 离开详情页时作废在途的详情拉取：openDetail 的 token 只在新开详情时
+   * 递增，返回路径不作废的话，晚到的回包会把 detail 指回旧对象（回到的
+   * 网格会突然不响应搜索），首渲染没发生时还会把详情页直接盖回列表上。
+   * 蛋群返回不走这里——那里 detail 是有意保留的（切回宝可梦页签还要回到详情）。
+   */
+  function invalidateDetailLoad(): void {
+    detailOpenToken++
+  }
   async function openDetail(
     idOrSlug: string | number,
-    opts?: { formKey?: string; fromTeams?: boolean; fromUsage?: boolean },
+    opts?: { formKey?: string; fromTeams?: boolean; fromUsage?: boolean; swipeList?: number[] },
   ): Promise<void> {
     const token = ++detailOpenToken
+    // 左右滑动的顺序表只认这次调用传进来的：网格点进来带上当前列表，
+    // 其他入口（队伍/使用率/蛋群/搜索）不带，滑动就不启用。
+    detailSwipeList = opts?.swipeList ?? null
     if (opts?.fromTeams) {
       // v1.3.3：打开详情时就把回跳信息存进 nav-handoff，不只 FAB 点的
       // 时候才存——左滑手势退出（popstate，没有 FAB 点击）时队伍页靠
@@ -1120,12 +1338,16 @@ export function mountDex(el: HTMLElement): void {
     }
     let renderedFirst = false
     try {
-      detail = await getPokemonDetail(target.speciesKey, {
+      const loaded = await getPokemonDetail(target.speciesKey, {
         preferredFormKey,
         onDetail: (d, complete) => {
           // 连续点开两只时，旧的回调不准碰新的详情。
           if (token !== detailOpenToken) return
           detail = d
+          // 详情大图若不在缓存里（缓存被系统清理后计数还在），优先补拉这只
+          // 的原画：详情的 onerror 回落链 600/1800ms 后重试，正好能赶上
+          // 刚补进缓存的图。缓存正常时队列为空，这句是空操作。
+          prioritizeDexArtworkPrefetch([d.id])
           if (!complete) {
             // 首形态先出：图 + 基础信息先渲染，剩下的形态随后补。
             resetDetailState(d, true)
@@ -1139,6 +1361,7 @@ export function mountDex(el: HTMLElement): void {
         },
       })
       if (token !== detailOpenToken) return
+      detail = loaded
       if (!renderedFirst) {
         // 缓存命中（无渐进回调）：正常渲染一次。
         resetDetailState(detail, false)
@@ -1174,6 +1397,29 @@ export function mountDex(el: HTMLElement): void {
     }
   }
 
+  /**
+   * 详情页左右滑动切上一只 / 下一只（v1.3.5 反馈修复新增）。
+   * 只在从图鉴网格点进来的详情上启用（detailSwipeList 有值），按打开时
+   * 记下的网格顺序走；到头停住，不循环。返回 true 表示手势已处理，
+   * 祖先的页签滑动不再跟进；详情没开或没列表时返回 false。
+   */
+  function swipeDetail(dir: 1 | -1): boolean {
+    if (!detail || !detailSwipeList) return false
+    const idx = detailSwipeList.indexOf(detail.id)
+    if (idx < 0) return false
+    const next = detailSwipeList[idx + dir]
+    if (next === undefined) return true // 到头停住：手势吞掉，不切页签
+    void openDetail(next, { swipeList: detailSwipeList })
+    return true
+  }
+
+  // 详情页滑动挂在图鉴容器上：详情打开时才生效（swipeDetail 内部判断），
+  // 网格页不拦截——竖滑/点按照常，横滑会冒泡到页签切换。
+  attachHorizontalSwipe(body, {
+    onSwipeLeft: () => swipeDetail(1),
+    onSwipeRight: () => swipeDetail(-1),
+  })
+
   /* ---------------- 搜索联想 ---------------- */
 
   let suggestTimer: number | undefined
@@ -1190,7 +1436,7 @@ export function mountDex(el: HTMLElement): void {
       // 先等种子中文名就绪再搜：页签刚挂载时 loadSeedNames 可能还没跑完，
       // 否则吃吼霸 / 米立龙这类只在 names.json 里的名字搜不到。
       await loadSeedNames()
-      const results = await searchSpeciesCandidates(q, 8)
+      const results = await searchSpeciesCandidates(q, 30)
       if (liveQuery !== q) return
       if (results.length === 0) {
         suggestBox.hidden = true
@@ -1582,6 +1828,7 @@ export function mountDex(el: HTMLElement): void {
     if (selectedDexMove === slug && existing) {
       selectedDexMove = null
       existing.remove()
+      restoreRowInView(moveListEl.querySelector<HTMLButtonElement>(`[data-move="${CSS.escape(slug)}"]`))
       return
     }
     selectedDexMove = slug
@@ -1682,6 +1929,7 @@ export function mountDex(el: HTMLElement): void {
     if (selectedDexAbility === slug && existing) {
       selectedDexAbility = null
       existing.remove()
+      restoreRowInView(abilityListEl.querySelector<HTMLButtonElement>(`[data-ability="${CSS.escape(slug)}"]`))
       return
     }
     selectedDexAbility = slug
@@ -1819,6 +2067,7 @@ export function mountDex(el: HTMLElement): void {
     if (selectedDexItem === slug && existing) {
       selectedDexItem = null
       existing.remove()
+      restoreRowInView(itemListEl.querySelector<HTMLButtonElement>(`[data-item="${CSS.escape(slug)}"]`))
       return
     }
     selectedDexItem = slug
@@ -1906,6 +2155,7 @@ export function mountDex(el: HTMLElement): void {
     if (selectedBall === slug && existing) {
       selectedBall = null
       existing.remove()
+      restoreRowInView(ballListEl.querySelector<HTMLButtonElement>(`[data-ball="${CSS.escape(slug)}"]`))
       return
     }
     selectedBall = slug
@@ -2005,9 +2255,20 @@ export function mountDex(el: HTMLElement): void {
     eggListEl.querySelectorAll<HTMLButtonElement>('[data-egg-head]').forEach((btn) => {
       btn.addEventListener('click', () => {
         const slug = btn.dataset.eggHead ?? ''
-        expandedEgg = expandedEgg === slug ? null : slug
-        if (expandedEgg === slug && !eggVisibleMap.has(slug)) eggVisibleMap.set(slug, 60)
-        void renderEggDex()
+        const collapsing = expandedEgg === slug
+        expandedEgg = collapsing ? null : slug
+        if (!collapsing && !eggVisibleMap.has(slug)) eggVisibleMap.set(slug, 60)
+        void renderEggDex().then(() => {
+          // 收起时整列表重绘、行数变少，滚动位置会滑到别的群：把收起的
+          // 那个群头滚回视口中央。展开时不动（成员在下面自然出现）。
+          if (collapsing) {
+            restoreRowInView(
+              eggListEl.querySelector<HTMLButtonElement>(
+                `[data-egg-head="${CSS.escape(slug)}"]`,
+              ),
+            )
+          }
+        })
       })
     })
     eggListEl.querySelectorAll<HTMLButtonElement>('[data-egg-more]').forEach((btn) => {

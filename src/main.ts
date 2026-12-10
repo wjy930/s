@@ -7,6 +7,7 @@ import { clearTeamsReturn, clearUsageReturn } from './lib/nav-handoff'
 import { navigateTo } from './lib/router'
 import { loadSeedNames } from './lib/names'
 import { installPrefetchPauseListeners } from './lib/prefetch-pause'
+import { attachHorizontalSwipe } from './lib/swipe'
 import { initTheme } from './lib/theme'
 import { checkForUpdate } from './lib/update'
 import { maybeShowChangelogModal, maybeShowAuthorMessageModal, mountAbout, mountDistributions, openMoreSheet } from './more'
@@ -110,6 +111,48 @@ moreBtn.innerHTML =
   '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg><span>更多</span>'
 moreBtn.addEventListener('click', openMoreSheet)
 topnav.appendChild(moreBtn)
+
+// 顶部页签左右滑动切换（v1.3.5 反馈修复新增）：在内容区横滑切页签，
+// 顺序与顶栏一致（队伍配置 / 使用率 / 图鉴 / 计算器 / 常用资料 / 更多），
+// 到头停住。更多不是页面：从常用资料左滑打开更多菜单。
+// 图鉴详情打开时不切页签（详情自己处理左右滑）；关于/留言板等子页不参与。
+const TAB_SWIPE_ORDER: Array<TabId | 'more'> = ['teams', 'usage', 'dex', 'calculator', 'reference', 'more']
+attachHorizontalSwipe(view, {
+  shouldTrack: (e) => {
+    // 图鉴详情打开时，手势归详情（切上一只/下一只），不切页签。
+    const t = e.target as HTMLElement | null
+    return !t?.closest?.('.dex-detail-art')
+  },
+  onSwipeLeft: () => {
+    const cur = window.location.hash.replace(/^#\/?/, '')
+    const idx = TAB_SWIPE_ORDER.indexOf(cur as TabId | 'more')
+    if (idx < 0 || idx >= TAB_SWIPE_ORDER.length - 1) return false
+    const next = TAB_SWIPE_ORDER[idx + 1]
+    if (next === 'more') {
+      openMoreSheet()
+      return true
+    }
+    const tab = TABS.find((t) => t.id === next)
+    if (!tab) return false
+    if (tab.hash !== '#/teams') clearTeamsReturn()
+    if (tab.hash !== '#/usage') clearUsageReturn()
+    navigateTo(tab.hash)
+    return true
+  },
+  onSwipeRight: () => {
+    const cur = window.location.hash.replace(/^#\/?/, '')
+    const idx = TAB_SWIPE_ORDER.indexOf(cur as TabId | 'more')
+    if (idx <= 0) return false
+    const prev = TAB_SWIPE_ORDER[idx - 1]
+    if (prev === 'more') return false
+    const tab = TABS.find((t) => t.id === prev)
+    if (!tab) return false
+    if (tab.hash !== '#/teams') clearTeamsReturn()
+    if (tab.hash !== '#/usage') clearUsageReturn()
+    navigateTo(tab.hash)
+    return true
+  },
+})
 
 function tabFromHash(): TabId {
   const hash = window.location.hash.replace(/^#\/?/, '')

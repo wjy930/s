@@ -213,7 +213,79 @@ export async function submitUserTeam(team: UserTeam): Promise<UserTeam> {
 /** ── 组队码复制统计（team_copy_events 集合）──
  * 只记队伍（teamKey / rentalCode）和一个匿名设备 id，不记人、不记 IP。
  * 集合可能尚未创建（用户还没按指南建好），请求失败时静默。
+ *
+ * 批量同步（v1.3.5，省资源点）：以前每次复制都往库里写一行；现在先攒
+ * 在本地（localStorage 队列，关 App 也不丢），攒够 10 条、或 30 秒、
+ * 或页面隐藏时，一次写一个批量文档（events 数组）。失败留队下次重
+ * 试；每条事件带唯一 id，读数时按 id 去重——写成功了但本地没来得及
+ * 清队（崩溃/断电）导致重发，也不会重复记。
  */
+
+const COPY_EVENTS_KEY = 'pca:copy-events-pending'
+const COPY_BATCH_SIZE = 10
+const COPY_FLUSH_DELAY_MS = 30_000
+
+interface PendingCopyEvent {
+  id: string
+  teamKey: string
+  rentalCode: string
+  deviceId: string
+  createdAt: string
+}
+
+function readPendingCopyEvents(): PendingCopyEvent[] {
+  try {
+    const raw = localStorage.getItem(COPY_EVENTS_KEY)
+    if (!raw) return []
+    const parsed = JSON.parse(raw) as unknown
+    if (!Array.isArray(parsed)) return []
+    return parsed.filter(
+      (e): e is PendingCopyEvent =>
+        typeof e === 'object' &&
+        e !== null &&
+        typeof (e as PendingCopyEvent).id === 'string' &&
+        typeof (e as PendingCopyEvent).teamKey === 'string',
+    )
+  } catch {
+    return []
+  }
+}
+
+function writePendingCopyEvents(events: PendingCopyEvent[]): void {
+  try {
+    if (events.length === 0) localStorage.removeItem(COPY_EVENTS_KEY)
+    else localStorage.setItem(COPY_EVENTS_KEY, JSON.stringify(events))
+  } catch {
+    /* 忽略 */
+  }
+}
+
+let copyFlushTimer: number | undefined
+let copyFlushing = false
+
+/** 本设备还没同步的复制次数（teamKey → 条数）：列表上本地先 +1 显示用。 */
+export function getPendingCopyCount(teamKey: string): number {
+  return readPendingCopyEvents().filter((e) => e.teamKey === teamKey).length
+}
+
+function scheduleCopyFlush(): void {
+  if (copyFlushTimer !== undefined) return
+  copyFlushTimer = window.setTimeout(() => {
+    copyFlushTimer = undefined
+    void flushCopyEvents()
+  }, COPY_FLUSH_DELAY_MS)
+}
+
+// 页面隐藏时把攒着的统计写出去（关 App 前最后一次机会；写不完也不丢，
+// 队列在 localStorage 里，下次打开再同步）。
+if (typeof window !== 'undefined' && typeof document !== 'undefined') {
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) void flushCopyEvents()
+  })
+  window.addEventListener('pagehide', () => {
+    void flushCopyEvents()
+  })
+}
 
 const DEVICE_ID_KEY = 'pkm-device-id'
 
@@ -237,47 +309,122 @@ export function getDeviceId(): string {
   return id
 }
 
-/** 组队码复制记一行（fire-and-forget）：
- * 未配置 CloudBase 时静默跳过；请求失败静默（不弹错、不重试）。
+/** 组队码复制记一笔（只进本地队列，不立刻写库）：
+ * 未配置 CloudBase 时静默跳过。攒够 10 条、或 30 秒、或页面隐藏时，
+ * 一次写一个批量文档（见 flushCopyEvents）。队列存 localStorage，
+ * 关 App 也不丢；写失败留队下次重试。
  * 不 await、不返回值，调用方不要等它。 */
 export function logRentalCodeCopy(teamKey: string, rentalCode: string): void {
   if (!cloudbaseConfigured()) return
-  void (async () => {
-    try {
-      const app = await ensureCloudbaseAuth()
-      const db = app.database()
-      await db.collection('team_copy_events').add({
-        teamKey,
-        rentalCode,
-        deviceId: getDeviceId(),
-        createdAt: new Date().toISOString(),
-      })
-    } catch {
-      // 统计失败（集合不存在、网络不通等）静默，不影响复制本身
+  const queue = readPendingCopyEvents()
+  queue.push({
+    id: `${getDeviceId()}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`,
+    teamKey,
+    rentalCode,
+    deviceId: getDeviceId(),
+    createdAt: new Date().toISOString(),
+  })
+  writePendingCopyEvents(queue)
+  if (queue.length >= COPY_BATCH_SIZE) {
+    window.clearTimeout(copyFlushTimer)
+    copyFlushTimer = undefined
+    void flushCopyEvents()
+  } else {
+    scheduleCopyFlush()
+  }
+}
+
+/** 把攒着的复制事件一次写成一个批量文档；失败留队下次重试。
+ * 写成功才清队：清之前只删掉这次写掉的 id（期间新进来的不动）。
+ * 写成功后批量读缓存失效，下次读数立刻把刚同步的算进去（总数不回落）。 */
+export async function flushCopyEvents(): Promise<void> {
+  if (copyFlushing || !cloudbaseConfigured()) return
+  const queue = readPendingCopyEvents()
+  if (queue.length === 0) return
+  copyFlushing = true
+  try {
+    const app = await ensureCloudbaseAuth()
+    const db = app.database()
+    await db.collection('team_copy_events').add({
+      batch: true,
+      events: queue,
+      createdAt: new Date().toISOString(),
+    })
+    const sent = new Set(queue.map((e) => e.id))
+    writePendingCopyEvents(readPendingCopyEvents().filter((e) => !sent.has(e.id)))
+    batchCopyCache = null
+  } catch {
+    // 失败留队，下次触发时重试；不弹错、不丢数据
+  } finally {
+    copyFlushing = false
+  }
+}
+
+/** 批量文档里的复制次数（teamKey → 条数，按事件 id 去重）：
+ * 结果缓存 10 分钟——批量文档变化慢，没必要每渲染一次就多查一次。 */
+let batchCopyCache: { at: number; counts: Map<string, number> } | null = null
+const BATCH_COPY_CACHE_TTL_MS = 10 * 60 * 1000
+
+async function getBatchCopyCounts(): Promise<Map<string, number>> {
+  if (batchCopyCache && Date.now() - batchCopyCache.at < BATCH_COPY_CACHE_TTL_MS) {
+    return batchCopyCache.counts
+  }
+  const counts = new Map<string, number>()
+  try {
+    const app = await ensureCloudbaseAuth()
+    const db = app.database()
+    const res = await db
+      .collection('team_copy_events')
+      .where({ batch: true })
+      .limit(500)
+      .get()
+    const rows = Array.isArray(res?.data) ? res.data : []
+    const seen = new Set<string>()
+    for (const row of rows) {
+      const events = (row as { events?: unknown })?.events
+      if (!Array.isArray(events)) continue
+      for (const e of events) {
+        const ev = e as { id?: unknown; teamKey?: unknown }
+        if (typeof ev?.id !== 'string' || seen.has(ev.id)) continue
+        seen.add(ev.id)
+        if (typeof ev?.teamKey !== 'string' || !ev.teamKey) continue
+        counts.set(ev.teamKey, (counts.get(ev.teamKey) ?? 0) + 1)
+      }
     }
-  })()
+  } catch {
+    return batchCopyCache?.counts ?? new Map()
+  }
+  batchCopyCache = { at: Date.now(), counts }
+  return counts
 }
 
 /** 批量读租借码复制次数（team_copy_events 集合）：
  * 一次查询拉回给定 teamKey 的全部事件行，客户端按 teamKey 计数；
- * 只给当前页有租借码的队伍查，不逐支查。失败时返回空 Map
- * （调用方不显示次数，不报错、不写测试记录）。 */
+ * 只给当前页有租借码的队伍查，不逐支查。批量文档（v1.3.5，一次写
+ * 多条）另外读、按事件 id 去重后累加，读数缓存 10 分钟。
+ * 失败时返回空 Map（调用方不显示次数，不报错、不写测试记录）。 */
 export async function getCopyCounts(teamKeys: string[]): Promise<Map<string, number>> {
   const counts = new Map<string, number>()
   if (!cloudbaseConfigured() || teamKeys.length === 0) return counts
   try {
     const app = await ensureCloudbaseAuth()
     const db = app.database()
-    const res = await db
-      .collection('team_copy_events')
-      .where({ teamKey: db.command.in(teamKeys) })
-      .limit(1000)
-      .get()
+    const [res, batchCounts] = await Promise.all([
+      db
+        .collection('team_copy_events')
+        .where({ teamKey: db.command.in(teamKeys) })
+        .limit(1000)
+        .get(),
+      getBatchCopyCounts(),
+    ])
     const rows = Array.isArray(res?.data) ? res.data : []
     for (const row of rows) {
       const k = typeof row?.teamKey === 'string' ? row.teamKey : ''
       if (!k) continue
       counts.set(k, (counts.get(k) ?? 0) + 1)
+    }
+    for (const [k, n] of batchCounts) {
+      if (teamKeys.includes(k)) counts.set(k, (counts.get(k) ?? 0) + n)
     }
   } catch {
     // 读不到（集合不存在、网络不通）时返回空，调用方不显示次数

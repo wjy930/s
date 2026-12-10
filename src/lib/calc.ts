@@ -132,6 +132,8 @@ export interface DamageResult {
   maxPct: number
   /** 随机数 0.85–1.00 造成的伤害区间说明。 */
   hitsToKo: number | null
+  /** 16 档随机数里能一击击败的占比（0–1）：按每档实际伤害算，不是区间估算。 */
+  koChance: number
   effectiveness: number
 }
 
@@ -161,6 +163,12 @@ export function calcDamage(input: DamageInput): DamageResult {
   const max = Math.max(1, Math.floor(base * modifier))
   const min = Math.max(1, Math.floor(base * modifier * 0.85))
   const hp = Math.max(1, input.defenderHp)
+  // 16 档随机数逐档算真实伤害（与 min/max 同一公式，min/max 即 85/100 两档），
+  // 一击击败概率 = 伤害 ≥ HP 的档数 / 16。
+  let koRolls = 0
+  for (let r = 85; r <= 100; r++) {
+    if (Math.max(1, Math.floor(base * modifier * (r / 100))) >= hp) koRolls++
+  }
   const hitsToKo =
     min >= hp ? 1 : eff === 0 ? null : Math.ceil(hp / max)
   return {
@@ -169,6 +177,7 @@ export function calcDamage(input: DamageInput): DamageResult {
     minPct: Math.round((min / hp) * 1000) / 10,
     maxPct: Math.round((max / hp) * 1000) / 10,
     hitsToKo,
+    koChance: eff === 0 ? 0 : koRolls / 16,
     effectiveness: eff,
   }
 }

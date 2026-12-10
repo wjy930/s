@@ -197,7 +197,11 @@
   border: 1px solid var(--border);
   border-radius: var(--radius-input);
   box-shadow: var(--shadow-float);
-  overflow: hidden;
+  /* 联想可滚动（v1.3.5）：只出几条又翻不动，目标排后面就点不到。 */
+  max-height: min(280px, 45vh);
+  overflow-y: auto;
+  overflow-x: hidden;
+  overscroll-behavior: contain;
 }
 
 .upload-suggest button {

@@ -304,12 +304,13 @@
 
 .team-card-head {
   display: flex;
+  flex-wrap: wrap;
   align-items: flex-start;
   gap: 10px;
 }
 
 .team-card-title {
-  flex: 1;
+  flex: 1 1 160px;
   min-width: 0;
 }
 
@@ -345,6 +346,16 @@
 
 .fav-btn.fav-active {
   color: var(--brand);
+}
+
+/* 收藏星挪到标题后面、紧贴标题：行内显示，不再占卡片头右端一格。 */
+.team-card-title h3 .fav-btn {
+  display: inline;
+  min-height: 0;
+  min-width: 0;
+  padding: 0 2px;
+  font-size: 16px;
+  vertical-align: -1px;
 }
 
 .team-meta {
@@ -493,6 +504,25 @@
   object-fit: contain;
 }
 
+/* 队员携带物图标（v1.3.5）：叠在立绘左下角的小图标，不占布局、
+   不撑高 chip；外层 wrap 与立绘同尺寸，图标纯覆盖。 */
+.member-sprite-wrap {
+  position: relative;
+  width: 52px;
+  height: 52px;
+  flex: none;
+}
+
+.member-item-icon {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: 20px;
+  height: 20px;
+  object-fit: contain;
+  pointer-events: none;
+}
+
 .member-detail-sprite {
   width: 56px;
   height: 56px;
@@ -521,6 +551,31 @@
 .rental-code {
   font-size: 14px;
   color: var(--muted);
+}
+
+/* 租借码（v1.3.5 反馈修复）：收紧凑放进卡片头右上角，不再是全宽粉色横条。
+ * 标题短时贴在标题行右端，标题长时换到下一行右对齐；复制按钮收小。 */
+.team-rental-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  margin-left: auto;
+}
+
+.team-rental-head .rental-code {
+  font-weight: 600;
+}
+
+.team-rental-head .rental-code--none {
+  font-weight: 500;
+}
+
+.team-rental-head .team-copy {
+  min-height: 28px;
+  padding: 0 10px;
+  font-size: 13px;
 }
 
 /* 租借码复制次数：读到前是空 span，不占地方；读到后显示“已被复制 X 次”。 */

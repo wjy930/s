@@ -11,7 +11,7 @@
  */
 
 import { CHAMPIONS_CORE_MOVE_ZH, MOVE_ZH_CORRECTIONS, TYPE_ZH } from './reference-data'
-import { bestNameTier } from './search'
+import { isLatinQuery, matchSourceTiers, type NameMatchTiers } from './search'
 import dexSpritesUrl from '../data/seed/dex-sprites.json?url'
 import speciesSeedUrl from '../data/seed/species.json?url'
 import moveDetailsUrl from '../data/seed/move-details.json?url'
@@ -22,6 +22,7 @@ import ballDetailsUrl from '../data/seed/ball-details.json?url'
 import eggGroupsUrl from '../data/seed/egg-groups.json?url'
 import gameDexesUrl from '../data/seed/game-dexes.json?url'
 import subFormsUrl from '../data/seed/sub-forms.json?url'
+import usageSeedUrl from '../data/seed/usage.json?url'
 
 const BASE = 'https://pokeapi.co/api/v2'
 const CACHE_TTL_MS = 24 * 60 * 60 * 1000
@@ -594,6 +595,17 @@ export async function getBundledSpeciesIds(): Promise<number[]> {
   return list.map((s) => s.id).sort((a, b) => a - b)
 }
 
+/**
+ * 包内图鉴种子里的物种 slug 表（id → 物种 slug；v1.3.5 形态判定用）。
+ * 使用率榜单里形态条目的 slug 与物种 slug 不同（如 arcanine-hisui vs
+ * arcanine），据此判定形态——不用硬编码后缀，Porygon-Z、Ho-Oh 这类
+ * 自带连字符的物种也不会误判；Mega 也按形态处理。
+ */
+export async function getBundledSpeciesSlugs(): Promise<Map<number, string>> {
+  const list = await loadSpeciesSeed()
+  return new Map(list.map((s) => [s.id, s.slug]))
+}
+
 export async function getGenerationSpeciesList(genId: number): Promise<SpeciesListItem[]> {
   const range = GEN_RANGES_STATIC.find(([id]) => id === genId)
   const [seed, artwork] = await Promise.all([loadSpeciesSeed(), loadDexArtworkIds()])
@@ -718,6 +730,8 @@ export async function getAllSpecies(): Promise<SpeciesListItem[]> {
  * 单字联想：前缀 > 连续包含 > 跳字子序列（见 src/lib/search.ts）。
  * 中文名只在已加载过（浏览过对应世代或查过详情）时才有，
  * 未加载的以英文名匹配。
+ * 同档内按官方双打使用率名次排（热门在前），未上榜的按图鉴编号；
+ * 再也不按编号排热门后面。
  */
 export async function searchSpeciesCandidates(
   query: string,
@@ -725,21 +739,61 @@ export async function searchSpeciesCandidates(
 ): Promise<SpeciesListItem[]> {
   const q = query.trim().toLowerCase()
   if (!q) return []
-  const all = await getAllSpecies()
+  const [all, rankMap] = await Promise.all([getAllSpecies(), loadUsageRankMap()])
   const map = getZhMap()
-  const starts: SpeciesListItem[] = []
-  const contains: SpeciesListItem[] = []
-  const subseq: SpeciesListItem[] = []
+  const latin = isLatinQuery(q)
+  const scored: Array<{ item: SpeciesListItem; tiers: NameMatchTiers }> = []
+  let hasPinyinMatch = false
   for (const item of all) {
     const zh = map[item.nameEn]
-    const tier = bestNameTier(q, zh, item.nameEn, knownPinyin(item.nameEn))
-    if (tier < 0) continue
-    const entry = { ...item, nameZh: zh }
-    if (tier === 0) starts.push(entry)
-    else if (tier === 1) contains.push(entry)
-    else subseq.push(entry)
+    const tiers = matchSourceTiers(q, zh, item.nameEn, knownPinyin(item.nameEn))
+    if (tiers.zh < 0 && tiers.en < 0 && tiers.py < 0) continue
+    if (tiers.py >= 0) hasPinyinMatch = true
+    scored.push({ item: { ...item, nameZh: zh }, tiers })
   }
-  return [...starts, ...contains, ...subseq].slice(0, limit)
+  // 拼音优先（v1.3.5）：拉丁字母查询且有拼音命中时，拼音匹配的排前面、
+  // 英文匹配的排后面——之前同档内只按使用率排，热门英文名总把拼音
+  // 匹配挤到后面。没有拼音命中时（纯英文输入）保持原有顺序。
+  // 组内：先按该来源的档位（前缀 > 包含 > 跳字），再按使用率、编号。
+  const pinyinFirst = latin && hasPinyinMatch
+  const groupOf = (t: NameMatchTiers): number => (pinyinFirst && t.py >= 0 ? 0 : 1)
+  const tierOf = (t: NameMatchTiers): number => {
+    if (pinyinFirst && t.py >= 0) return t.py
+    const hit = [t.zh, t.en, t.py].filter((x) => x >= 0)
+    return hit.length ? Math.min(...hit) : 99
+  }
+  scored.sort(
+    (a, b) =>
+      groupOf(a.tiers) - groupOf(b.tiers) ||
+      tierOf(a.tiers) - tierOf(b.tiers) ||
+      (rankMap.get(a.item.nameEn) ?? Infinity) - (rankMap.get(b.item.nameEn) ?? Infinity) ||
+      a.item.id - b.item.id,
+  )
+  return scored.map((s) => s.item).slice(0, limit)
+}
+
+/** 双打使用率名次（物种 slug → 名次）：联想排序用，包内种子快照，随每日同步更新；失败返回空表（退回编号排序）。 */
+let usageRankPromise: Promise<Map<string, number>> | null = null
+function loadUsageRankMap(): Promise<Map<string, number>> {
+  if (!usageRankPromise) {
+    usageRankPromise = (async () => {
+      try {
+        const res = await fetch(usageSeedUrl)
+        if (!res.ok) return new Map<string, number>()
+        const json = (await res.json()) as {
+          rankings?: { double?: Array<{ slug: string; rank: number }> }
+        }
+        const m = new Map<string, number>()
+        for (const r of json.rankings?.double ?? []) {
+          if (r.slug && Number.isFinite(r.rank)) m.set(r.slug, r.rank)
+        }
+        return m
+      } catch {
+        return new Map<string, number>()
+      }
+    })()
+  }
+  return usageRankPromise
 }
 
 /* ------------------------------------------------------------------ */
@@ -785,6 +839,12 @@ export interface DexFormData {
   hasShiny: boolean
   /** 该形态的习得表（主系列；调用方必须标注来源）。 */
   learnset: LearnsetGroup[]
+  /**
+   * 按版本组分的习得表（v1.3.5：图鉴招式区版本切换用；目前只建朱/紫与
+   * 剑/盾两组）。数据与 learnset 同源（PokeAPI version_group_details），
+   * 不多发请求；某组为空表示该宝可梦在该版本里没有习得表。
+   */
+  learnsetByGroup: Record<string, LearnsetGroup[]>
   versionGroupZh: string
   /** 该形态的基础经验值（PokeAPI pokemon.base_experience；无数据为 null）。 */
   baseExperience: number | null
@@ -967,38 +1027,34 @@ const VERSION_GROUP_ZH: Record<string, string> = {
   'red-blue': '红 / 绿',
 }
 
-function buildLearnset(
+/**
+ * 按指定版本组建习得表（v1.3.5：图鉴招式区版本切换用；朱/紫、剑/盾各一份）。
+ * 数据就是 PokeAPI pokemon 接口里现成的 version_group_details，不多发请求。
+ * 同一招式在同一版本组可能有多个习得方式，全部保留；同一方式内同一招式
+ * 只留一条（取最早学会的级别，Lv.0 为进化时学会）；分组顺序：升级、
+ * 招式学习器、教授招式、蛋招式。
+ */
+export function buildLearnsetForGroup(
   moves: ApiPokemon['moves'],
-): { groups: LearnsetGroup[]; versionGroupZh: string } {
-  // 找出该宝可梦出现过的最新版本组
-  let bestIdx = Number.POSITIVE_INFINITY
-  let bestGroup = ''
-  for (const m of moves) {
-    for (const d of m.version_group_details) {
-      const idx = VERSION_GROUP_ORDER.indexOf(d.version_group.name)
-      if (idx !== -1 && idx < bestIdx) {
-        bestIdx = idx
-        bestGroup = d.version_group.name
-      }
-    }
-  }
+  group: string,
+): LearnsetGroup[] {
   const groupsMap = new Map<string, LearnsetGroup>()
   for (const m of moves) {
     const details = m.version_group_details.filter(
-      (d) => d.version_group.name === bestGroup,
+      (d) => d.version_group.name === group,
     )
     if (details.length === 0) continue
     // 同一招式在同一版本组可能有多个习得方式，全部保留
     for (const d of details) {
       const methodEn = d.move_learn_method.name
       const methodZh = METHOD_ZH[methodEn] ?? methodEn
-      let group = groupsMap.get(methodEn)
-      if (!group) {
-        group = { methodZh, methodEn, entries: [] }
-        groupsMap.set(methodEn, group)
+      let g = groupsMap.get(methodEn)
+      if (!g) {
+        g = { methodZh, methodEn, entries: [] }
+        groupsMap.set(methodEn, g)
       }
       const moveZh = knownZhName(displayMoveName(m.move.name))
-      group.entries.push({
+      g.entries.push({
         moveEn: displayMoveName(m.move.name),
         moveZh,
         level: methodEn === 'level-up' ? d.level_learned_at : undefined,
@@ -1008,7 +1064,7 @@ function buildLearnset(
   const groups = [...groupsMap.values()].map((g) => {
     // 同一招式只留一条：取最早学会的级别（Lv.0 为进化时学会）。
     // 同一版本组内同一招式可能出现多个级别（如究极日月里火花 Lv.1 和 Lv.7），
-    // 跨版本绝不合并——版本已在上面按 bestGroup 过滤过。
+    // 跨版本绝不合并——版本已在上面按 group 过滤过。
     const byMove = new Map<string, (typeof g.entries)[number]>()
     for (const e of g.entries) {
       const prev = byMove.get(e.moveEn)
@@ -1030,7 +1086,25 @@ function buildLearnset(
   groups.sort(
     (a, b) => (order.indexOf(a.methodEn) + 100) % 100 - ((order.indexOf(b.methodEn) + 100) % 100),
   )
-  return { groups, versionGroupZh: VERSION_GROUP_ZH[bestGroup] ?? bestGroup }
+  return groups
+}
+
+function buildLearnset(
+  moves: ApiPokemon['moves'],
+): { groups: LearnsetGroup[]; versionGroupZh: string } {
+  // 找出该宝可梦出现过的最新版本组
+  let bestIdx = Number.POSITIVE_INFINITY
+  let bestGroup = ''
+  for (const m of moves) {
+    for (const d of m.version_group_details) {
+      const idx = VERSION_GROUP_ORDER.indexOf(d.version_group.name)
+      if (idx !== -1 && idx < bestIdx) {
+        bestIdx = idx
+        bestGroup = d.version_group.name
+      }
+    }
+  }
+  return { groups: buildLearnsetForGroup(moves, bestGroup), versionGroupZh: VERSION_GROUP_ZH[bestGroup] ?? bestGroup }
 }
 
 /** PokeAPI 招式 slug 转展示英文名（wood-hammer → Wood Hammer 近似；详情以 move 接口为准）。
@@ -1573,8 +1647,9 @@ function notifyDetailProgress(key: string, d: DexDetail, complete: boolean): voi
 /* 详情页磁盘缓存（v1.2.6）：建好的 DexDetail 直接存 localStorage，      */
 /* 二次打开（跨会话）零请求直接渲染。宝可梦本体约 350KB 不适合进磁盘，   */
 /* 建好的详情只有约 10–15KB。24h TTL，总量约 2MB、按时间淘汰最旧的。     */
+/* v2：详情结构加了 learnsetByGroup（v1.3.5 招式区版本切换），旧缓存直接作废。 */
 /* ------------------------------------------------------------------ */
-const DETAIL_DISK_KEY = 'pca:dex-detail-cache:v1'
+const DETAIL_DISK_KEY = 'pca:dex-detail-cache:v2'
 const DETAIL_DISK_BUDGET_BYTES = 2 * 1024 * 1024
 
 interface DetailDiskEntry {
@@ -1731,6 +1806,11 @@ async function buildVarietyForms(mon: ApiPokemon, species: ApiSpecies): Promise<
   const shinySpritePixel = toJsDelivr(mon.sprites.front_shiny ?? '')
   const hasShiny = Boolean(oa?.front_shiny ?? mon.sprites.front_shiny)
   const { groups, versionGroupZh } = buildLearnset(mon.moves)
+  // 图鉴招式区版本切换用（v1.3.5）：朱/紫、剑/盾各一份，同源数据、不多发请求。
+  const learnsetByGroup: Record<string, LearnsetGroup[]> = {
+    'scarlet-violet': buildLearnsetForGroup(mon.moves, 'scarlet-violet'),
+    'sword-shield': buildLearnsetForGroup(mon.moves, 'sword-shield'),
+  }
   const main: DexFormData = {
     key: mon.name,
     labelZh,
@@ -1747,6 +1827,7 @@ async function buildVarietyForms(mon: ApiPokemon, species: ApiSpecies): Promise<
     shinySpritePixel,
     hasShiny,
     learnset: groups,
+    learnsetByGroup,
     versionGroupZh,
     baseExperience: typeof mon.base_experience === 'number' ? mon.base_experience : null,
   }

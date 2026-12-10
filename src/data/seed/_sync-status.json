@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-10T07:59:15.550Z",
+  "generatedAt": "2026-12-09T10:23:22.107Z",
   "season": "M9",
   "regulation": "M-D",
   "status": "partial",
@@ -9,81 +9,79 @@
       "failures": []
     },
     "poch": {
-      "teams": 310,
-      "rawEntries": 397,
-      "deduped": 2,
-      "rosterOnlySkipped": 85,
+      "teams": 372,
+      "rawEntries": 606,
+      "deduped": 5,
+      "rosterOnlySkipped": 229,
       "regulationInferred": {
-        "M-D": 200,
+        "M-D": 215,
         "M-C": 0
       },
       "failures": []
     },
     "pokemonchamp": {
-      "teams": 312,
-      "pages": 14,
-      "ids": 327,
+      "teams": 288,
+      "pages": 13,
+      "ids": 303,
       "failures": [
         "16：赛制未公布（站内标注待核验），跳过",
         "14：赛制未公布（站内标注待核验），跳过",
+        "13：赛制未公布（站内标注待核验），跳过",
         "12：赛制未公布（站内标注待核验），跳过",
         "11：赛制未公布（站内标注待核验），跳过",
-        "13：赛制未公布（站内标注待核验），跳过",
-        "9：赛制未公布（站内标注待核验），跳过",
         "10：赛制未公布（站内标注待核验），跳过",
+        "9：赛制未公布（站内标注待核验），跳过",
         "8：赛制未公布（站内标注待核验），跳过",
         "7：赛制未公布（站内标注待核验），跳过",
         "6：赛制未公布（站内标注待核验），跳过",
         "5：赛制未公布（站内标注待核验），跳过",
-        "4：赛制未公布（站内标注待核验），跳过",
         "3：赛制未公布（站内标注待核验），跳过",
+        "4：赛制未公布（站内标注待核验），跳过",
         "2：赛制未公布（站内标注待核验），跳过",
         "1：赛制未公布（站内标注待核验），跳过"
       ]
     },
     "pokefeed": {
-      "teams": 338,
+      "teams": 336,
       "byRegulation": {
-        "M-D": 41,
+        "M-D": 39,
         "M-C": 208,
         "M-B": 89
       },
       "failures": []
     },
     "pikalytics": {
-      "teams": 214,
+      "teams": 208,
       "tournamentsSeen": 50,
-      "qualifiedTournaments": 27,
-      "top8Candidates": 216,
-      "limitlessOk": 214,
+      "qualifiedTournaments": 26,
+      "top8Candidates": 208,
+      "limitlessOk": 208,
       "limitlessFail": 0,
-      "mismatchSkipped": 2,
-      "failures": [
-        "off-meta-fight-club-14-50-usd-prize-pool-546770/Postar：物种与 Pikalytics 队伍表对不上，跳过",
-        "off-meta-fight-club-14-50-usd-prize-pool-546770/Flaneurx：物种与 Pikalytics 队伍表对不上，跳过"
-      ]
+      "mismatchSkipped": 0,
+      "failures": []
     }
   },
   "deduped": {
-    "mergedRaw": 1194,
-    "byRentalCode": 5,
-    "byConfig": 41
+    "mergedRaw": 1224,
+    "byRentalCode": 4,
+    "byConfig": 36
   },
   "droppedNoPoints": {
-    "total": 87,
+    "total": 85,
     "bySource": {
       "pokemonchamp": 36,
-      "pokefeed": 51
+      "pokefeed": 49
     }
   },
   "droppedIllegal": {
-    "total": 13,
+    "total": 16,
     "bySource": {
-      "metapulse": 13
+      "metapulse": 15,
+      "poch": 1
     }
   },
   "ordering": "regulation desc, updatedAt desc",
-  "totalTeams": 1048,
+  "totalTeams": 1083,
   "rankedNames": 288,
   "invalidPointsMembers": {
     "metapulse": 0,
@@ -93,7 +91,7 @@
     "pokefeed": null
   },
   "zhUnmapped": {
-    "count": 54,
+    "count": 50,
     "sample": [
       "Ace",
       "Aquabreak",
@@ -105,7 +103,6 @@
       "Dazzing Gleam",
       "Draft",
       "Dragalgeite",
-      "Dragon",
       "Dragonite Mega Stone",
       "Drain",
       "Fake",
@@ -115,21 +112,20 @@
       "Find a Partner",
       "Flabébéite",
       "Flash Canon",
+      "Frosslassite",
       "Glimmoraite",
       "Golisopodite",
       "Habaneroextract",
-      "Heatran Mega Stone",
       "Iron Treads",
+      "Jealousyflame",
       "Leek",
       "Magicalflame",
       "Malic Acid",
-      "Mega AbsolZ",
       "Mega Phalanx",
       "Nectar of the Gods",
       "None",
       "Omni-Transform",
       "Postpone",
-      "Qwilfish",
       "Raichu Mega StoneX",
       "Raichu Mega StoneY",
       "Raichunite",
@@ -146,9 +142,7 @@
       "Staraptorite",
       "Starmie Evolution Stone",
       "Surfing Tail",
-      "Tail Shed",
-      "Wide Destruction",
-      "缠红鹤"
+      "Wide Destruction"
     ]
   }
 }

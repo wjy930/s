@@ -628,6 +628,19 @@ a:focus-visible {
   flex: 1;
 }
 
+/* ---------- 下载 App（关于页顶部）：a.btn 当按钮用，文字居中、去下划线 ---------- */
+
+#downloadApp .download-apk-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-decoration: none;
+}
+
+#downloadApp .download-ios-note {
+  margin-top: 12px;
+}
+
 /* ---------- “作者的话”（v1.1.5，关于页） ---------- */
 
 .author-message-head {

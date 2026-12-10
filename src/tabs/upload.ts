@@ -524,7 +524,7 @@ export function mountUpload(el: HTMLElement, opts: UploadOptions = {}): void {
       async function fetchSuggest(q: string): Promise<void> {
         // 先等种子中文名就绪再搜，否则全量名表还没并入、联想会漏中文名。
         await loadSeedNames()
-        const results = await searchSpeciesCandidates(q, 6)
+        const results = await searchSpeciesCandidates(q, 30)
         if (input.value.trim() !== q) return
         if (results.length === 0) {
           box.hidden = true
