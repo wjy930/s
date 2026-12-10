@@ -5,6 +5,7 @@
  */
 import {
   APP_VERSION,
+  APK_DOWNLOAD_URL,
   AUTHOR_DOUYIN_ID,
   AUTHOR_GITHUB,
   AUTHOR_WECHAT_ID,
@@ -27,6 +28,7 @@ import {
   getMutedAuthorMessageHash,
   hashAuthorMessage,
   muteAuthorMessage,
+  refreshAuthorMessageCache,
   saveAuthorMessage,
 } from './lib/author-message'
 import { getThemePreference, setThemePreference, type ThemePreference } from './lib/theme'
@@ -78,6 +80,7 @@ export function openMoreSheet(): void {
           ${themeBtn('system', '跟随系统')}${themeBtn('light', '浅色')}${themeBtn('dark', '深色')}
         </div>
       </div>
+      <button type="button" class="sheet-item" data-action="download">下载 App</button>
       <button type="button" class="sheet-item" data-action="donate">打赏作者</button>
       <button type="button" class="sheet-item" data-action="feedback">留言板</button>
       <button type="button" class="sheet-item" data-action="distributions">官方配信</button>
@@ -101,7 +104,8 @@ export function openMoreSheet(): void {
     btn.addEventListener('click', () => {
       overlay.remove()
       const action = btn.dataset.action
-      if (action === 'donate') openDonateModal()
+      if (action === 'download') navigateTo('#/about')
+      else if (action === 'donate') openDonateModal()
       else if (action === 'feedback') navigateTo('#/feedback')
       else if (action === 'distributions') navigateTo('#/distributions')
       else if (action === 'tutorial') openTutorialModal()
@@ -353,9 +357,16 @@ export function openTutorialModal(): void {
     ?.addEventListener('click', () => overlay.remove())
 }
 
-/** 关于页（#/about）：版本、作者、数据来源、声明。 */
+/** 关于页（#/about）：版本、作者、数据来源、声明。下载 App 卡片放最上面。 */
 export function mountAbout(el: HTMLElement): void {
   el.innerHTML = `
+    <section class="card" id="downloadApp">
+      <h2>下载 App</h2>
+      <div class="btn-row">
+        <a class="btn download-apk-btn" href="${APK_DOWNLOAD_URL}" download>下载安卓 APK</a>
+      </div>
+      <p class="download-ios-note">iOS：用 Safari 打开本站，点分享 → 添加到主屏幕，即可像 App 一样使用。</p>
+    </section>
     <section class="card">
       <h2>关于本应用</h2>
       <p>宝冠军绘卷 · 独立版 v${APP_VERSION}</p>
@@ -537,6 +548,9 @@ function renderAuthorMessageSection(root: HTMLElement): void {
           render()
           try {
             await saveAuthorMessage(text, pw)
+            // 改完立即刷新本地缓存：作者本机不用等一天就看到新内容，
+            // 其他用户仍按一天一次的节奏拉。
+            refreshAuthorMessageCache(text || null)
             message = text || null
             editing = false
             saving = false

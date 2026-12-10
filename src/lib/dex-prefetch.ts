@@ -208,6 +208,7 @@ async function pump(): Promise<void> {
  * 启动全量预取（幂等：已在跑时只把优先世代提到队首并刷新进度）。
  * 首次启动等 2s 让首屏图先走，再开始后台预取。
  */
+let verifyPromise: Promise<{ verified: number; missing: number }> | null = null
 export function startDexArtworkPrefetch(
   priorityIds: number[],
   onProgress?: (done: number, total: number) => void,
@@ -219,24 +220,77 @@ export function startDexArtworkPrefetch(
     onProgressCb?.(doneSet.size, total)
     return
   }
-  if (dexPrefetchComplete()) {
-    onProgressCb?.(doneSet.size, total)
-    return
+  // 先实核缓存再决定要不要跑：计数可能谎报（缓存被系统清理后计数还在，
+  // 1025/1025 但图全没了）。先报当前计数，核完缺失再报纠正后的数、启动补跑。
+  onProgressCb?.(doneSet.size, total)
+  if (!verifyPromise) {
+    verifyPromise = verifyDexArtworkCache().finally(() => {
+      verifyPromise = null
+    })
   }
-  if (!canPrefetch()) {
-    onProgressCb?.(doneSet.size, total)
-    return
+  void verifyPromise.then(() => {
+    if (running) return
+    if (dexPrefetchComplete()) {
+      onProgressCb?.(doneSet.size, total)
+      return
+    }
+    if (!canPrefetch()) {
+      onProgressCb?.(doneSet.size, total)
+      return
+    }
+    running = true
+    window.setTimeout(() => {
+      void waitForSWReady()
+        .then(() => buildQueue(priorityIds))
+        .then(() => {
+          onProgressCb?.(doneSet.size, total)
+          return pump()
+        })
+        .catch(() => {
+          running = false
+        })
+    }, 2000)
+  })
+}
+
+/**
+ * 实核图片缓存（v1.3.5，根因修）：进度计数只存在 localStorage，
+ * 缓存本身可能被 iOS 清理 / SW 淘汰——计数 1025/1025 时缓存可能
+ * 是空的，之后预取还因为“已完成”直接返回、永远不补。进图鉴页时
+ * 对照真实缓存验一遍，缺的从计数里划掉、重新排队拉。
+ * 分批验（每批 100 个），避免一次占主线程太久。
+ */
+export async function verifyDexArtworkCache(): Promise<{ verified: number; missing: number }> {
+  loadDone()
+  if (doneSet.size === 0) return { verified: 0, missing: 0 }
+  let cache: Cache | null = null
+  try {
+    cache = await caches.open('pca-img-v1')
+  } catch {
+    return { verified: 0, missing: 0 }
   }
-  running = true
-  window.setTimeout(() => {
-    void waitForSWReady()
-      .then(() => buildQueue(priorityIds))
-      .then(() => {
-        onProgressCb?.(doneSet.size, total)
-        return pump()
-      })
-      .catch(() => {
-        running = false
-      })
-  }, 2000)
+  const ids = [...doneSet].sort((a, b) => a - b)
+  let missing = 0
+  for (let i = 0; i < ids.length; i += 100) {
+    const batch = ids.slice(i, i + 100)
+    const found = await Promise.all(
+      batch.map(async (id) => {
+        try {
+          return !!(await cache!.match(dexArtworkUrl(id)))
+        } catch {
+          return false
+        }
+      }),
+    )
+    batch.forEach((id, k) => {
+      if (!found[k]) {
+        doneSet.delete(id)
+        missing++
+      }
+    })
+    // 让出主线程，避免 1025 次查缓存卡住界面。
+    await new Promise((r) => window.setTimeout(r, 0))
+  }
+  if (missing > 0) saveDoneNow()
+  return { verified: doneSet.size, missing }
 }

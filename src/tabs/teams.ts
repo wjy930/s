@@ -18,7 +18,7 @@ import { bestNameTier } from '../lib/search'
 import { bindComposingSearch } from '../lib/composition'
 import { displayTitle } from '../lib/title'
 import { getFavorites, toggleFavorite } from '../lib/store'
-import { getCopyCounts, logRentalCodeCopy } from '../lib/cloudbase'
+import { getCopyCounts, getPendingCopyCount, logRentalCodeCopy } from '../lib/cloudbase'
 import { consumeTeamsQuery, consumeTeamsReturn, requestDexJump } from '../lib/nav-handoff'
 import { resolveDexTarget } from '../lib/names'
 import { megaShortLabel } from '../lib/pokeapi'
@@ -283,6 +283,15 @@ function teamCardHtml(
     ? `<span class="team-chip">${escapeHtml(team.regulation)}</span>`
     : ''
   const formatChip = `<span class="team-chip">${team.format === 'single' ? '单打' : '双打'}</span>`
+  // 租借码放卡片前面显眼位置（v1.3.5，AG 反馈）：标题下一行就是租借码，
+  // 有码直接复制、没码写“暂无”，不用翻到卡片底部找。
+  const rentalRowHtml = team.rentalCode
+    ? `<div class="team-rental">
+         <span class="rental-code">租借码 <code>${escapeHtml(team.rentalCode)}</code></span>
+         <button type="button" class="secondary team-copy" data-copy="${escapeHtml(team.rentalCode)}" data-team="${escapeHtml(team.id)}">复制</button>
+         <span class="copy-count" data-copy-count="${escapeHtml(team.id)}"></span>
+       </div>`
+    : `<div class="team-rental"><span class="rental-code rental-code--none">租借码 暂无</span></div>`
   // “当前胜率第一”徽标只贴给按胜率排出的真正胜率冠军（见 winRateChampionId），
   // 不再认种子 rank——MetaPulse 的 rank 是站内顺序，40% 胜率的队伍也会是 rank 1。
   const top1Banner = opts?.top1
@@ -302,6 +311,7 @@ function teamCardHtml(
         </div>
         <button type="button" class="fav-btn ${favorite ? 'fav-active' : ''}" data-fav="${escapeHtml(team.id)}" aria-label="收藏">${favorite ? '★' : '☆'}</button>
       </div>
+      ${rentalRowHtml}
       ${statsBlock(team)}
       <div class="team-members">
         ${team.members
@@ -312,11 +322,6 @@ function teamCardHtml(
       </div>
       <div class="team-actions">
         <button type="button" class="team-expand" data-expand="${escapeHtml(team.id)}">${expanded ? '收起详情 ▴' : '看完整配置（道具 · 特性 · 性格 · 能力点 · 招式） ▾'}</button>
-        ${team.rentalCode
-          ? `<span class="rental-code">租借码 <code>${escapeHtml(team.rentalCode)}</code></span>
-             <button type="button" class="secondary team-copy" data-copy="${escapeHtml(team.rentalCode)}" data-team="${escapeHtml(team.id)}">复制</button>
-             <span class="copy-count" data-copy-count="${escapeHtml(team.id)}"></span>`
-          : ''}
       </div>
       ${expanded ? `<div class="team-detail">${team.members.map((m) => memberDetailHtml(m, query)).join('')}<button type="button" class="secondary team-detail-close" data-expand="${escapeHtml(team.id)}">关闭</button></div>` : ''}
     </article>
@@ -336,6 +341,9 @@ const VIEW_KEY = 'pca:teamsView'
 let sourceFilter: SourceFilter = 'all'
 let formatFilter: FormatFilter = 'all'
 let pickFilter: PickFilter = 'none'
+/** 规则筛选（v1.3.5，AG 反馈）：默认 'latest' = 只看最新规则的队伍；
+ * 点别的芯片切到指定规则，'all' 看全部规则。切视图时不重置（两视图都有规则）。 */
+let regulationFilter: string = 'latest'
 let view: TeamsView = 'teams'
 let tourneyFilter: TourneyFilter = 'all'
 let tourneySort: TourneySortKey = 'default'
@@ -387,23 +395,28 @@ export function mountTeams(el: HTMLElement): void {
   let copyCounts = new Map<string, number>()
 
   /** 列表渲染后批量补读当前页的复制次数并填进卡片：
-   * 读不到（集合不存在、网络不通）就静默不显示，不报错。 */
+   * 显示数 = 服务器次数 + 本设备还没同步的次数（v1.3.5，复制统计攒着
+   * 批量同步）：复制完立刻 +1、看着是实时的；同步成功后待同步数归零、
+   * 批量计数补上，总数不回落、不重复记。读不到（集合不存在、网络不
+   * 通）就静默不显示，不报错。 */
   const refreshCopyCounts = (): void => {
-    const spans = [...el.querySelectorAll<HTMLElement>('[data-copy-count]')]
-    for (const s of spans) {
-      const n = copyCounts.get(s.dataset.copyCount as string)
-      if (n != null) s.textContent = `已被复制 ${n} 次`
+    const fillSpans = (): void => {
+      for (const s of el.querySelectorAll<HTMLElement>('[data-copy-count]')) {
+        const key = s.dataset.copyCount as string
+        const server = copyCounts.get(key)
+        const pending = getPendingCopyCount(key)
+        if (server == null && pending === 0) continue
+        s.textContent = `已被复制 ${(server ?? 0) + pending} 次`
+      }
     }
-    const missing = spans
+    fillSpans()
+    const missing = [...el.querySelectorAll<HTMLElement>('[data-copy-count]')]
       .map((s) => s.dataset.copyCount as string)
       .filter((id) => !copyCounts.has(id))
     if (missing.length === 0) return
     void getCopyCounts(missing).then((counts) => {
       for (const k of missing) copyCounts.set(k, counts.get(k) ?? 0)
-      for (const s of el.querySelectorAll<HTMLElement>('[data-copy-count]')) {
-        const n = copyCounts.get(s.dataset.copyCount as string)
-        if (n != null) s.textContent = `已被复制 ${n} 次`
-      }
+      fillSpans()
     })
   }
 
@@ -418,9 +431,11 @@ export function mountTeams(el: HTMLElement): void {
   }
   let dailyCache: { key: string; teams: Team[] } | null = null
   const getDailyPicks = (): Team[] => {
-    const key = `${dateKey}:${dailySalt}`
+    // 每日推荐从当前规则的精品池里抽（默认最新规则）：规则外的精品队
+    // 不进当日批次，否则默认视图里当日推荐会少于 20 支。
+    const key = `${dateKey}:${dailySalt}:${effectiveRegulation()}`
     if (dailyCache?.key === key) return dailyCache.teams
-    const teams = pickDaily(premiumTeams(allTeams), dateKey, dailySalt)
+    const teams = pickDaily(premiumTeams(viewTeamsList()), dateKey, dailySalt)
     dailyCache = { key, teams }
     return teams
   }
@@ -465,7 +480,51 @@ export function mountTeams(el: HTMLElement): void {
     if (view === 'tournament' && !matchesTourney(t)) return false
     if (!matchesBase(t)) return false
     if (view === 'teams' && !matchesPick(t)) return false
+    // 规则筛选（v1.3.5）：默认只看最新规则；'all' 不筛。
+    if (!matchesRegulation(t)) return false
     return formatFilter === 'all' || t.format === formatFilter
+  }
+
+  /** 规则谓词（v1.3.5）：列表与计数口径共用——芯片上的数必须和点开后
+   * 的列表一致（精品 50 支但默认只看 M-D 时列表只有 30 支，就不能再写 50）。 */
+  const matchesRegulation = (t: Team): boolean => {
+    const effReg = effectiveRegulation()
+    return effReg === 'all' || (t.regulation ?? '') === effReg
+  }
+
+  /** 最新规则（v1.3.5）：数据里最大的规则号（M-D > M-C > M-B）；默认只看最新规则。 */
+  const latestRegulation = (): string => {
+    let latest = ''
+    for (const t of allTeams) {
+      if (t.regulation && t.regulation > latest) latest = t.regulation
+    }
+    return latest
+  }
+  /** 当前生效的规则筛选值：'latest' 解析成最新规则，'all' 不筛。 */
+  const effectiveRegulation = (): string =>
+    regulationFilter === 'latest' ? latestRegulation() : regulationFilter
+  /** 数据里出现过的规则（降序）：切换芯片用。 */
+  const availableRegulations = (): string[] => {
+    const set = new Set<string>()
+    for (const t of allTeams) if (t.regulation) set.add(t.regulation)
+    return [...set].sort().reverse()
+  }
+  /** 规则切换芯片（最新规则单独一颗、标“最新规则”，其余规则各一颗、最后“全部规则”）。 */
+  const regulationChipsHtml = (): string => {
+    const latest = latestRegulation()
+    const chips: Array<{ key: string; label: string }> = [
+      { key: 'latest', label: latest ? `最新规则 ${latest}` : '最新规则' },
+      ...availableRegulations()
+        .filter((r) => r !== latest)
+        .map((r) => ({ key: r, label: r })),
+      { key: 'all', label: '全部规则' },
+    ]
+    return chips
+      .map(
+        (c) =>
+          `<button type="button" class="filter-chip ${regulationFilter === c.key ? 'active' : ''}" data-regulation="${c.key}">${c.label}</button>`,
+      )
+      .join('')
   }
 
   const computeCounts = (): Map<SourceFilter, number> => {
@@ -569,8 +628,10 @@ export function mountTeams(el: HTMLElement): void {
 
   /** 视图口径计数（v1.3.2）：顶部赛制计数、精品计数、收藏计数只按当前
    * 视图 + 赛制算，与搜索/来源/推荐筛选无关——筛空了也不再全显 0，
-   * 看着像没数据。来源明细行的各来源队数本来就是全量口径，不动。 */
-  const viewTeamsList = (): Team[] => allTeams.filter(matchesView)
+   * 看着像没数据。来源明细行的各来源队数本来就是全量口径，不动。
+   * （v1.3.5）规则筛选是视图层面的默认状态，也进计数口径：默认 M-D 时
+   * 精品芯片写 30 而不是 50，否则芯片数和点开后的列表对不上。 */
+  const viewTeamsList = (): Team[] => allTeams.filter(matchesView).filter(matchesRegulation)
   const viewFormatCounts = (): { all: number; double: number; single: number } => {
     const list = viewTeamsList()
     const double = list.filter((t) => t.format === 'double').length
@@ -586,7 +647,9 @@ export function mountTeams(el: HTMLElement): void {
 
   /** 空状态（v1.3.2）：写清是哪层筛空的，别笼统说“暂无符合条件的队伍”。 */
   const emptyStateHtml = (): string => {
-    if (viewTeamsList().length === 0) {
+    // 视图本身没数据（任何规则都没有）才说没数据；某个规则下没队时
+    // 走下面的筛选分支，别说成“赛事里还没有队伍”。
+    if (allTeams.filter(matchesView).length === 0) {
       return view === 'tournament'
         ? '<section class="card"><p>赛事里还没有队伍。赛事队伍每天早上同步，稍后再来看看。</p></section>'
         : '<section class="card"><p>暂无队伍数据，请检查网络后刷新重试。</p></section>'
@@ -598,9 +661,10 @@ export function mountTeams(el: HTMLElement): void {
       sourceFilter !== 'all' ||
       pickFilter !== 'none' ||
       formatFilter !== 'all' ||
+      regulationFilter !== 'latest' ||
       (view === 'tournament' && tourneyFilter !== 'all')
     if (filterActive) {
-      return '<section class="card"><p>当前筛选下暂无队伍，换个来源、赛制或类型试试。</p></section>'
+      return '<section class="card"><p>当前筛选下暂无队伍，换个规则、来源、赛制或类型试试。</p></section>'
     }
     return '<section class="card"><p>暂无符合条件的队伍。</p></section>'
   }
@@ -611,13 +675,13 @@ export function mountTeams(el: HTMLElement): void {
   const syncToolbar = () => {
     const fc = viewFormatCounts()
     const tc = tourneyCounts()
-    const teamsViewCount = allTeams.filter((t) => !isTournamentTeam(t)).length
+    const teamsViewCount = allTeams.filter((t) => !isTournamentTeam(t) && matchesRegulation(t)).length
     const setCount = (key: string, value: number) => {
       const span = el.querySelector(`[data-count="${key}"]`)
       if (span) span.textContent = String(value)
     }
     setCount('view-teams', teamsViewCount)
-    setCount('view-tournament', allTeams.length - teamsViewCount)
+    setCount('view-tournament', allTeams.filter((t) => isTournamentTeam(t) && matchesRegulation(t)).length)
     setCount('format-all', fc.all)
     setCount('format-double', fc.double)
     setCount('format-single', fc.single)
@@ -642,6 +706,9 @@ export function mountTeams(el: HTMLElement): void {
     el.querySelectorAll<HTMLElement>('[data-sort]').forEach((b) => {
       b.classList.toggle('active', b.dataset.sort === sortKeyNow)
     })
+    el.querySelectorAll<HTMLElement>('[data-regulation]').forEach((b) => {
+      b.classList.toggle('active', b.dataset.regulation === regulationFilter)
+    })
     el.querySelectorAll<HTMLElement>('[data-tourney]').forEach((b) => {
       b.classList.toggle('active', b.dataset.tourney === tourneyFilter)
     })
@@ -655,8 +722,8 @@ export function mountTeams(el: HTMLElement): void {
     const tc = tourneyCounts()
     const premCount = viewPremiumCount()
     const favCount = viewFavoritesCount()
-    const teamsViewCount = allTeams.filter((t) => !isTournamentTeam(t)).length
-    const tourneyViewCount = allTeams.length - teamsViewCount
+    const teamsViewCount = allTeams.filter((t) => !isTournamentTeam(t) && matchesRegulation(t)).length
+    const tourneyViewCount = allTeams.filter((t) => isTournamentTeam(t) && matchesRegulation(t)).length
     const { filtered, effSort, champId } = prepareList()
     el.innerHTML = `
       <section class="card teams-toolbar">
@@ -677,6 +744,9 @@ export function mountTeams(el: HTMLElement): void {
         <div class="teams-toolbar-row">
           <input type="search" class="teams-search" placeholder="${view === 'tournament' ? '搜宝可梦 / 赛事名 / 选手' : '搜宝可梦 / 道具 / 招式'}" value="${escapeHtml(query)}" aria-label="搜索队伍" />
           <button type="button" class="teams-refresh" data-refresh>↻ 刷新</button>
+        </div>
+        <div class="filter-group" role="group" aria-label="规则筛选">
+          ${regulationChipsHtml()}
         </div>
         <div class="teams-filters">
           ${
@@ -797,6 +867,14 @@ export function mountTeams(el: HTMLElement): void {
     el.querySelectorAll('[data-format]').forEach((btn) => {
       btn.addEventListener('click', () => {
         formatFilter = (btn as HTMLElement).dataset.format as FormatFilter
+        visibleCount = PAGE_SIZE
+        syncToolbar()
+        renderListOnly()
+      })
+    })
+    el.querySelectorAll('[data-regulation]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        regulationFilter = (btn as HTMLElement).dataset.regulation as string
         visibleCount = PAGE_SIZE
         syncToolbar()
         renderListOnly()
@@ -942,16 +1020,20 @@ export function mountTeams(el: HTMLElement): void {
           window.setTimeout(() => {
             b.textContent = '复制'
           }, 1500)
-          // 组队码复制统计：fire-and-forget，不影响复制本身与提示
+          // 组队码复制统计：只进本地队列、攒着批量同步，不影响复制本身与提示
           logRentalCodeCopy(teamId, code)
-          // 次数已读到过就立即 +1；没读到过不瞎猜（下次渲染时再读）。
-          const prev = copyCounts.get(teamId)
-          if (prev != null) {
-            copyCounts.set(teamId, prev + 1)
-            const span = el.querySelector<HTMLElement>(
-              `[data-copy-count="${CSS.escape(teamId)}"]`,
-            )
-            if (span) span.textContent = `已被复制 ${prev + 1} 次`
+          // 本地先 +1：服务器次数 + 本设备还没同步的次数，立刻显示、看着
+          // 是实时的。注意不改 copyCounts 缓存（它是服务器数）：同步成功
+          // 后待同步数归零、批量计数补上，总数不回落、不重复记。
+          const span = el.querySelector<HTMLElement>(
+            `[data-copy-count="${CSS.escape(teamId)}"]`,
+          )
+          if (span) {
+            const server = copyCounts.get(teamId)
+            const pending = getPendingCopyCount(teamId)
+            if (server != null || pending > 0) {
+              span.textContent = `已被复制 ${(server ?? 0) + pending} 次`
+            }
           }
         }
         try {

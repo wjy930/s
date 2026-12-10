@@ -76,6 +76,106 @@ export function bestNameTier(
   const tiers = [matchTier(query, nameEn)]
   if (nameZh) tiers.push(matchTier(query, nameZh))
   if (pinyin) tiers.push(matchPinyinTier(query, pinyin))
+  if (nameZh && pinyin) tiers.push(matchMixedTier(query, nameZh, pinyin))
   const hit = tiers.filter((t) => t >= 0)
   return hit.length ? Math.min(...hit) : -1
+}
+
+const CJK_RE = /[\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff]/
+
+/** 查询是不是纯拉丁字母（拼音/英文输入）：含汉字的不算。 */
+export function isLatinQuery(query: string): boolean {
+  const q = query.trim()
+  return q.length > 0 && /[a-z]/i.test(q) && !CJK_RE.test(q)
+}
+
+export interface NameMatchTiers {
+  /** 中文名匹配档位（-1 为不匹配）。 */
+  zh: number
+  /** 英文名匹配档位。 */
+  en: number
+  /** 中文名拼音匹配档位（含中文+拼音混打）。 */
+  py: number
+}
+
+/**
+ * 分来源取各档位（拼音优先排序用：bestNameTier 只取最小值，分不出
+ * 拼音匹配还是英文匹配——同档内热门英文名总把拼音匹配挤到后面）。
+ */
+export function matchSourceTiers(
+  query: string,
+  nameZh: string | undefined,
+  nameEn: string,
+  pinyin?: string | undefined,
+): NameMatchTiers {
+  const minOrNeg = (a: number, b: number): number => {
+    const hit = [a, b].filter((t) => t >= 0)
+    return hit.length ? Math.min(...hit) : -1
+  }
+  return {
+    zh: nameZh ? matchTier(query, nameZh) : -1,
+    en: matchTier(query, nameEn),
+    // 混合查询（中文+拼音混打，如 “大niu”）算拼音来源：它本质上是按拼音找中文名。
+    py: minOrNeg(
+      pinyin ? matchPinyinTier(query, pinyin) : -1,
+      nameZh && pinyin ? matchMixedTier(query, nameZh, pinyin) : -1,
+    ),
+  }
+}
+const CJK_OR_LATIN_RE = /[\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff]|[a-z]+/gi
+
+/**
+ * 混合查询匹配（中文 + 拼音混打，如 “大niu” / “da狃”）：
+ * 查询按汉字 / 拼音段切成单元，名字按汉字（配音节）切成单元，单元按顺序
+ * 对上：汉字单元要字相同，拼音单元要音节前缀相同。iOS 拼音输入常把已选
+ * 的字和未选的拼音段拼在一起（如 “大niu”），不处理就什么都搜不到。
+ * 档位：从名字开头连续对上 0 / 中间连续对上 1 / 跳字对上 2 / 不匹配 -1。
+ */
+export function matchMixedTier(query: string, nameZh: string, pinyin: string): number {
+  const q = query.replace(/\s+/g, '')
+  if (!q) return -1
+  // 纯中文或纯拼音走原有匹配，这里只处理两者混打。
+  const hasCjk = CJK_RE.test(q)
+  const hasLatin = /[a-z]/i.test(q)
+  if (!hasCjk || !hasLatin) return -1
+  const syllables = pinyin.split(/\s+/).filter(Boolean)
+  if (!nameZh || syllables.length === 0 || syllables.length !== [...nameZh].length) return -1
+  type QUnit = { ch?: string; py?: string }
+  const qUnits: QUnit[] = []
+  for (const m of q.matchAll(CJK_OR_LATIN_RE)) {
+    const s = m[0]
+    if (CJK_RE.test(s)) {
+      for (const ch of s) qUnits.push({ ch })
+    } else {
+      qUnits.push({ py: s.toLowerCase() })
+    }
+  }
+  if (qUnits.length === 0) return -1
+  const nameUnits = [...nameZh].map((ch, i) => ({ ch, py: syllables[i]?.toLowerCase() ?? '' }))
+  const matchesAt = (start: number): boolean => {
+    for (let k = 0; k < qUnits.length; k++) {
+      const u = qUnits[k]
+      const n = nameUnits[start + k]
+      if (!n) return false
+      if (u.ch !== undefined) {
+        if (n.ch !== u.ch) return false
+      } else if (u.py !== undefined) {
+        if (!n.py || !n.py.startsWith(u.py)) return false
+      }
+    }
+    return true
+  }
+  if (matchesAt(0)) return 0
+  for (let s = 1; s + qUnits.length <= nameUnits.length; s++) {
+    if (matchesAt(s)) return 1
+  }
+  // 跳字：各单元按顺序出现即可（汉字对字、拼音对音节前缀）。
+  let qi = 0
+  for (let ni = 0; ni < nameUnits.length && qi < qUnits.length; ni++) {
+    const u = qUnits[qi]
+    const n = nameUnits[ni]
+    const ok = u.ch !== undefined ? n.ch === u.ch : !!n.py && n.py.startsWith(u.py ?? '')
+    if (ok) qi++
+  }
+  return qi === qUnits.length ? 2 : -1
 }

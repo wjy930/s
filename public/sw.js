@@ -26,8 +26,11 @@
  * 就会在新 SW 激活时被清掉、重新拉新壳；写死 'v1' 会导致已安装的
  * PWA 永远停在旧版（v1.0.6→v1.0.10 的教训）。图片缓存 pca-img-v1
  * 不跟版本走，图鉴图片跨版本保留。 */
-const CACHE_VERSION = 'v1.3.4'
+const CACHE_VERSION = 'v1.3.5-beta.1'
 const CACHE_NAME = `pca-shell-${CACHE_VERSION}`
+/* 内测版不得清掉公开版的壳缓存（v1.3.4）：激活时白名单里留着它，
+ * 否则用户装了内测版、公开版离线壳就没了。正式版发版时再正常轮换。 */
+const PUBLIC_SHELL_CACHE = 'pca-shell-v1.3.4'
 const IMG_CACHE_NAME = 'pca-img-v1'
 /* 运行时队伍数据缓存（v1.1.10，见 src/lib/remote-data.ts）：不跟 App 版本
  * 走，换版时 activate 白名单里留着它，数据不丢、不用重新拉。 */
@@ -123,7 +126,10 @@ self.addEventListener('activate', (event) => {
           keys
             .filter(
               (key) =>
-                key !== CACHE_NAME && key !== IMG_CACHE_NAME && key !== DATA_CACHE_NAME,
+                key !== CACHE_NAME &&
+                key !== IMG_CACHE_NAME &&
+                key !== DATA_CACHE_NAME &&
+                key !== PUBLIC_SHELL_CACHE,
             )
             .map((key) => caches.delete(key)),
         ),
@@ -190,17 +196,23 @@ async function fetchSprite(url) {
  * cache-miss、都走网络，白白占满浏览器每域名并发、还互相拖慢。
  */
 
-/** 图片缓存修整：超上限时删最旧的（先进先出近似），失败静默。 */
+/** 图片缓存修整：超上限时删最旧的（先进先出近似），失败静默。
+ * 图鉴原画最后删（v1.3.5）：原画是 1025 张全量预取的成果，丢了要重拉
+ * 很久；先删最旧的队伍/使用率立绘与像素回落图，还不够再删原画。 */
 function trimImgCache(cache) {
   cache
     .keys()
     .then((keys) => {
       if (keys.length > IMG_CACHE_MAX_ENTRIES) {
-        return Promise.all(
-          keys
-            .slice(0, keys.length - IMG_CACHE_MAX_ENTRIES)
-            .map((key) => cache.delete(key)),
-        )
+        const over = keys.length - IMG_CACHE_MAX_ENTRIES
+        const isDexArtwork = (key) => key.url.includes('/sprites/pokemon/other/official-artwork/')
+        const others = keys.filter((k) => !isDexArtwork(k))
+        const artworks = keys.filter((k) => isDexArtwork(k))
+        const victims = [
+          ...others.slice(0, over),
+          ...artworks.slice(0, Math.max(0, over - others.length)),
+        ]
+        return Promise.all(victims.map((key) => cache.delete(key)))
       }
       return undefined
     })

@@ -17,6 +17,7 @@ import {
   teamOffense,
   validatePoints,
   type CoverageMember,
+  type DamageResult,
   type OffenseMember,
 } from '../lib/calc'
 import {
@@ -34,8 +35,10 @@ import {
   fetchChampionsMoves,
   getMoveDetail,
   getPokemonDetail,
+  getSeedMoveDetail,
   itemSpriteUrl,
   knownZhName,
+  loadSeedMoveDetails,
   searchSpeciesCandidates,
   toSlug,
   type DexDetail,
@@ -45,7 +48,7 @@ import {
 import { fetchUsageDetail } from '../lib/api'
 import { POINTS_PRESETS } from '../lib/points-presets'
 import { CHAMPIONS_ITEMS, TYPE_BOOST_ITEMS } from '../lib/champions-items'
-import { bestNameTier } from '../lib/search'
+import { bestNameTier, isLatinQuery, matchSourceTiers, type NameMatchTiers } from '../lib/search'
 import {
   COMPARE_COLOR_A,
   COMPARE_COLOR_B,
@@ -147,6 +150,14 @@ interface PickerOptions {
    * 双打还是单打取数据。不传时不显示按钮。
    */
   showFillPopular?: boolean
+  /**
+   * 选定宝可梦后自动填最常见配置（只给伤害计算的攻防两方开，v1.3.5，
+   * AG 反馈：对战中没默认配置就没法短时间计算）：性格/道具/特性/
+   * 能力点/招式按使用率最高的一套填，用户再微调；伤害计算的招式
+   * 只取有伤害的（守住等变化招式不进默认招式槽）。没有数据的不填、
+   * 不编造。
+   */
+  autoFillPopular?: boolean
   getFormat?: () => 'double' | 'single'
   /**
    * 格子样式：默认 'chip'（只有图/灰白球，占位小格）；'card'（伤害计算用：
@@ -195,8 +206,33 @@ let sheetKeyHandler: ((e: KeyboardEvent) => void) | null = null
 let sheetSuggestTimer: number | undefined
 /** visualViewport 同步回调（iOS 键盘顶起时让弹层跟随可见区域，见 openPickerSheet）。 */
 let sheetViewportSync: (() => void) | null = null
+/** visualViewport 变化监听（resize/scroll 共用，带键盘动画结束后的补跑）。 */
+let sheetViewportHandler: (() => void) | null = null
+/** 键盘动画结束后的补跑定时器。 */
+let sheetViewportSettleTimer: number | undefined
 /** 当前正在搜的查询串（含组字中的拼音），见 src/lib/composition.ts。 */
 let sheetLiveQuery = ''
+
+/**
+ * 把弹层里的输入框滚到可见区上方（v1.3.5，AG 反馈：搜招式时键盘盖住预选项）。
+ * 根因：旧的 scrollIntoView({ block: 'nearest' }) 只把输入框滚到可见区
+ * 底缘，输入框下面的下拉框 / 预选列表就还藏在键盘后面。改为按 sheet
+ * 直接算 scrollTop：输入框顶部留 12px，下方至少留 180px 给预选列表
+ * （约 4 行）；已满足条件的不动，避免反复横跳。
+ */
+function ensureFieldVisible(field: HTMLElement): void {
+  const sheet = sheetOverlay?.querySelector('.calc-sheet') as HTMLElement | null
+  if (!sheet || !sheetOverlay?.contains(field)) return
+  const sheetRect = sheet.getBoundingClientRect()
+  const fieldRect = field.getBoundingClientRect()
+  const top = fieldRect.top - sheetRect.top + sheet.scrollTop
+  const fieldBottom = top + fieldRect.height
+  const visibleTop = sheet.scrollTop
+  const visibleBottom = sheet.scrollTop + sheet.clientHeight
+  if (top - 12 < visibleTop || fieldBottom + 180 > visibleBottom) {
+    sheet.scrollTop = Math.max(0, top - 12)
+  }
+}
 
 function closePickerSheet(): void {
   const p = sheetPicker
@@ -207,12 +243,15 @@ function closePickerSheet(): void {
   }
   if (sheetViewportSync) {
     const vv = window.visualViewport
-    if (vv) {
-      vv.removeEventListener('resize', sheetViewportSync)
-      vv.removeEventListener('scroll', sheetViewportSync)
+    if (vv && sheetViewportHandler) {
+      vv.removeEventListener('resize', sheetViewportHandler)
+      vv.removeEventListener('scroll', sheetViewportHandler)
     }
     sheetViewportSync = null
+    sheetViewportHandler = null
   }
+  window.clearTimeout(sheetViewportSettleTimer)
+  sheetViewportSettleTimer = undefined
   sheetOverlay?.remove()
   sheetOverlay = null
   sheetBodyEl = null
@@ -228,7 +267,7 @@ async function fetchSheetSuggest(q: string): Promise<void> {
   try {
     // 先等种子中文名就绪再搜，否则全量名表还没并入、联想会漏中文名。
     await loadSeedNames()
-    const results = await searchSpeciesCandidates(q, 8)
+    const results = await searchSpeciesCandidates(q, 30)
     if (sheetLiveQuery !== q || sheetPicker !== picker || !sheetSuggestBox.isConnected) return
     if (results.length === 0) {
       sheetSuggestBox.hidden = true
@@ -320,11 +359,12 @@ function openPickerSheet(p: PickerHandle): void {
     sheetViewportSync = () => {
       if (!sheetOverlay || !sheetOverlay.isConnected) {
         // 弹层已被外部路径移除：解绑，避免泄漏。
-        if (sheetViewportSync) {
-          vv.removeEventListener('resize', sheetViewportSync)
-          vv.removeEventListener('scroll', sheetViewportSync)
-          sheetViewportSync = null
+        if (sheetViewportHandler) {
+          vv.removeEventListener('resize', sheetViewportHandler)
+          vv.removeEventListener('scroll', sheetViewportHandler)
+          sheetViewportHandler = null
         }
+        sheetViewportSync = null
         return
       }
       sheetOverlay.style.top = `${vv.offsetTop}px`
@@ -338,18 +378,28 @@ function openPickerSheet(p: PickerHandle): void {
       }
       // 键盘弹起/收起后，把当前焦点输入框滚回可见区（键盘上方）；
       // 弹层高度已按可见高度设死，sheet 内滚动就够，不用再算位置。
+      // 注意：这里不用 scrollIntoView({ block: 'nearest' })——它只把
+      // 输入框滚到可见区底缘，下面的预选列表还藏在键盘后面（AG 反馈的
+      // 根因）；ensureFieldVisible 会给预选列表留 180px。
       const ae = document.activeElement as HTMLElement | null
       if (
         ae &&
         sheetOverlay.contains(ae) &&
         (ae instanceof HTMLInputElement || ae instanceof HTMLSelectElement || ae instanceof HTMLTextAreaElement)
       ) {
-        ae.scrollIntoView({ block: 'nearest' })
+        ensureFieldVisible(ae)
       }
     }
     sheetViewportSync()
-    vv.addEventListener('resize', sheetViewportSync)
-    vv.addEventListener('scroll', sheetViewportSync)
+    // resize/scroll 时同步一次；iOS 键盘动画约 300ms，resize 可能在动画
+    // 中途带着中间值先触发一次，动画结束后再补跑一次才算稳。
+    sheetViewportHandler = () => {
+      sheetViewportSync?.()
+      window.clearTimeout(sheetViewportSettleTimer)
+      sheetViewportSettleTimer = window.setTimeout(() => sheetViewportSync?.(), 350)
+    }
+    vv.addEventListener('resize', sheetViewportHandler)
+    vv.addEventListener('scroll', sheetViewportHandler)
   }
   // 点进哪个输入框，就把它滚到可见区（键盘上方）：focusin 冒泡，全部计算器
   // 面板共用这一个弹层，一处就够；检索框在吸顶头里本来就在视野内，滚了也没动。
@@ -361,7 +411,7 @@ function openPickerSheet(p: PickerHandle): void {
     )
       return
     window.setTimeout(() => {
-      if (t.isConnected) t.scrollIntoView({ block: 'nearest' })
+      if (t.isConnected) ensureFieldVisible(t)
     }, 60)
   })
   overlay.querySelector('.calc-sheet-done')?.addEventListener('click', () => closePickerSheet())
@@ -467,6 +517,10 @@ function isSelectableItem(en: string): boolean {
  * 与已选项即使不匹配也保留，清空筛选恢复全部。重建只动 <option>，
  * select 自身的监听不动，不重绘弹层。匹配用图鉴搜索同一套
  * bestNameTier（中文名 / 英文名 / 拼音子序列）。
+ *
+ * 拼音优先（v1.3.5）：拉丁字母查询且有拼音命中时，拼音匹配的排前面、
+ * 英文匹配的排后面；同组内按档位排，档位相同保持原顺序（招式按习得
+ * 顺序、道具按原顺序）。空选项永远在最前，已选项不匹配时紧跟其后。
  */
 function rebuildFilteredOptions(
   sel: HTMLSelectElement,
@@ -475,9 +529,29 @@ function rebuildFilteredOptions(
 ): void {
   const q = query.trim()
   const prev = sel.value
-  const keep = all.filter(
-    (o) => o.value === '' || o.value === prev || q === '' || bestNameTier(q, o.zh, o.en, o.pinyin) >= 0,
-  )
+  let keep: Array<{ value: string; label: string; zh: string; en: string; pinyin?: string }>
+  if (!q) {
+    keep = all
+  } else {
+    const latin = isLatinQuery(q)
+    const scored = all
+      .filter((o) => o.value !== '' && o.value !== prev)
+      .map((o) => ({ o, tiers: matchSourceTiers(q, o.zh, o.en, o.pinyin) }))
+      .filter(({ tiers }) => tiers.zh >= 0 || tiers.en >= 0 || tiers.py >= 0)
+    const pinyinFirst = latin && scored.some(({ tiers }) => tiers.py >= 0)
+    const groupOf = (t: NameMatchTiers): number => (pinyinFirst && t.py >= 0 ? 0 : 1)
+    const tierOf = (t: NameMatchTiers): number => {
+      if (pinyinFirst && t.py >= 0) return t.py
+      const hit = [t.zh, t.en, t.py].filter((x) => x >= 0)
+      return hit.length ? Math.min(...hit) : 99
+    }
+    // 稳定排序：同组同档保持原顺序。
+    scored.sort((a, b) => groupOf(a.tiers) - groupOf(b.tiers) || tierOf(a.tiers) - tierOf(b.tiers))
+    const head = all.filter((o) => o.value === '')
+    const cur = all.find((o) => o.value === prev && o.value !== '')
+    if (cur && !scored.some(({ o }) => o.value === cur.value)) head.push(cur)
+    keep = [...head, ...scored.map(({ o }) => o)]
+  }
   sel.innerHTML = keep
     .map(
       (o) =>
@@ -503,6 +577,8 @@ export function createPicker(host: HTMLElement, opts: PickerOptions): PickerHand
   /** “一键填热门”的本选择器缓存：同一只 + 同一赛制不重复拉数据。 */
   let popularCache: { key: string; entry: UsageEntry } | null = null
   let popularLoading = false
+  /** 刚选了新宝可梦：下一次 renderBody 时自动填最常见配置（只开 autoFillPopular 时）。 */
+  let speciesJustChanged = false
 
   // 格子：已选显示图，未选显示灰白球占位。
   host.innerHTML = `<button type="button" class="member-chip calc-cell" aria-label="${esc(opts.title)}"></button>`
@@ -591,6 +667,32 @@ export function createPicker(host: HTMLElement, opts: PickerOptions): PickerHand
     renderCell()
   }
 
+  // 行内预选列表（道具 / 招式筛选框共用，v1.3.5）：输入后立即出、列表本身
+  // 可滚动，点一下直接选上，不用再去原生下拉里翻。点选时先清筛选再设值，
+  // 否则目标不在重建后的选项里、设不上。
+  function renderInlineSuggest(
+    box: HTMLElement | null,
+    items: Array<{ value: string; label: string; sub?: string }>,
+    onPick: (value: string) => void,
+  ): void {
+    if (!box) return
+    if (items.length === 0) {
+      box.hidden = true
+      box.innerHTML = ''
+      return
+    }
+    box.hidden = false
+    box.innerHTML = items
+      .map(
+        (it) =>
+          `<button type="button" data-value="${esc(it.value)}"><span>${esc(it.label)}</span>${it.sub ? `<span class="calc-suggest-sub">${esc(it.sub)}</span>` : ''}</button>`,
+      )
+      .join('')
+    box.querySelectorAll<HTMLButtonElement>('button').forEach((btn) => {
+      btn.addEventListener('click', () => onPick(btn.dataset.value ?? ''))
+    })
+  }
+
   function renderBody(): void {
     // 弹层没为本选择器打开时不渲染（格子本身由 renderCell 负责）。
     if (!bodyEl) return
@@ -664,6 +766,7 @@ export function createPicker(host: HTMLElement, opts: PickerOptions): PickerHand
         opts.showItem
           ? `<div class="calc-field"><label>道具</label>
             <input type="search" class="calc-item-filter" placeholder="搜索道具" aria-label="搜索道具">
+            <div class="calc-inline-suggest" data-item-suggest hidden></div>
             <select class="calc-item">
               ${itemOptionsFor(state.itemEn).map(
                 (it) => `<option value="${esc(it.en)}" data-zh="${esc(it.zh)}" data-pinyin="${esc(it.pinyin)}" ${it.en === state.itemEn ? 'selected' : ''}>${esc(it.zh)}${it.en && it.en !== it.zh ? ` ${esc(it.en)}` : ''}</option>`,
@@ -699,6 +802,7 @@ export function createPicker(host: HTMLElement, opts: PickerOptions): PickerHand
         opts.moveSlots > 0
           ? `<div class="calc-field"><label>招式（只列出该宝可梦主系列习得表里的招式）</label>
             <input type="search" class="calc-move-filter" placeholder="筛选招式…" aria-label="筛选招式">
+            <div class="calc-inline-suggest" data-move-suggest hidden></div>
             <div class="calc-moves-grid">
             ${state.moves
               .map(
@@ -788,8 +892,12 @@ export function createPicker(host: HTMLElement, opts: PickerOptions): PickerHand
     })
     // 道具搜索：重建选项（不要 option.hidden，iOS 原生下拉不认）。
     const itemFilter = body.querySelector('.calc-item-filter') as HTMLInputElement | null
+    const itemSuggest = body.querySelector('[data-item-suggest]') as HTMLElement | null
     if (itemFilter && itemSel) {
-      bindComposingSearch(itemFilter, (q) => {
+      const pickItem = (en: string): void => {
+        if (!isSelectableItem(en)) return
+        // 先清筛选、恢复全部选项，再设值，否则目标不在重建后的选项里、设不上。
+        itemFilter.value = ''
         rebuildFilteredOptions(
           itemSel,
           itemOptionsFor(state.itemEn).map((it) => ({
@@ -799,8 +907,52 @@ export function createPicker(host: HTMLElement, opts: PickerOptions): PickerHand
             en: it.en,
             pinyin: it.pinyin,
           })),
-          q,
+          '',
         )
+        itemSel.value = en
+        state.itemEn = en
+        updateItemDesc()
+        if (itemSuggest) {
+          itemSuggest.hidden = true
+          itemSuggest.innerHTML = ''
+        }
+        emit()
+      }
+      bindComposingSearch(itemFilter, (q) => {
+        const all = itemOptionsFor(state.itemEn).map((it) => ({
+          value: it.en,
+          label: `${it.zh}${it.en && it.en !== it.zh ? ` ${it.en}` : ''}`,
+          zh: it.zh,
+          en: it.en,
+          pinyin: it.pinyin,
+        }))
+        rebuildFilteredOptions(itemSel, all, q)
+        // 行内预选：输入后立即出结果、可滚动、点一下直接选上（AG 反馈：
+        // 原生下拉在 iOS 上翻起来慢、键盘一挡就看不到）。
+        const query = q.trim()
+        const matched = query
+          ? all.filter(
+              (o) =>
+                o.value !== '' &&
+                o.value !== state.itemEn &&
+                bestNameTier(query, o.zh, o.en, o.pinyin) >= 0,
+            )
+          : []
+        renderInlineSuggest(
+          itemSuggest,
+          matched.slice(0, 30).map((o) => ({
+            value: o.value,
+            label: o.zh,
+            sub: o.en !== o.zh ? o.en : undefined,
+          })),
+          pickItem,
+        )
+      })
+      // 失焦后稍等再藏：点预选项时 blur 先于 click，立刻藏会点不上。
+      itemFilter.addEventListener('blur', () => {
+        window.setTimeout(() => {
+          if (itemSuggest) itemSuggest.hidden = true
+        }, 120)
       })
     }
     updateItemDesc()
@@ -851,7 +1003,7 @@ export function createPicker(host: HTMLElement, opts: PickerOptions): PickerHand
       }, 1200)
     }
 
-    function applyPopular(entry: UsageEntry): void {
+    function applyPopular(entry: UsageEntry, damageMoves = false): void {
       const form = currentForm(state.detail, state.formKey)
       // 使用率详情里的名字就是英文原名（usage.ts 拿它去翻中文显示），
       // 这里直接当英文用；只填下拉框里有的项，没有的不填、不编造。
@@ -897,10 +1049,18 @@ export function createPicker(host: HTMLElement, opts: PickerOptions): PickerHand
       if (opts.moveSlots > 0 && form) {
         // 使用率里的招式名是连字符写法（U-turn），习得表是空格写法（U Turn）：
         // 两边都先过 toSlug 再比对，存进下拉框的是习得表的原值。
+        // 伤害计算的默认招式（damageMoves）只取有伤害的：守住等变化招式
+        // 不进招式槽（先过滤再截取，否则守住会占掉一个槽位）；种子里查
+        // 不到详情的招式宁可不填，也不把变化招式填进伤害槽。
         const legal = new Map(learnsetMoves(form).map((m) => [toSlug(m.en), m.en]))
         const picks = (entry.moves ?? [])
           .map((m) => legal.get(toSlug(m.nameZh)))
           .filter((en): en is string => !!en)
+          .filter((en) => {
+            if (!damageMoves) return true
+            const d = getSeedMoveDetail(en)
+            return d ? d.category !== 'status' && d.power !== null : false
+          })
           .slice(0, opts.moveSlots)
         state.moves = Array.from({ length: opts.moveSlots }, (_, i) => picks[i] ?? '')
         body.querySelectorAll<HTMLSelectElement>('.calc-move').forEach((sel) => {
@@ -912,27 +1072,101 @@ export function createPicker(host: HTMLElement, opts: PickerOptions): PickerHand
       }
       emit()
     }
+
+    /**
+     * 选定宝可梦后自动填最常见配置（v1.3.5，AG 反馈：对战中没默认配置就
+     * 没法短时间计算）。数据来自已有使用率种子（与“一键填热门”同一条
+     * 数据、同一份缓存），没有的不填、不编造；伤害计算的招式只取有伤
+     * 害的。物种守卫：异步返回时宝可梦已换就不再填，别把旧配置填到
+     * 新宝可梦上。
+     */
+    async function autoFillFromUsage(): Promise<void> {
+      if (!state.detail) return
+      const slug = state.formKey || state.speciesSlug || toSlug(state.detail.nameEn)
+      const format = opts.getFormat?.() ?? 'double'
+      const key = `${format}|${slug}`
+      let entry = popularCache?.key === key ? popularCache.entry : null
+      if (!entry) {
+        try {
+          entry = await fetchUsageDetail('Current', format, slug)
+        } catch {
+          return
+        }
+        if (!entry) return
+        popularCache = { key, entry }
+      }
+      const currentSlug = (): string | null =>
+        state.detail ? state.formKey || state.speciesSlug || toSlug(state.detail.nameEn) : null
+      if (currentSlug() !== slug) return
+      if (opts.moveSlots > 0) await loadSeedMoveDetails()
+      if (currentSlug() !== slug) return
+      applyPopular(entry, opts.moveSlots > 0)
+      emit()
+    }
     // 招式筛选：重建选项（不要 option.hidden，iOS 原生下拉不认，v1.3.0 真机 bug）。
     // 招式数据只有中英名、无拼音，就按中英名匹配，不硬编拼音。
     const moveFilter = body.querySelector('.calc-move-filter') as HTMLInputElement | null
+    const moveSuggest = body.querySelector('[data-move-suggest]') as HTMLElement | null
     if (moveFilter) {
+      const moveOptions = (slot: number): Array<{ value: string; label: string; zh: string; en: string }> => [
+        { value: '', label: `— 招式 ${slot + 1} —`, zh: '', en: '' },
+        ...moves.map((m) => ({
+          value: m.en,
+          label: `${m.zh ?? m.en}${m.zh ? ` ${m.en}` : ''}`,
+          zh: m.zh ?? '',
+          en: m.en,
+        })),
+      ]
+      // 点预选项：填进第一个空槽（满了就不再填）；先清筛选再设值。
+      const pickMove = (en: string): void => {
+        const slot = state.moves.findIndex((m) => !m)
+        if (slot < 0) return
+        moveFilter.value = ''
+        body.querySelectorAll<HTMLSelectElement>('.calc-move').forEach((sel) => {
+          rebuildFilteredOptions(sel, moveOptions(Number(sel.dataset.slot)), '')
+        })
+        const sel = body.querySelector<HTMLSelectElement>(`.calc-move[data-slot="${slot}"]`)
+        if (!sel) return
+        sel.value = en
+        state.moves[slot] = en
+        void fillMoveDetail(slot)
+        if (moveSuggest) {
+          moveSuggest.hidden = true
+          moveSuggest.innerHTML = ''
+        }
+        emit()
+      }
       bindComposingSearch(moveFilter, (q) => {
         body.querySelectorAll<HTMLSelectElement>('.calc-move').forEach((sel) => {
-          const i = Number(sel.dataset.slot)
-          rebuildFilteredOptions(
-            sel,
-            [
-              { value: '', label: `— 招式 ${i + 1} —`, zh: '', en: '' },
-              ...moves.map((m) => ({
-                value: m.en,
-                label: `${m.zh ?? m.en}${m.zh ? ` ${m.en}` : ''}`,
-                zh: m.zh ?? '',
-                en: m.en,
-              })),
-            ],
-            q,
-          )
+          rebuildFilteredOptions(sel, moveOptions(Number(sel.dataset.slot)), q)
         })
+        // 行内预选：输入后立即出结果、可滚动、点一下进第一个空槽（AG 反馈：
+        // 原生下拉在 iOS 上翻起来慢、键盘一挡就看不到）。
+        const query = q.trim()
+        const all = moves.map((m) => ({
+          value: m.en,
+          label: m.zh ?? m.en,
+          zh: m.zh ?? '',
+          en: m.en,
+        }))
+        const matched = query
+          ? all.filter((o) => !state.moves.includes(o.value) && bestNameTier(query, o.zh, o.en) >= 0)
+          : []
+        renderInlineSuggest(
+          moveSuggest,
+          matched.slice(0, 30).map((o) => ({
+            value: o.value,
+            label: o.zh || o.en,
+            sub: o.zh ? o.en : undefined,
+          })),
+          pickMove,
+        )
+      })
+      // 失焦后稍等再藏：点预选项时 blur 先于 click，立刻藏会点不上。
+      moveFilter.addEventListener('blur', () => {
+        window.setTimeout(() => {
+          if (moveSuggest) moveSuggest.hidden = true
+        }, 120)
       })
     }
     body.querySelectorAll<HTMLSelectElement>('.calc-move').forEach((sel) => {
@@ -946,6 +1180,13 @@ export function createPicker(host: HTMLElement, opts: PickerOptions): PickerHand
     state.moves.forEach((m, i) => {
       if (m) void fillMoveDetail(i)
     })
+    // 刚选了新宝可梦：界面已按新宝可梦画好，再自动填最常见配置
+    // （只开 autoFillPopular 时；用户手动改完不会被重填，因为标记
+    // 只在 selectSpecies 里立一次）。
+    if (opts.autoFillPopular && speciesJustChanged) {
+      speciesJustChanged = false
+      void autoFillFromUsage()
+    }
   }
 
   /**
@@ -1019,6 +1260,9 @@ export function createPicker(host: HTMLElement, opts: PickerOptions): PickerHand
       // 保留仍在新习得表里的招式，其余清除
       const legal = new Set(learnsetMoves(currentForm(detail, state.formKey)).map((m) => m.en))
       state.moves = prevMoves.map((m) => (m && legal.has(m) ? m : ''))
+      // 标记刚换了宝可梦：接下来的 renderBody 里自动填最常见配置
+      // （只开 autoFillPopular 时；applyPopular 在 renderBody 作用域内）。
+      speciesJustChanged = true
       renderCell()
       renderBody()
       emit()
@@ -1277,7 +1521,8 @@ export function mountCalculator(el: HTMLElement): void {
       .join('')
   }
 
-  let atkMoveDetail: MoveDetail | null = null
+  /** 攻击方招式详情缓存（按招式英文名；四槽共用，换招式不重复拉）。 */
+  const atkMoveDetails = new Map<string, MoveDetail>()
   let atkChampionsMoves = new Set<string>()
   let lastAtkMoveEn = ''
   /** 实战标注的赛季号：按接口解析（默认 9），解析到后重算一次结果。 */
@@ -1289,8 +1534,9 @@ export function mountCalculator(el: HTMLElement): void {
     showPoints: true,
     showItem: true,
     showAbility: true,
-    moveSlots: 1,
+    moveSlots: 4,
     cellCard: true,
+    autoFillPopular: true,
     onChange: () => void recomputeDamage(),
   })
   const defPicker = createPicker(dmgSides.querySelector('#dmgDef') as HTMLElement, {
@@ -1301,6 +1547,7 @@ export function mountCalculator(el: HTMLElement): void {
     showAbility: false,
     moveSlots: 0,
     cellCard: true,
+    autoFillPopular: true,
     onChange: () => void recomputeDamage(),
   })
 
@@ -1320,7 +1567,7 @@ export function mountCalculator(el: HTMLElement): void {
 
   void getCurrentSeason().then((n) => {
     currentSeason = n
-    if (el.isConnected && atkPicker.state.detail && atkPicker.state.moves[0]) void recomputeDamage()
+    if (el.isConnected && atkPicker.state.detail && atkPicker.state.moves.some(Boolean)) void recomputeDamage()
   })
 
   function itemAttackMult(
@@ -1354,8 +1601,8 @@ export function mountCalculator(el: HTMLElement): void {
       dmgResultEl.innerHTML = '<p class="calc-note" style="margin-top:12px">请先在上方选好攻击方与防守方宝可梦。</p>'
       return
     }
-    const moveEn = atk.moves[0]
-    if (!moveEn) {
+    const selected = atk.moves.filter(Boolean)
+    if (selected.length === 0) {
       dmgResultEl.innerHTML = '<p class="calc-note" style="margin-top:12px">请在攻击方选一个招式（只列出其习得表里的招式）。</p>'
       return
     }
@@ -1368,64 +1615,112 @@ export function mountCalculator(el: HTMLElement): void {
         void recomputeDamage()
       })
     }
-    if (!atkMoveDetail || atkMoveDetail.nameEn !== moveEn) {
-      dmgResultEl.innerHTML = '<p class="calc-note" style="margin-top:12px">正在加载招式数据…</p>'
-      try {
-        atkMoveDetail = await getMoveDetail(moveEn)
-      } catch (e) {
-        dmgResultEl.innerHTML = `<p class="calc-error">招式数据加载失败：${esc(e instanceof Error ? e.message : String(e))}</p>`
-        return
-      }
-    }
-    const move = atkMoveDetail
-    if (move.category === 'status' || move.power === null) {
-      dmgResultEl.innerHTML = `<div class="calc-result"><strong>${esc(move.nameZh ?? move.nameEn)}</strong> 是变化招式（或无固定威力），不计算伤害。</div>`
-      return
-    }
+    // 四槽并行拉详情（已缓存的不重复拉）；失败的槽位该行显示加载失败。
+    const details = new Map<string, MoveDetail>()
+    const failures = new Set<string>()
+    await Promise.all(
+      selected.map(async (en) => {
+        const cached = atkMoveDetails.get(en)
+        if (cached) {
+          details.set(en, cached)
+          return
+        }
+        try {
+          const d = await getMoveDetail(en)
+          atkMoveDetails.set(en, d)
+          details.set(en, d)
+        } catch {
+          failures.add(en)
+        }
+      }),
+    )
     const atkStats = calcStats(atkForm.baseStats, atk.points, atk.natureEn)
     const defStats = calcStats(defForm.baseStats, def.points, def.natureEn)
-    const eff = typeEffectiveness(move.type, defForm.types)
-    const isPhysical = move.category === 'physical'
-    const { statMult, dmgMult } = itemAttackMult(atk.itemEn, move.category, eff, move.type)
-    const attackStat = Math.floor((isPhysical ? atkStats.atk : atkStats.spa) * statMult)
-    let defenseStat = isPhysical ? defStats.def : defStats.spd
-    if (def.itemEn === 'Assault Vest' && !isPhysical) defenseStat = Math.floor(defenseStat * 1.5)
     const weather = (dmgOptionsEl.querySelector('#dmgWeather') as HTMLSelectElement).value
-    let weatherMult = 1
-    if (weather === 'sun') weatherMult = move.type === 'fire' ? 1.5 : move.type === 'water' ? 0.5 : 1
-    if (weather === 'rain') weatherMult = move.type === 'water' ? 1.5 : move.type === 'fire' ? 0.5 : 1
     const screenOn = (dmgOptionsEl.querySelector('#dmgScreen') as HTMLInputElement).checked
     const doubles = (dmgOptionsEl.querySelector('#dmgDoubles') as HTMLInputElement).checked
     const screenMult = screenOn ? (doubles ? 2 / 3 : 0.5) : 1
     const otherMult =
       Number((dmgOptionsEl.querySelector('#dmgOtherMult') as HTMLInputElement).value) || 1
-    const result = calcDamage({
-      attackStat,
-      defenseStat,
-      power: move.power,
-      defenderHp: defStats.hp,
-      stab: atkForm.types.includes(move.type),
-      effectiveness: eff,
-      crit: (dmgOptionsEl.querySelector('#dmgCrit') as HTMLInputElement).checked,
-      burn: (dmgOptionsEl.querySelector('#dmgBurn') as HTMLInputElement).checked && isPhysical,
-      weatherMult,
-      itemMult: dmgMult,
-      otherMult: screenMult * otherMult,
-      attackStage: Number((dmgOptionsEl.querySelector('#dmgAtkStage') as HTMLSelectElement).value),
-      defenseStage: Number((dmgOptionsEl.querySelector('#dmgDefStage') as HTMLSelectElement).value),
-    })
-    const legality = moveLegality(move.nameEn, atkChampionsMoves, currentSeason)
-    const effText =
-      eff === 0 ? '无效（×0）' : eff === 0.25 ? '效果微弱 ×0.25' : eff === 0.5 ? '效果不好 ×0.5' : eff === 1 ? '效果一般 ×1' : eff === 2 ? '效果绝佳 ×2' : '效果绝佳 ×4'
+    const crit = (dmgOptionsEl.querySelector('#dmgCrit') as HTMLInputElement).checked
+    const burn = (dmgOptionsEl.querySelector('#dmgBurn') as HTMLInputElement).checked
+    const atkStage = Number((dmgOptionsEl.querySelector('#dmgAtkStage') as HTMLSelectElement).value)
+    const defStage = Number((dmgOptionsEl.querySelector('#dmgDefStage') as HTMLSelectElement).value)
+    const effText = (eff: number): string =>
+      eff === 0
+        ? '无效（×0）'
+        : eff === 0.25
+          ? '效果微弱 ×0.25'
+          : eff === 0.5
+            ? '效果不好 ×0.5'
+            : eff === 1
+              ? '效果一般 ×1'
+              : eff === 2
+                ? '效果绝佳 ×2'
+                : '效果绝佳 ×4'
+    // 确杀表述（AG 参考表同款）：先看 16 档随机数里能一击的占比，再看几下击败。
+    const koText = (result: DamageResult): string => {
+      if (result.effectiveness === 0 || result.hitsToKo === null) return '无法造成伤害'
+      if (result.koChance >= 1) return '确定一击击败'
+      if (result.koChance > 0) return `${Math.round(result.koChance * 100)}% 几率一击击败`
+      return result.hitsToKo === 2 ? '确定二击击败' : `约 ${result.hitsToKo} 次攻击击败`
+    }
+    const rows = atk.moves
+      .map((moveEn, slot) => {
+        if (!moveEn) {
+          return `<tr><td>—</td><td>—</td><td>—</td><td>—</td></tr>`
+        }
+        if (failures.has(moveEn)) {
+          return `<tr><td><strong>${esc(moveEn)}</strong></td><td colspan="3">招式数据加载失败</td></tr>`
+        }
+        const move = details.get(moveEn)
+        if (!move) return `<tr><td>—</td><td>—</td><td>—</td><td>—</td></tr>`
+        if (move.category === 'status' || move.power === null) {
+          return `<tr><td><strong>${esc(move.nameZh ?? move.nameEn)}</strong>${typePillHtml(move.type)}</td><td colspan="3">变化招式（或无固定威力），不计算伤害</td></tr>`
+        }
+        const eff = typeEffectiveness(move.type, defForm.types)
+        const isPhysical = move.category === 'physical'
+        const { statMult, dmgMult } = itemAttackMult(atk.itemEn, move.category, eff, move.type)
+        const attackStat = Math.floor((isPhysical ? atkStats.atk : atkStats.spa) * statMult)
+        let defenseStat = isPhysical ? defStats.def : defStats.spd
+        if (def.itemEn === 'Assault Vest' && !isPhysical) defenseStat = Math.floor(defenseStat * 1.5)
+        let weatherMult = 1
+        if (weather === 'sun') weatherMult = move.type === 'fire' ? 1.5 : move.type === 'water' ? 0.5 : 1
+        if (weather === 'rain') weatherMult = move.type === 'water' ? 1.5 : move.type === 'fire' ? 0.5 : 1
+        const result = calcDamage({
+          attackStat,
+          defenseStat,
+          power: move.power,
+          defenderHp: defStats.hp,
+          stab: atkForm.types.includes(move.type),
+          effectiveness: eff,
+          crit,
+          burn: burn && isPhysical,
+          weatherMult,
+          itemMult: dmgMult,
+          otherMult: screenMult * otherMult,
+          attackStage: atkStage,
+          defenseStage: defStage,
+        })
+        const legality = moveLegality(move.nameEn, atkChampionsMoves, currentSeason)
+        const koGreen = result.koChance > 0
+        return `<tr>
+          <td><strong>${esc(move.nameZh ?? move.nameEn)}</strong>${typePillHtml(move.type)}
+            <span class="calc-badge ${legality.status === 'battle-verified' ? 'verified' : legality.status === 'core-listed' ? 'core' : 'unverified'}">${esc(legality.label)}</span>
+            <div class="calc-damage-sub">威力 ${move.power} · ${isPhysical ? '物理' : '特殊'} · ${effText(eff)}${atkForm.types.includes(move.type) ? ' · 本系 ×1.5' : ''} · 命中 ${move.accuracy ?? '—'}</div></td>
+          <td class="calc-damage-num">${result.min} – ${result.max}</td>
+          <td>${result.minPct}% – ${result.maxPct}%</td>
+          <td><span class="calc-ko ${koGreen ? 'green' : 'gray'}">${koText(result)}</span></td>
+        </tr>`
+      })
+      .join('')
     dmgResultEl.innerHTML = `
       <div class="calc-result calc-result--damage">
-        <div><strong>${esc(atk.detail.nameZh ?? atk.detail.nameEn)}</strong> 的 <strong>${esc(move.nameZh ?? move.nameEn)}</strong>${typePillHtml(move.type)} 打 <strong>${esc(def.detail.nameZh ?? def.detail.nameEn)}</strong>
-          <span class="calc-badge ${legality.status === 'battle-verified' ? 'verified' : legality.status === 'core-listed' ? 'core' : 'unverified'}">${esc(legality.label)}</span>
-        </div>
-        <div class="calc-damage-big" style="margin-top:8px">${result.min} – ${result.max}</div>
-        <div class="calc-damage-sub">占防守方 HP ${result.minPct}% – ${result.maxPct}%（防守方 HP ${defStats.hp}）· ${effText}${atkForm.types.includes(move.type) ? ' · 本系加成 ×1.5' : ''}</div>
-        <div style="margin-top:8px"><span class="calc-ko ${result.hitsToKo === 1 ? 'green' : 'gray'}">${result.hitsToKo === null ? '无法造成伤害（属性无效）' : result.hitsToKo === 1 ? '可一击击败' : `约 ${result.hitsToKo} 次攻击击败`}</span></div>
-        ${move.power !== null ? `<div class="calc-damage-sub">威力 ${move.power} · ${isPhysical ? '物理' : '特殊'} · ${TYPE_ZH[move.type] ?? move.type}属性 · 命中 ${move.accuracy ?? '—'} · 优先度 ${move.priority >= 0 ? `+${move.priority}` : move.priority}</div>` : ''}
+        <div><strong>${esc(atk.detail.nameZh ?? atk.detail.nameEn)}</strong> 打 <strong>${esc(def.detail.nameZh ?? def.detail.nameEn)}</strong>（防守方 HP ${defStats.hp}）</div>
+        <table class="calc-dmg-table">
+          <thead><tr><th>招式</th><th>伤害</th><th>占 HP</th><th>确杀</th></tr></thead>
+          <tbody>${rows}</tbody>
+        </table>
       </div>`
   }
 

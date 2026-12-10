@@ -16,6 +16,20 @@ import { mountDex } from './tabs/dex'
 import { mountCalculator } from './tabs/calculator'
 import { mountReference } from './tabs/reference'
 import { mountFeedback } from './tabs/feedback'
+import { BETA_BUILD } from './config'
+import { isBetaUnlocked, showBetaGate } from './lib/beta-gate'
+
+// 内测版门禁（仅 BETA_BUILD=true 时开启）：未验证作者口令时只显示验证屏，
+// 不启动 App、不注册 SW、不拉取任何数据。
+// import 已执行，但各模块 import 时无网络行为；验证通过后刷新页面正常启动。
+// 启动逻辑包在 bootApp() 里（顶层 return 不被 TS 允许）：门禁只决定调不调它。
+if (BETA_BUILD && !isBetaUnlocked()) {
+  showBetaGate()
+} else {
+  bootApp()
+}
+
+function bootApp(): void {
 
 type TabId = 'teams' | 'usage' | 'dex' | 'calculator' | 'reference'
 
@@ -237,3 +251,4 @@ if (window.location.hash !== '#/teams') {
 }
 
 registerSW()
+} // end bootApp()

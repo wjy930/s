@@ -523,6 +523,30 @@
   color: var(--muted);
 }
 
+/* 租借码行（v1.3.5，AG 反馈）：放卡片前面显眼位置，带底色一眼看到。 */
+.team-rental {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 10px;
+  padding: 8px 10px;
+  background: var(--brand-soft);
+  border-radius: var(--radius-input);
+}
+
+.team-rental .rental-code {
+  font-weight: 600;
+}
+
+.team-rental .rental-code--none {
+  font-weight: 500;
+}
+
+.team-rental .team-copy {
+  min-height: 32px;
+}
+
 /* 租借码复制次数：读到前是空 span，不占地方；读到后显示“已被复制 X 次”。 */
 .copy-count {
   font-size: 12px;

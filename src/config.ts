@@ -5,7 +5,18 @@
  * 环境 ID 不是密钥，可写进代码；App 内绝不放 SecretId / SecretKey。
  */
 
-export const APP_VERSION = '1.3.4'
+export const APP_VERSION = '1.3.5-beta.1'
+
+/**
+ * 内测版构建开关（仅 beta 分支为 true，公开版 main 永远 false）。
+ * 为 true 时 App 启动先走作者口令门禁（见 src/lib/beta-gate.ts），
+ * 未验证不渲染、不注册 SW、不拉数据；公开版不受任何影响。
+ */
+export const BETA_BUILD = true
+
+/** 安卓 APK 下载地址：腾讯云开发静态托管固定地址，每次发版后新 APK 都会传到这里。 */
+export const APK_DOWNLOAD_URL =
+  'https://liberal-jay-d1gzr6ef1638e7107-1551118673.tcloudbaseapp.com/app-debug.apk'
 
 /** 腾讯云开发 CloudBase 环境 ID（免费环境，控制台 → 环境总览可查）。 */
 export const CLOUDBASE_ENV_ID = 'liberal-jay-d1gzr6ef1638e7107'

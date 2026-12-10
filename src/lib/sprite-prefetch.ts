@@ -21,7 +21,6 @@ import { waitForSWReady } from './dex-prefetch'
 import { isPrefetchPaused } from './prefetch-pause'
 import spritesUrl from '../data/seed/sprites.json?url'
 import spriteFallbacksUrl from '../data/seed/sprite-fallbacks.json?url'
-import usageSpritesUrl from '../data/seed/usage-sprites.json?url'
 
 interface SpriteFallback {
   artwork?: string
@@ -174,22 +173,29 @@ async function pump(job: PrefetchJob): Promise<void> {
 }
 
 /**
- * 启动一队立绘预取（幂等：已在跑时直接返回；已跑完时直接返回）。
+ * 启动一队立绘预取（幂等：已在跑时把新地址并进队列，不丢；已跑完的
+ * 地址不再拉）。
  * @param key 进度记录键（localStorage），队伍与使用率各用各的键。
  * @param urls 本次要预取的全部图片地址（去重、跳过图鉴已覆盖的原画后传入）。
  */
 export function startSpritePrefetch(key: string, urls: string[]): void {
   let job = jobs.get(key)
-  if (job?.running) return
-  const doneSet = loadDone(key)
-  const pending = [...new Set(urls)].filter((u) => u && !doneSet.has(u) && !isDexCoveredArtwork(u))
+  const doneSet = job?.doneSet ?? loadDone(key)
+  const pending = [...new Set(urls)].filter(
+    (u) => u && !doneSet.has(u) && !isDexCoveredArtwork(u) && !job?.queue.includes(u),
+  )
   if (pending.length === 0) return
   if (!job) {
     job = { key, urls, doneSet, queue: [], running: false }
     jobs.set(key, job)
   }
-  job.queue = pending
+  // 已在跑时把新地址并进队列：调用方可能分两次传地址（使用率页先传
+  // 原画、映射表到了再传形态 3D），直接返回会丢掉第二批；pump 的循环
+  // 会接着处理新并进的队列。
+  job.queue.push(...pending)
+  job.urls = [...new Set([...(job.urls ?? []), ...urls])]
   job.doneSet = doneSet
+  if (job.running) return
   job.running = true
   // 首屏先走：延迟 2s、等 SW 接管后再开始后台预取。
   window.setTimeout(() => {
@@ -211,8 +217,13 @@ export async function prefetchTeamSprites(): Promise<void> {
   startSpritePrefetch('pca:teamSpritePrefetchDone', urls)
 }
 
-/** 使用率立绘预取：榜单 3D 立绘 / 原画（图鉴已覆盖的 1–1025 号原画跳过）。 */
-export async function prefetchUsageSprites(): Promise<void> {
-  const map = await loadJsonMap(usageSpritesUrl)
-  startSpritePrefetch('pca:usageSpritePrefetchDone', Object.values(map))
+/**
+ * 使用率立绘预取：调用方传入当前榜单要显示的图片地址（usage.ts 的
+ * warmUsageArtwork，榜单到手后调；形态条目的 3D/形态原画放前面优先）。
+ * 1–1025 号原画已被图鉴预取覆盖，引擎会跳过不重复拉；形态 3D 立绘和
+ * 1025 号以后的形态原画（如 10250）不在图鉴覆盖内，会正常拉进缓存。
+ * 不阻塞首屏、不打进包里。
+ */
+export async function prefetchUsageSprites(urls: string[]): Promise<void> {
+  startSpritePrefetch('pca:usageSpritePrefetchDone', urls)
 }

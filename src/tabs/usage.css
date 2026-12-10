@@ -195,6 +195,18 @@
   font-weight: 700;
 }
 
+/* 英文名是不可断开的整体：连字符处也不许断行，整段换到中文名下一行
+   （如 #74 象牙猪 / Mamoswine）；超长名在窄屏上用省略号收尾，绝不
+   溢出挤坏编号和“官方详情”按钮。只限使用率列表，别动共享的 .member-en。 */
+.usage-name .member-en {
+  display: inline-block;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  vertical-align: bottom;
+}
+
 .usage-id {
   flex: none;
   color: var(--muted);

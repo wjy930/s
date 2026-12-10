@@ -10,12 +10,11 @@
  * 传到这个地址；版本检查仍走 GitHub Release。
  */
 import { Capacitor } from '@capacitor/core'
-import { APP_VERSION } from '../config'
+import { APP_VERSION, APK_DOWNLOAD_URL } from '../config'
 import { makeOverlay } from '../more'
 
 const LATEST_URL = 'https://api.github.com/repos/wjy930/s/releases/latest'
-const CLOUDBASE_APK_URL =
-  'https://liberal-jay-d1gzr6ef1638e7107-1551118673.tcloudbaseapp.com/app-debug.apk'
+const CLOUDBASE_APK_URL = APK_DOWNLOAD_URL
 const DISMISS_KEY_PREFIX = 'pca:update-dismissed:'
 
 /** 语义化版本比较：1 = a 更新，-1 = a 更旧，0 = 相同。只比较数字段，忽略 v 前缀与 -后缀。 */

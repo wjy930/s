@@ -181,17 +181,23 @@
   width: 100%;
 }
 
+/* 在文档流里、紧贴搜索框（v1.3.5，AG 反馈的弹层留缝）：
+ * 原来是 absolute，挂在吸顶头里；iOS 键盘弹起、弹层滚动后，Safari 会把
+ * absolute 下拉框相对输入框往下甩（约一行高），搜索框与联想之间留大段
+ * 空白、联想只露半行。放进流里，列表就是输入框的下一个元素，跟着吸顶
+ * 头一起走，滚动也甩不脱。 */
 .calc-suggest {
-  position: absolute;
-  left: 0;
-  right: 0;
-  top: calc(100% + 4px);
-  z-index: 30;
+  position: static;
+  margin-top: 4px;
   background: var(--card);
   border: 1px solid var(--border);
   border-radius: var(--radius-input);
   box-shadow: var(--shadow-float);
-  overflow: hidden;
+  /* 联想可滚动（v1.3.5）：只出 8 条又翻不动，热门排后面的根本点不到。 */
+  max-height: min(280px, 45vh);
+  overflow-y: auto;
+  overflow-x: hidden;
+  overscroll-behavior: contain;
 }
 
 .calc-suggest button {
@@ -219,6 +225,55 @@
   width: 28px;
   height: 28px;
   object-fit: contain;
+}
+
+/* 筛选框下的行内预选列表（道具 / 招式，v1.3.5）：在文档流里、紧贴筛选框，
+ * 输入后立即出结果、可滚动（约 4 行高），点一下直接选上。 */
+.calc-inline-suggest {
+  margin-top: 6px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-input);
+  background: var(--card);
+  box-shadow: var(--shadow-float);
+  max-height: 176px;
+  overflow-y: auto;
+  overflow-x: hidden;
+  overscroll-behavior: contain;
+}
+
+.calc-inline-suggest button {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  width: 100%;
+  min-height: 40px;
+  padding: 6px 12px;
+  background: transparent;
+  color: var(--text);
+  border: none;
+  border-radius: 0;
+  font-size: 14px;
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+}
+
+.calc-inline-suggest button:hover {
+  background: var(--brand-soft);
+}
+
+.calc-suggest-sub {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+/* 筛选输入框收窄（v1.3.5，AG 反馈“把打字框缩下，才能选择”）：原来跟
+ * 全局输入框一样高，键盘一弹就把预选列表顶到屏幕外。 */
+.calc-item-filter,
+.calc-move-filter {
+  min-height: 36px;
+  padding-top: 6px;
+  padding-bottom: 6px;
 }
 
 .calc-form-row {
@@ -454,6 +509,38 @@
 
 .calc-result--damage .calc-damage-big {
   font-size: 36px;
+}
+
+/* 四招式对比表（v1.3.5，AG 反馈：一次看四个招式）：招式名 + 伤害区间 +
+ * 占 HP + 确杀表述，没选的槽位显示“—”。 */
+.calc-dmg-table {
+  width: 100%;
+  border-collapse: collapse;
+  margin-top: 10px;
+  font-size: 14px;
+}
+
+.calc-dmg-table th,
+.calc-dmg-table td {
+  text-align: left;
+  vertical-align: top;
+  padding: 8px 6px;
+  border-top: 1px solid var(--border);
+}
+
+.calc-dmg-table th {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.calc-dmg-table .calc-damage-num {
+  white-space: nowrap;
+  font-weight: 600;
+}
+
+.calc-dmg-table .calc-ko {
+  white-space: nowrap;
 }
 
 /* 卡片式格子（伤害计算用）：选了显示大图 + 名字，没选是小球 + 文字。 */

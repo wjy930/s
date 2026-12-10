@@ -21,7 +21,7 @@ import {
 import { loadSeedNames, resolveDexTarget, zhForMany } from '../lib/names'
 import { consumeUsageReturn, requestDexJump } from '../lib/nav-handoff'
 import { navigateTo } from '../lib/router'
-import { spriteUrl } from '../lib/pokeapi'
+import { dexArtworkUrl, getBundledSpeciesSlugs, spriteUrl } from '../lib/pokeapi'
 import { prefetchUsageSprites } from '../lib/sprite-prefetch'
 import usageSpritesUrl from '../data/seed/usage-sprites.json?url'
 import {
@@ -98,7 +98,7 @@ function shareBarHtml(name: string, share: number): string {
 }
 
 /**
- * 榜单立绘失败回落（v1.3.3，全站图片面统一）：主图（Pikalytics 3D 立绘）
+ * 榜单立绘失败回落（v1.3.3，全站图片面统一）：主图（官方原画 / 3D 立绘）
  * 失败换 96px 像素图，像素图也失败就隐藏，绝不留破图。
  */
 function usageSpriteFallback(img: HTMLImageElement): void {
@@ -164,12 +164,56 @@ export function mountUsage(el: HTMLElement): void {
   let loading = true
   /** 宝冠军立绘映射（slug → 图片 URL），未加载 / 未命中时回退像素图。 */
   let usageSprites: Record<string, string> = {}
+  /** 物种 slug 表（id → 物种 slug，包内 species.json 种子）：形态判定用。 */
+  let speciesSlugs: Map<number, string> = new Map()
 
   const cache = new Map<string, UsageEntry[]>()
 
-  /** 立绘优先，取不到时回退 PokeAPI 像素图（id 为 0 时返回空串，不出图）。 */
-  const usageSprite = (e: UsageEntry): string =>
-    usageSprites[slugOf(e)] ?? (e.id ? spriteUrl(e.id) : '')
+  /**
+   * 形态条目判定（v1.3.5）：榜单 slug 与该编号的物种 slug 不同即为形态
+   * （如 arcanine-hisui vs arcanine、maushold-four vs maushold、
+   * tauros-paldea-combat vs tauros；Mega 也一样）。用包内 species.json
+   * 的 id→物种 slug 表，不硬编码后缀，所以 Porygon-Z、Ho-Oh 这类自带
+   * 连字符的物种不会误判。物种表还没加载到时一律当无形态（先出物种原画，
+   * 表到了重渲染再换形态图）。
+   */
+  const isFormEntry = (e: UsageEntry): boolean => {
+    const base = speciesSlugs.get(e.id)
+    return !!base && slugOf(e) !== base
+  }
+
+  /**
+   * 榜单立绘（混合方案，2026-12-10 用户定）：
+   * - 无形态条目：主图用 jsDelivr 官方原画（与图鉴同一地址），图鉴预取
+   *   已全量进 SW 缓存（1025/1025），缓存命中、秒出；
+   * - 形态条目：主图用 usage-sprites.json 映射表里的地址——Pikalytics
+   *   3D 立绘，或形态专属原画（如 tauros-paldea-combat → 10250、
+   *   greninja-bond → 10116），图都对得上形态；映射缺失时回退物种原画。
+   * 之前全量改 2D 原画时形态显示物种图（洗翠风速狗显示普通风速狗图），
+   * 用户不接受；全量 3D 又慢——混合是两者折中。
+   * 回落链不变：主图失败 → 96px 像素图 → 隐藏。
+   */
+  const usageSprite = (e: UsageEntry): string => {
+    const slug = slugOf(e)
+    if (isFormEntry(e) && usageSprites[slug]) return usageSprites[slug]
+    return e.id > 0 ? dexArtworkUrl(e.id) : (usageSprites[slug] ?? '')
+  }
+
+  /** 榜单图预缓存：形态条目的 3D/形态原画放前面优先预取（双打 39/288，
+   * 数量少，别被 288 张大队拖住——用户报慢的 #70–#81 行多半是形态）；
+   * 无形态原画 1–1025 号已被图鉴预取覆盖，引擎会跳过，只补未来新种。 */
+  const warmUsageArtwork = () => {
+    if (entries.length === 0) return
+    const formUrls: string[] = []
+    const artUrls: string[] = []
+    for (const e of entries) {
+      const url = usageSprite(e)
+      if (!url) continue
+      if (isFormEntry(e)) formUrls.push(url)
+      else artUrls.push(url)
+    }
+    void prefetchUsageSprites([...formUrls, ...artUrls])
+  }
 
   const render = () => {
     el.innerHTML = `
@@ -343,6 +387,7 @@ export function mountUsage(el: HTMLElement): void {
       error = null
       loading = false
       render()
+      warmUsageArtwork()
       restoreScroll()
       return
     }
@@ -360,6 +405,7 @@ export function mountUsage(el: HTMLElement): void {
       cache.set(key, list)
       loading = false
       render()
+      warmUsageArtwork()
       restoreScroll()
       // 种子先渲染：后台拉到新数据后再覆盖一次（仍在同一赛季/赛制才换）。
       if (status.source === 'seed') {
@@ -433,13 +479,23 @@ export function mountUsage(el: HTMLElement): void {
 
   render()
   void loadSeedNames()
+  // 立绘映射 / 物种 slug 表到了就重渲染（形态条目换上 3D/形态原画），
+  // 再触发一次榜单图预取——第一次 warm 时映射表可能还没到，形态的
+  // 3D 地址那时没进预取队列。
   void loadUsageSpriteMap().then((m) => {
     usageSprites = m
-    if (isCurrentMount()) render()
+    if (!isCurrentMount()) return
+    render()
+    warmUsageArtwork()
   })
-  // 使用率立绘后台预取（v1.3.3）：首屏渲染完、空闲时把榜单立绘拉进
-  // SW 图片缓存，下次离线打开也有图；不阻塞首屏、不打进包里。
-  void prefetchUsageSprites()
+  void getBundledSpeciesSlugs().then((m) => {
+    speciesSlugs = m
+    if (!isCurrentMount()) return
+    render()
+    warmUsageArtwork()
+  })
+  // 榜单图预缓存由 loadRankings 拿到榜单后调（见 warmUsageArtwork：形态
+  // 3D/形态原画优先、无形态原画随后）；挂载时榜单还没到，不在这里拉。
   // 赛季列表与当前赛季号按接口返回生成（M10 来了自动变）；先渲染兜底列表，拿到后再刷新一次。
   void getSeasonList().then((list) => {
     SEASONS = list
