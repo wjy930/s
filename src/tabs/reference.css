@@ -388,3 +388,30 @@
     font-size: 16px;
   }
 }
+
+/* 桌面常用资料限宽（矩阵/表格/选择器不拉满 1920 容器）。 */
+@media (min-width: 1024px) {
+  .ref-type-selector {
+    max-width: 920px;
+  }
+
+  .ref-type-chart {
+    max-width: 1240px;
+  }
+
+  .ref-table {
+    max-width: 1080px;
+  }
+
+  .ref-type-summary {
+    max-width: 1240px;
+  }
+}
+
+/* 桌面折叠卡限宽居中：2560 下不再单行拉满 1920 容器。 */
+@media (min-width: 1024px) {
+  .ref-section {
+    max-width: 1240px;
+    margin-inline: auto;
+  }
+}

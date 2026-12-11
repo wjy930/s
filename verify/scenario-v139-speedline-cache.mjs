@@ -212,7 +212,7 @@ const cacheRaw1 = app1.window.localStorage.getItem('pca:speedTiers:v2');
 check('Phase 1: cache written to localStorage after full load', !!cacheRaw1, `${(cacheRaw1 ?? '').length} bytes`);
 let cache1 = null;
 try { cache1 = JSON.parse(cacheRaw1 ?? 'null'); } catch { /* ignore */ }
-check('Phase 1: cache is v2 / M-D with 366 rows + 366 keys', !!cache1 && cache1.v === 2 && cache1.regulation === 'M-D' && cache1.rows?.length === 366 && cache1.keys?.length === 366, cache1 ? `v=${cache1.v} reg=${cache1.regulation} rows=${cache1.rows?.length}` : 'unparseable');
+check('Phase 1: cache is v3 / M-D with 366 rows + 366 expectedKeys', !!cache1 && cache1.v === 3 && cache1.regulation === 'M-D' && cache1.rows?.length === 366 && cache1.expectedKeys?.length === 366, cache1 ? `v=${cache1.v} reg=${cache1.regulation} rows=${cache1.rows?.length}` : 'unparseable');
 
 // “我的速度”标记 + 自动填（Phase 1 基线；F worker 在改自动填，此处只验与速度线行数据的联动）。
 // 轰擂金刚猩当前 usage 种子（2026-12-11 同步）：double|rillaboom pointsDist [32,32,0,0,0,2]，

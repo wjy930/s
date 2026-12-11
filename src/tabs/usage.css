@@ -397,3 +397,82 @@
     border-top: none;
   }
 }
+
+/* 超宽屏使用率四列（1920 容器下三列每列约 620px、行内容只占左半）。 */
+@media (min-width: 1920px) {
+  .usage-list {
+    grid-template-columns: repeat(4, 1fr);
+  }
+
+  .usage-list li:nth-child(n + 5) {
+    border-top: 1px solid var(--border);
+  }
+
+  .usage-list li:nth-child(4) {
+    border-top: none;
+  }
+}
+
+/* ---------- 桌面端使用率立绘放大（Mark 22:29） ----------
+ * 只在 ≥1024px 生效，手机端不动。立绘 56px → 72px（1920 档 80px、
+ * 2560 档 88px），行高/名字/名次同步放开；contain-intrinsic-size
+ * 跟着行高走，屏外行滚入时不跳。 */
+@media (min-width: 1024px) {
+  .usage-list li {
+    contain-intrinsic-size: auto 92px;
+  }
+
+  .usage-row {
+    min-height: 84px;
+    padding: 10px 6px;
+    gap: 14px;
+  }
+
+  .usage-sprite {
+    width: 72px;
+    height: 72px;
+  }
+
+  .usage-name {
+    font-size: 17px;
+  }
+
+  .usage-rank {
+    width: 40px;
+    font-size: 22px;
+  }
+}
+
+@media (min-width: 1920px) {
+  .usage-list li {
+    contain-intrinsic-size: auto 100px;
+  }
+
+  .usage-row {
+    min-height: 92px;
+  }
+
+  .usage-sprite {
+    width: 80px;
+    height: 80px;
+  }
+
+  .usage-name {
+    font-size: 18px;
+  }
+}
+
+@media (min-width: 2560px) {
+  .usage-list li {
+    contain-intrinsic-size: auto 108px;
+  }
+
+  .usage-row {
+    min-height: 100px;
+  }
+
+  .usage-sprite {
+    width: 88px;
+    height: 88px;
+  }
+}

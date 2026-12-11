@@ -519,13 +519,16 @@
 }
 
 /* 队员携带物图标：叠在立绘左下角，不占布局、不撑高 chip；外层 wrap
-   与立绘同尺寸，图标纯覆盖。v1.3.9 beta.3 反馈后回到原来的左下角位置，
-   只比旧版（20px、left:-4px、bottom:0）略小并再左移 3px、下沉 2px：
-   17px、left:-7px、bottom:-2px。图标底边只到名字行上沿，不进名字行；
-   390px 逐像素量测（图标实际不透明像素 × 立绘 alpha）雷丘 0、隔壁 0、
-   名字 0。宽体宝可梦左下角本身有身体像素，图标压角时仍可能盖住少量
-   角部像素；这是回到立绘上后与零遮挡挂角之间的取舍，量测见
-   drive-v139d-feedback。手机/桌面同款，媒体查询里再声明一次防旧规则回潮。 */
+   与立绘同尺寸，图标纯覆盖。v1.3.9 beta.3 反馈后回到原来的左下角位置：
+   17px、bottom:-2px，底边只到名字行上沿，不进名字行。
+   v1.3.10 反馈：图标钉框左下角时，瘦立绘（大狃拉、奇麒麟）框内留白
+   多，图标离身体远（390px 实测间隙大狃拉 5.1px、奇麒麟 10px）。改按
+   立绘下部 alpha 左缘定位（--sprite-body-left，gen-sprite-body-left
+   生成）：left = clamp(-7px, 左缘占比×框宽 - 15px, 6px)。宽体左缘
+   占比小、公式被 -7px 下限钳住，位置与旧版一致；瘦体图标右移贴到
+   身体左缘（最多压住约 2px 角部），上限 6px 防图标钻到身体中间。
+   不裁立绘、宽体翅膀尾巴不动。手机/桌面同款，媒体查询里再声明一次
+   防旧规则回潮。量测见 drive-v1310-item-icon-gap。 */
 .member-sprite-wrap {
   position: relative;
   width: 52px;
@@ -535,7 +538,7 @@
 
 .member-item-icon {
   position: absolute;
-  left: -7px;
+  left: clamp(-7px, calc(var(--sprite-body-left, 0) * 100% - 15px), 6px);
   bottom: -2px;
   width: 17px;
   height: 17px;
@@ -785,13 +788,11 @@
     height: 100%;
   }
 
-  /* v1.3.9 beta.3 反馈：道具图标回立绘左下角（不再挂到名字行）。
-   * 17px、left:-7px、bottom:-2px，与桌面同款；底边只到名字行上沿。
-   * wrap 是实盒（v1.3.7 的 width:100% + aspect-ratio:1），图标
-   * absolute 相对它定位。逐像素量测见 drive-v139d-feedback。 */
+  /* 道具图标立绘左下角（不挂名字行）：17px、bottom:-2px，left 按
+   * 立绘下部 alpha 左缘 clamp 定位（见基础规则注释），与桌面同款。 */
   .team-members .member-item-icon {
     position: absolute;
-    left: -7px;
+    left: clamp(-7px, calc(var(--sprite-body-left, 0) * 100% - 15px), 6px);
     top: auto;
     bottom: -2px;
     width: 17px;
@@ -837,10 +838,10 @@
     height: 100%;
   }
 
-  /* v1.3.9 beta.3 反馈：桌面端道具图标回立绘左下角，与手机同款：
-   * 17px、left:-7px、bottom:-2px，不进名字行。量测见 drive-v139d-feedback。 */
+  /* 桌面端道具图标立绘左下角，与手机同款：17px、bottom:-2px，
+   * left 按立绘下部 alpha 左缘 clamp 定位，不进名字行。 */
   .team-members .member-item-icon {
-    left: -7px;
+    left: clamp(-7px, calc(var(--sprite-body-left, 0) * 100% - 15px), 6px);
     top: auto;
     bottom: -2px;
     width: 17px;
@@ -898,5 +899,91 @@
 @media (min-width: 1440px) {
   .teams-list {
     grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+/* ---------- 桌面端队伍立绘放大（Mark 22:29：图像太小、太空） ----------
+ * 只在 ≥1024px 生效，手机端不动。队员行轨道随容器变宽（1280 约
+ * 45px、1440 约 56px、1920 约 68px、2560 约 83px），旧 max-width
+ * 52px 在宽屏把立绘钉死在 52px、格子大半是空白。按档放开上限，
+ * 名字字号跟轨道走（五字名不溢出），道具图标同步略放大，left 仍按
+ * 立绘下部 alpha 左缘 clamp 定位（减数随图标宽走，保持压住约 2px
+ * 角部贴身体），bottom:-2px 不进名字行。 */
+@media (min-width: 1024px) {
+  .member-sprite-wrap {
+    max-width: 60px;
+  }
+
+  .team-members .member-item-icon {
+    left: clamp(-8px, calc(var(--sprite-body-left, 0) * 100% - 17px), 7px);
+    width: 19px;
+    height: 19px;
+  }
+
+  .member-detail-sprite {
+    width: 72px;
+    height: 72px;
+  }
+}
+
+@media (min-width: 1440px) {
+  .member-sprite-wrap {
+    max-width: 64px;
+  }
+
+  .member-name {
+    font-size: 11px;
+  }
+
+  .team-members .member-item-icon {
+    left: clamp(-8px, calc(var(--sprite-body-left, 0) * 100% - 18px), 8px);
+    width: 20px;
+    height: 20px;
+  }
+}
+
+@media (min-width: 1920px) {
+  .team-members {
+    gap: 6px;
+  }
+
+  .member-sprite-wrap {
+    max-width: 72px;
+  }
+
+  .member-name {
+    font-size: 12px;
+  }
+
+  .team-members .member-item-icon {
+    left: clamp(-9px, calc(var(--sprite-body-left, 0) * 100% - 20px), 9px);
+    width: 22px;
+    height: 22px;
+  }
+
+  .member-detail-sprite {
+    width: 80px;
+    height: 80px;
+  }
+}
+
+@media (min-width: 2560px) {
+  .team-members {
+    gap: 8px;
+    padding: 12px;
+  }
+
+  .member-sprite-wrap {
+    max-width: 88px;
+  }
+
+  .member-name {
+    font-size: 13px;
+  }
+
+  .team-members .member-item-icon {
+    left: clamp(-10px, calc(var(--sprite-body-left, 0) * 100% - 22px), 10px);
+    width: 24px;
+    height: 24px;
   }
 }

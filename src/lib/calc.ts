@@ -301,7 +301,13 @@ export function speedTierBand(baseSpe: number): { min: number; label: string; ti
 export interface CoverageMember {
   nameZh: string
   types: string[]
+  /** 已选特性的 PokeAPI slug；没选不传，不假设特性影响。 */
+  abilitySlug?: string
 }
+
+/** 联防分级（主流配队工具口径）：弱 0–1 只没事；弱 2 只有人抗/免
+ * =有换挡；弱 2 只无人抗/免=注意；弱 ≥3 只且抗/免 ≤1=共同弱点。 */
+export type CoverageLevel = 'ok' | 'switch' | 'watch' | 'common'
 
 export interface CoverageRow {
   attackType: string
@@ -311,6 +317,46 @@ export interface CoverageRow {
   worstMembers: string[]
   /** 全队是否人人都 ≥2 倍弱点。 */
   allWeak: boolean
+  /** 被克（≥2 倍）的成员数。 */
+  weakCount: number
+  /** 抵抗（0<倍率≤0.5）的成员数，可换挡。 */
+  resistCount: number
+  /** 免疫（0 倍）的成员数，可换挡。 */
+  immuneCount: number
+  level: CoverageLevel
+  /** 每只成员吃该攻击属性的倍率（展开明细用，顺序同传入）。 */
+  memberMults: Array<{ nameZh: string; mult: number }>
+}
+
+/** 特性对防守倍率的影响（只在成员选了该特性时计入）：
+ * 免疫类直接归零，减伤类乘系数。条件型（满血多重鳞片等）不计。 */
+const ABILITY_DEFENSE: Record<string, Record<string, number>> = {
+  levitate: { ground: 0 },
+  'earth-eater': { ground: 0 },
+  'flash-fire': { fire: 0 },
+  'well-baked-body': { fire: 0 },
+  'water-absorb': { water: 0 },
+  'storm-drain': { water: 0 },
+  'dry-skin': { water: 0, fire: 1.25 },
+  'volt-absorb': { electric: 0 },
+  'lightning-rod': { electric: 0 },
+  'motor-drive': { electric: 0 },
+  'sap-sipper': { grass: 0 },
+  'thick-fat': { fire: 0.5, ice: 0.5 },
+  heatproof: { fire: 0.5 },
+}
+
+/** 效果绝佳时减伤的特性（×0.75）。 */
+const ABILITY_SUPER_EFFECTIVE_CUT = new Set(['filter', 'solid-rock', 'prism-armor'])
+
+function memberMult(atk: string, m: CoverageMember): number {
+  let mult = typeEffectiveness(atk, m.types)
+  const mod = m.abilitySlug ? ABILITY_DEFENSE[m.abilitySlug]?.[atk] : undefined
+  if (mod !== undefined) mult = mod === 0 ? 0 : mult * mod
+  if (mult > 1 && m.abilitySlug && ABILITY_SUPER_EFFECTIVE_CUT.has(m.abilitySlug)) {
+    mult *= 0.75
+  }
+  return mult
 }
 
 export function teamCoverage(members: CoverageMember[]): CoverageRow[] {
@@ -318,8 +364,13 @@ export function teamCoverage(members: CoverageMember[]): CoverageRow[] {
     let max = 0
     let worst: string[] = []
     let allWeak = members.length > 0
+    let weakCount = 0
+    let resistCount = 0
+    let immuneCount = 0
+    const memberMults: CoverageRow['memberMults'] = []
     for (const m of members) {
-      const mult = typeEffectiveness(atk, m.types)
+      const mult = memberMult(atk, m)
+      memberMults.push({ nameZh: m.nameZh, mult })
       if (mult > max) {
         max = mult
         worst = [m.nameZh]
@@ -327,8 +378,30 @@ export function teamCoverage(members: CoverageMember[]): CoverageRow[] {
         worst.push(m.nameZh)
       }
       if (mult < 2) allWeak = false
+      if (mult >= 2) weakCount++
+      else if (mult === 0) immuneCount++
+      else if (mult <= 0.5) resistCount++
     }
-    return { attackType: atk, maxMult: max, worstMembers: worst, allWeak }
+    const switchCount = resistCount + immuneCount
+    const level: CoverageLevel =
+      weakCount >= 3 && switchCount <= 1
+        ? 'common'
+        : weakCount === 2 && switchCount === 0
+          ? 'watch'
+          : weakCount >= 2 && switchCount > 0
+            ? 'switch'
+            : 'ok'
+    return {
+      attackType: atk,
+      maxMult: max,
+      worstMembers: worst,
+      allWeak,
+      weakCount,
+      resistCount,
+      immuneCount,
+      level,
+      memberMults,
+    }
   })
 }
 

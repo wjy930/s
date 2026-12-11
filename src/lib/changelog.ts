@@ -12,6 +12,15 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.3.10',
+    notes: [
+      '速度线缓存修好，杀后台重进秒开',
+      '搜索打一半拼音也能联想',
+      '桌面端重排，图放大不拉宽',
+      '联防按弱抗免算，不乱警报',
+    ],
+  },
+  {
     version: '1.3.9',
     notes: [
       '队伍标题改为两只宝可梦名字',

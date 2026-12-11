@@ -1014,3 +1014,16 @@ a:focus-visible {
     --max-width: 1920px;
   }
 }
+
+/* 桌面关于/配信页卡片限宽居中（一行文字的卡不拉满 1920 容器）。 */
+@media (min-width: 1024px) {
+  .view:has(> #downloadApp) > .card {
+    max-width: 880px;
+    margin-inline: auto;
+  }
+
+  .view:has(> .dist-group) > .card {
+    max-width: 980px;
+    margin-inline: auto;
+  }
+}

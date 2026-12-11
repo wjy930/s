@@ -1302,22 +1302,23 @@
 }
 
 @media (min-width: 1024px) {
+  /* Mark 22:29：桌面原画放大、格子别太密——6 列改 5 列，原画
+   * 72px → 120px（格宽约 205px，不再小图居中大片空白）。 */
   .dex-grid {
-    grid-template-columns: repeat(6, 1fr);
+    grid-template-columns: repeat(5, 1fr);
   }
 
-  /* 格子大一点，原画跟着放大（无图占位也同步）。 */
   .dex-cell img,
   .dex-no-art.dex-cell-no-art {
-    width: 72px;
-    height: 72px;
+    width: 120px;
+    height: 120px;
   }
 
-  /* 无图占位与详情大图同尺寸（112px → 144px），保持对齐。 */
+  /* 无图占位与详情大图同尺寸（112px → 192px），保持对齐。 */
   .dex-detail-top > img,
   .dex-no-art {
-    width: 144px;
-    height: 144px;
+    width: 192px;
+    height: 192px;
   }
 
   /* 世代行两列，少滚一半。 */
@@ -1369,7 +1370,7 @@
   }
 
   .dex-layout.dex-has-detail .dex-grid {
-    grid-template-columns: repeat(5, 1fr);
+    grid-template-columns: repeat(4, 1fr);
   }
 
   /* 侧栏顶部的关闭按钮：吸在栏顶，点一下只关详情、不重渲染网格。 */
@@ -1388,11 +1389,17 @@
 
   /* 桌面端格子松一点：内边距与名字字号按桌面来。 */
   .dex-cell {
-    padding: 16px 10px;
+    padding: 20px 10px 16px;
+    contain-intrinsic-block-size: 216px;
   }
 
   .dex-cell .dex-cell-name {
-    font-size: 14px;
+    font-size: 15px;
+  }
+
+  .dex-cell .dex-cell-id,
+  .dex-cell .dex-cell-en {
+    font-size: 12px;
   }
 }
 
@@ -1404,6 +1411,312 @@
   }
 
   .dex-layout.dex-has-detail .dex-grid {
+    grid-template-columns: repeat(5, 1fr);
+  }
+}
+
+/* ---------- 桌面端图鉴列表多列（Mark 2560 截图：招式/特性单列拉满） ----------
+ * 只在 ≥1024px 生效，手机单列不动。招式/特性/道具/精灵球/蛋群此前
+ * 没有任何桌面规则，1920px 容器下每行拉满整宽、内容挤在左边。
+ * 改多列网格：1024/1280/1440 三列（1280 容器 1120，每列约 357px，
+ * 招式 meta 一行放得下），1920 四列，2560 五列。行内展开的详情卡、
+ * “显示更多”、空态提示通栏；蛋群展开成员时整组通栏。 */
+@media (min-width: 1024px) {
+  /* Mark 22:30：招式/特性别太密——1280 两列（每列约 528px），
+   * 道具/精灵球/蛋群稍密一档三列。 */
+  #dexMoveList,
+  #dexAbilityList {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+    align-items: stretch;
+  }
+
+  #dexItemList,
+  #dexBallList,
+  #dexEggList {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 16px;
+    align-items: stretch;
+  }
+
+  #dexMoveList .dex-dex-row,
+  #dexAbilityList .dex-dex-row,
+  #dexItemList .dex-dex-row,
+  #dexBallList .dex-dex-row {
+    margin-bottom: 0;
+    height: 100%;
+  }
+
+  #dexEggList .dex-egg-group {
+    margin-bottom: 0;
+  }
+
+  #dexEggList .dex-egg-group:has(.dex-egg-members) {
+    grid-column: 1 / -1;
+  }
+
+  #dexMoveList > .dex-more,
+  #dexAbilityList > .dex-more,
+  #dexItemList > .dex-more,
+  #dexBallList > .dex-more,
+  #dexMoveList > .dex-note,
+  #dexAbilityList > .dex-note,
+  #dexItemList > .dex-note,
+  #dexBallList > .dex-note,
+  #dexEggList > .dex-note,
+  #dexMoveList > .dex-loading,
+  #dexAbilityList > .dex-loading,
+  #dexItemList > .dex-loading,
+  #dexBallList > .dex-loading,
+  #dexEggList > .dex-loading,
+  #dexMoveDexDetail,
+  #dexAbilityDexDetail,
+  #dexItemDexDetail,
+  #dexBallDexDetail {
+    grid-column: 1 / -1;
+  }
+
+  /* 搜索行与分类页签不再拉满整宽：限宽左对齐，与列表列宽协调。 */
+  .dex-head-card .dex-subtabs {
+    max-width: 720px;
+  }
+
+  .dex-head-card .dex-search-row,
+  #dexMovePane .dex-search-row,
+  #dexAbilityPane .dex-search-row,
+  #dexItemPane .dex-search-row,
+  #dexBallPane .dex-search-row,
+  #dexEggPane .dex-search-row {
+    max-width: 760px;
+  }
+
+  .dex-head-card .dex-browse-row {
+    max-width: 480px;
+  }
+}
+
+/* 1440 起招式/特性三列（每列约 421px），道具/精灵球四列、蛋群三列；
+ * 1920/2560 招式/特性保持三列（2560 每列约 605px，Mark 定约三列），
+ * 道具/精灵球 1920 四列、2560 五列，蛋群四列封顶。 */
+@media (min-width: 1440px) {
+  #dexMoveList,
+  #dexAbilityList {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  #dexItemList,
+  #dexBallList {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 1920px) {
+  #dexEggList {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 2560px) {
+  #dexItemList,
+  #dexBallList {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+}
+
+/* 桌面端宝可梦网格/世代列表列数随容器走（此前 6 列封顶，2560 下
+ * 每格约 305px、72px 原画居中大片空白；世代行两列每行约 950px）。
+ * 格宽保持约 160px：1440 八列、1920 十列、2560 十二列；
+ * 详情侧栏打开时少两列。习得表改 auto-fill，列宽约 300px。 */
+@media (min-width: 1440px) {
+  .dex-grid {
     grid-template-columns: repeat(6, 1fr);
+  }
+
+  .dex-layout.dex-has-detail .dex-grid {
+    grid-template-columns: repeat(5, 1fr);
+  }
+
+  .dex-gen-list {
+    grid-template-columns: repeat(3, 1fr);
+  }
+
+  .dex-move-list {
+    grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
+  }
+}
+
+@media (min-width: 1920px) {
+  .dex-grid {
+    grid-template-columns: repeat(7, 1fr);
+  }
+
+  .dex-layout.dex-has-detail .dex-grid {
+    grid-template-columns: repeat(6, 1fr);
+  }
+}
+
+@media (min-width: 2560px) {
+  .dex-grid {
+    grid-template-columns: repeat(8, 1fr);
+  }
+
+  .dex-layout.dex-has-detail .dex-grid {
+    grid-template-columns: repeat(7, 1fr);
+  }
+
+  .dex-gen-list {
+    grid-template-columns: repeat(4, 1fr);
+  }
+}
+
+/* ---------- 桌面端图鉴图像/卡片放大（Mark 22:29/22:30） ----------
+ * 只在 ≥1024px 生效，手机端不动。原画随格宽档位放大（1024 档
+ * 120px、1440 档 128px、1920 档 136px、2560 档 144px，详情大图
+ * 192px → 224px）；招式/特性卡片内边距与字号放大、行距放宽；
+ * 道具/精灵球图标、蛋群成员图、搜索联想图同步放大。 */
+@media (min-width: 1024px) {
+  .dex-dex-row {
+    padding: 18px;
+    gap: 8px;
+  }
+
+  .dex-dex-name {
+    font-size: 17px;
+  }
+
+  .dex-dex-en {
+    font-size: 13px;
+  }
+
+  .dex-dex-meta {
+    font-size: 13px;
+    gap: 10px;
+  }
+
+  .dex-dex-effect {
+    font-size: 14px;
+    line-height: 1.65;
+  }
+
+  .dex-item-icon {
+    width: 40px;
+    height: 40px;
+  }
+
+  .dex-ball-icon {
+    width: 44px;
+    height: 44px;
+  }
+
+  .dex-ball-detail-head img {
+    width: 64px;
+    height: 64px;
+  }
+
+  .dex-egg-member {
+    min-height: 44px;
+    padding: 4px 14px 4px 6px;
+    font-size: 14px;
+    gap: 6px;
+  }
+
+  .dex-egg-member img {
+    width: 36px;
+    height: 36px;
+  }
+
+  .dex-suggest {
+    max-height: min(360px, 50vh);
+  }
+
+  .dex-suggest button {
+    min-height: 56px;
+    padding: 6px 14px;
+    font-size: 15px;
+    gap: 10px;
+  }
+
+  .dex-suggest img {
+    width: 44px;
+    height: 44px;
+  }
+
+  .dex-gen-row {
+    padding: 16px 20px;
+  }
+
+  .dex-gen-num {
+    width: 44px;
+    height: 44px;
+    font-size: 18px;
+  }
+
+  .dex-gen-main strong {
+    font-size: 16px;
+  }
+}
+
+@media (min-width: 1440px) {
+  .dex-cell img,
+  .dex-no-art.dex-cell-no-art {
+    width: 128px;
+    height: 128px;
+  }
+
+  .dex-cell {
+    contain-intrinsic-block-size: 224px;
+  }
+}
+
+@media (min-width: 1920px) {
+  .dex-cell img,
+  .dex-no-art.dex-cell-no-art {
+    width: 136px;
+    height: 136px;
+  }
+
+  .dex-cell {
+    contain-intrinsic-block-size: 232px;
+  }
+
+  .dex-detail-top > img,
+  .dex-no-art {
+    width: 224px;
+    height: 224px;
+  }
+
+  .dex-dex-row {
+    padding: 20px;
+    gap: 10px;
+  }
+
+  .dex-dex-name {
+    font-size: 18px;
+  }
+
+  .dex-dex-meta {
+    font-size: 14px;
+  }
+
+  .dex-dex-effect {
+    font-size: 15px;
+  }
+}
+
+@media (min-width: 2560px) {
+  .dex-cell img,
+  .dex-no-art.dex-cell-no-art {
+    width: 144px;
+    height: 144px;
+  }
+
+  .dex-cell {
+    contain-intrinsic-block-size: 240px;
+  }
+
+  .dex-cell .dex-cell-name {
+    font-size: 16px;
   }
 }

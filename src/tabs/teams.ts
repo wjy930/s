@@ -21,12 +21,18 @@ import { getFavorites, toggleFavorite } from '../lib/store'
 import { getCopyCounts, getPendingCopyCount, logRentalCodeCopy } from '../lib/cloudbase'
 import { consumeTeamsQuery, consumeTeamsReturn, requestDexJump } from '../lib/nav-handoff'
 import { resolveDexTarget } from '../lib/names'
-import { itemSpriteUrl, megaShortLabel, toSlug } from '../lib/pokeapi'
+import { itemSpriteUrl, knownPinyin, megaShortLabel, toSlug } from '../lib/pokeapi'
 import { navigateTo } from '../lib/router'
 import { prefetchTeamSprites } from '../lib/sprite-prefetch'
 import { mountUpload } from './upload'
 import { fillPendingTeamSprites, HD_BALL_URL, teamSpriteImgHtml } from '../lib/team-sprites'
+import spriteBodyLeft from '../lib/sprite-body-left.json'
 import type { Team, TeamMember } from '../lib/types'
+
+/** 立绘下部 alpha 左缘占比（scripts/gen-sprite-body-left.mjs 生成，键为
+ * 立绘文件名）：瘦立绘框内留白多，道具图标按此往身体方向推、贴着身体；
+ * 没进表（宽体/回落原画/上传队）走 CSS 默认 -7px。 */
+const SPRITE_BODY_LEFT = spriteBodyLeft as Record<string, number>
 
 /**
  * 一只成员的立绘 img：有种子立绘直接用（带回落链）；没有的先放高清球占位、
@@ -64,7 +70,10 @@ function memberSpriteHtml(m: TeamMember, cls: string): string {
  */
 function memberItemIconHtml(m: TeamMember): string {
   if (!m.itemEn) return ''
-  return `<img class="member-item-icon" src="${itemSpriteUrl(toSlug(m.itemEn))}" alt="" loading="lazy" onerror="this.remove()">`
+  const file = m.sprite?.split('/').pop()?.split('?')[0] ?? ''
+  const bodyLeft = SPRITE_BODY_LEFT[file]
+  const style = bodyLeft ? ` style="--sprite-body-left:${bodyLeft}"` : ''
+  return `<img class="member-item-icon" src="${itemSpriteUrl(toSlug(m.itemEn))}" alt="" loading="lazy" onerror="this.remove()"${style}>`
 }
 
 type SourceFilter = 'all' | 'metapulse' | 'poch' | 'pikalytics' | 'pokemonchamp' | 'pokefeed' | 'user' | 'favorites'
@@ -515,9 +524,14 @@ function firstTwoNamedMembers(members: TeamMember[]): [TeamMember, TeamMember] |
 function teamMatches(team: Team, query: string): boolean {
   const q = query.trim().toLowerCase()
   if (!q) return true
-  // 宝可梦名按子序列匹配（跳字可命中，如「布拨」→ 巴布土拨）；
+  // 宝可梦名按子序列匹配（跳字可命中，如「布拨」→ 巴布土拨），
+  // 带拼音走汉字+拼音组合匹配（组字中「拉帝ya」也要能筛出拉帝亚斯队）；
   // 道具/特性/性格/招式仍按连续包含匹配。
-  if (team.members.some((m) => bestNameTier(q, m.speciesZh, m.speciesEn) >= 0)) {
+  if (
+    team.members.some(
+      (m) => bestNameTier(q, m.speciesZh, m.speciesEn, knownPinyin(toSlug(m.speciesEn))) >= 0,
+    )
+  ) {
     return true
   }
   const info = tourneyInfo(team)

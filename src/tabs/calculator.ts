@@ -21,6 +21,7 @@ import {
   validatePoints,
   SPEED_TIER_BANDS,
   type CoverageMember,
+  type CoverageRow,
   type DamageResult,
   type OffenseMember,
 } from '../lib/calc'
@@ -53,6 +54,7 @@ import {
 } from '../lib/pokeapi'
 import allSpeciesNamesUrl from '../data/seed/all-species-names.json?url'
 import { loadChampionsLearnsets } from '../lib/champions-learnsets'
+import { DATA_CACHE_NAME } from '../lib/remote-data'
 import { fetchUsageDetail, loadUsageSeed, refreshUsageDetailLive, seedDetailToEntry } from '../lib/api'
 import { POINTS_PRESETS } from '../lib/points-presets'
 import { CHAMPIONS_ITEMS, TYPE_BOOST_ITEMS } from '../lib/champions-items'
@@ -62,6 +64,7 @@ import {
   COMPARE_COLOR_B,
   compareBarSvg,
   compareRadarSvg,
+  compareScaleMax,
 } from '../lib/compare-charts'
 import { FALLBACK_CURRENT_SEASON, getCurrentSeason } from '../lib/season'
 import { loadSeedNames } from '../lib/names'
@@ -173,6 +176,13 @@ interface PickerOptions {
    * 没有数据的不填、不编造。
    */
   autoFillSpeed?: boolean
+  /**
+   * 选定宝可梦后只自动填最常见四招（盲点计算用）：与 autoFillPopular
+   * 同一数据源，但不填性格/道具/特性/能力点，招式含变化招式
+   * （顺风/守住等对盲点判断同样是配置的一部分）。没有数据留空、
+   * 不编造。我的配队不传此项，仍只填物种。
+   */
+  autoFillMoves?: boolean
   getFormat?: () => 'double' | 'single'
   /**
    * 格子样式：默认 'chip'（只有图/灰白球，占位小格）；'card'（伤害计算用：
@@ -437,6 +447,8 @@ function openPickerSheet(p: PickerHandle): void {
     if (e.target === overlay) closePickerSheet()
   })
   sheetKeyHandler = (e) => {
+    // 组字中按 Esc 是取消输入法候选，不是关弹层（桌面输入法同理）。
+    if (e.isComposing || e.keyCode === 229) return
     if (e.key === 'Escape') closePickerSheet()
   }
   document.addEventListener('keydown', sheetKeyHandler)
@@ -468,6 +480,10 @@ function openPickerSheet(p: PickerHandle): void {
       }, 120)
     })
     sheetSearchInput.addEventListener('keydown', (e) => {
+      // 组字中按回车是上屏候选（如桌面输入法打「风妖精」回车确认），
+      // 不能当成确认选宝：旧写法会触发 loadSheetTypedText 把输入吞掉、
+      // 槽位却没填上（Mark 22:00 盲点计算拍屏）。
+      if (e.isComposing || e.keyCode === 229) return
       if (e.key === 'Enter') {
         const first = sheetSuggestBox?.querySelector<HTMLButtonElement>('button')
         if (first) {
@@ -1059,18 +1075,18 @@ export function createPicker(host: HTMLElement, opts: PickerOptions): PickerHand
       }, 1200)
     }
 
-    function applyPopular(entry: UsageEntry, damageMoves = false): void {
+    function applyPopular(entry: UsageEntry, damageMoves = false, movesOnly = false): void {
       const form = currentForm(state.detail, state.formKey)
       // 使用率详情里的名字就是英文原名（usage.ts 拿它去翻中文显示），
       // 这里直接当英文用；只填下拉框里有的项，没有的不填、不编造。
       const topNature = entry.natures?.[0]?.nameZh
-      if (topNature && NATURES.some((n) => n.en === topNature)) {
+      if (!movesOnly && topNature && NATURES.some((n) => n.en === topNature)) {
         state.natureEn = topNature
         const sel = body.querySelector<HTMLSelectElement>('.calc-nature')
         if (sel) sel.value = topNature
       }
       const topItem = entry.items?.[0]?.nameZh
-      if (topItem && isSelectableItem(topItem)) {
+      if (!movesOnly && topItem && isSelectableItem(topItem)) {
         state.itemEn = topItem
         const sel = body.querySelector<HTMLSelectElement>('.calc-item')
         if (sel) {
@@ -1079,13 +1095,13 @@ export function createPicker(host: HTMLElement, opts: PickerOptions): PickerHand
         }
       }
       const topAbility = entry.abilities?.[0]?.nameZh
-      if (topAbility && form?.abilities.some((a) => a.nameEn === topAbility)) {
+      if (!movesOnly && topAbility && form?.abilities.some((a) => a.nameEn === topAbility)) {
         state.abilityEn = topAbility
         const sel = body.querySelector<HTMLSelectElement>('.calc-ability')
         if (sel) sel.value = topAbility
       }
       const dist = entry.pointsDist
-      if (dist && dist.length === 6) {
+      if (!movesOnly && dist && dist.length === 6) {
         const keys: Array<keyof EffortPoints> = ['hp', 'atk', 'def', 'spa', 'spd', 'spe']
         const next = { ...EMPTY_POINTS }
         keys.forEach((k, i) => {
@@ -1149,7 +1165,7 @@ export function createPicker(host: HTMLElement, opts: PickerOptions): PickerHand
       if (currentSlug() !== slug) return
       if (opts.moveSlots > 0) await loadSeedMoveDetails()
       if (currentSlug() !== slug) return
-      applyPopular(entry, opts.moveSlots > 0)
+      applyPopular(entry, !opts.autoFillMoves && opts.moveSlots > 0, !!opts.autoFillMoves)
       emit()
     }
 
@@ -1295,7 +1311,7 @@ export function createPicker(host: HTMLElement, opts: PickerOptions): PickerHand
     // 先把上只残留的点数清掉，别让旧值留在本只的六项里。
     if (speciesJustChanged) {
       speciesJustChanged = false
-      if (opts.autoFillPopular) {
+      if (opts.autoFillPopular || opts.autoFillMoves) {
         void autoFillFromUsage()
       } else if (opts.autoFillSpeed) {
         state.points = { ...EMPTY_POINTS }
@@ -1376,13 +1392,14 @@ export function createPicker(host: HTMLElement, opts: PickerOptions): PickerHand
 
   async function selectSpecies(idOrName: string | number): Promise<void> {
     const prevMoves = [...state.moves]
-    if (sheetPicker === api) {
-      if (sheetSearchInput) sheetSearchInput.value = ''
-      if (sheetSuggestBox) sheetSuggestBox.hidden = true
-    }
     if (bodyEl) bodyEl.innerHTML = '<p class="calc-note" style="margin-top:10px">正在加载宝可梦数据…</p>'
     try {
       const detail = await getPokemonDetail(idOrName)
+      // 载入成功才清搜索框：失败时保留用户输入，不吞字。
+      if (sheetPicker === api) {
+        if (sheetSearchInput) sheetSearchInput.value = ''
+        if (sheetSuggestBox) sheetSuggestBox.hidden = true
+      }
       state.detail = detail
       state.speciesSlug = toSlug(
         typeof idOrName === 'number' ? detail.nameEn : String(idOrName),
@@ -1474,7 +1491,12 @@ export function gatherCoverageInput(pickers: Array<ReturnType<typeof createPicke
     const form = currentForm(p.state.detail, p.state.formKey)
     if (p.state.detail && form) {
       const memberIdx = members.length
-      members.push({ nameZh: p.state.detail.nameZh ?? p.state.detail.nameEn, types: form.types })
+      members.push({
+        nameZh: p.state.detail.nameZh ?? p.state.detail.nameEn,
+        types: form.types,
+        // 选了特性才计入联防（飘浮免地面等），没选不假设。
+        abilitySlug: form.abilities.find((a) => a.nameEn === p.state.abilityEn)?.slug,
+      })
       for (const mv of p.state.moves) {
         if (mv) pickedMoves.push({ memberIdx, moveEn: mv })
       }
@@ -1496,10 +1518,24 @@ export async function buildCoverageHtml(
   if (members.length === 0) {
     return '<p class="calc-note">先在上方加入至少一只宝可梦。</p>'
   }
-  // 防守端（联防）：同步算，不依赖招式
-  const rows = teamCoverage(members).sort((x, y) => y.maxMult - x.maxMult)
-  const quad = rows.filter((r) => r.maxMult >= 4)
-  const allWeak = rows.filter((r) => r.allWeak)
+  // 防守端（联防）：同步算，不依赖招式。按分级排：共同弱点 > 注意 >
+  // 有换挡 > 没事；单只 ×4 不算盲点，不再只看最高倍率喊警报。
+  const LEVEL_RANK: Record<CoverageRow['level'], number> = {
+    common: 0,
+    watch: 1,
+    switch: 2,
+    ok: 3,
+  }
+  const rows = teamCoverage(members).sort(
+    (x, y) =>
+      LEVEL_RANK[x.level] - LEVEL_RANK[y.level] ||
+      y.weakCount - x.weakCount ||
+      y.maxMult - x.maxMult ||
+      x.resistCount + x.immuneCount - (y.resistCount + y.immuneCount),
+  )
+  const common = rows.filter((r) => r.level === 'common')
+  const watch = rows.filter((r) => r.level === 'watch')
+  const allWeak = rows.filter((r) => r.allWeak && r.level !== 'common')
   // 进攻端（打击面）：招式属性要查招式详情（带缓存），失败的招式跳过
   const offenseMembers: OffenseMember[] = members.map((m) => ({ nameZh: m.nameZh, moves: [] }))
   if (pickedMoves.length > 0) {
@@ -1545,16 +1581,19 @@ export async function buildCoverageHtml(
     </table>`
     }
     <h3 class="calc-cov-title">联防（防守端）</h3>
-    ${quad.length > 0 ? `<div class="calc-result"><strong>最高 ×4！</strong> 以下攻击属性能对队内某只造成 4 倍伤害：${quad.map((r) => `${TYPE_ZH[r.attackType] ?? r.attackType}（${esc(r.worstMembers.join('、'))}）`).join('、')}。请优先补联防。</div>` : '<div class="calc-result">没有 ×4 弱点，联防底子不错。</div>'}
+    ${common.length > 0 ? `<div class="calc-result"><strong>共同弱点！</strong>${common.map((r) => `${TYPE_ZH[r.attackType] ?? r.attackType}（弱 ${r.weakCount} 只、抗/免只有 ${r.resistCount + r.immuneCount} 只）`).join('、')}。请优先补联防。</div>` : '<div class="calc-result">没有共同弱点。</div>'}
+    ${watch.length > 0 ? `<p class="calc-note" style="margin-top:8px">注意（弱 2 只且无人抵抗/免疫）：${watch.map((r) => TYPE_ZH[r.attackType] ?? r.attackType).join('、')}。</p>` : ''}
     ${allWeak.length > 0 ? `<p class="calc-note" style="margin-top:8px">全队弱点（全员都被 ≥2 倍克制）：${allWeak.map((r) => TYPE_ZH[r.attackType] ?? r.attackType).join('、')}。</p>` : ''}
     <table class="calc-coverage-table">
-      <thead><tr><th>攻击属性</th><th style="text-align:center">最高倍率</th></tr></thead>
+      <thead><tr><th>攻击属性</th><th>弱 / 抗 / 免</th><th>分级</th><th style="text-align:center">最高倍率</th></tr></thead>
       <tbody>
         ${rows
           .map(
             (r) => `
-          <tr class="${r.maxMult >= 4 ? 'quad' : ''}">
+          <tr class="${r.level === 'common' ? 'quad' : r.level === 'watch' ? 'watch' : ''}">
             <td>${typePillHtml(r.attackType)}</td>
+            <td><details class="calc-cov-detail"><summary>弱${r.weakCount}·抗${r.resistCount}·免${r.immuneCount}</summary><span class="calc-cov-members">${r.memberMults.map((m) => `${esc(m.nameZh)} ×${m.mult}`).join('　')}</span></details></td>
+            <td>${r.level === 'common' ? '共同弱点' : r.level === 'watch' ? '注意' : r.level === 'switch' ? '有换挡' : '没事'}</td>
             <td class="mult">×${r.maxMult}</td>
           </tr>`,
           )
@@ -1750,7 +1789,10 @@ interface SpeedTierLoadState {
   loaded: number
   rows: SpeedTierRow[]
   failed: string[]
-  /** 表格是否已建（加载完成时建一次；重试成功后清掉重建）。 */
+  /** 完整名单 keys（缓存 expectedKeys / 本次加载名单）；部分缓存靠它算缺失行。 */
+  expectedKeys: string[]
+  /** 表格是否已建（加载完成时建一次；重试成功后清掉重建；切栏重挂载后
+   * 新容器里没有表，renderSpeedTiers 会按容器实际内容决定重建，不只看它）。 */
   tableBuilt: boolean
   promise: Promise<void> | null
 }
@@ -1761,12 +1803,16 @@ const speedTierState: SpeedTierLoadState = {
   loaded: 0,
   rows: [],
   failed: [],
+  expectedKeys: [],
   tableBuilt: false,
   promise: null,
 }
 
-/** 速查表进度监听（速度线面板渲染时注册；加载进度/完成时重绘速查表区）。 */
+/** 速查表进度监听（速度线面板渲染时注册；加载进度/完成时重绘速查表区）。
+ * 计算器每次切栏都重挂载，只保留最新一次挂载的监听，旧的（指向已卸载
+ * DOM）注册时先摘掉，不累积。 */
 const speedTierListeners = new Set<() => void>()
+let speedTierCurrentListener: (() => void) | null = null
 function notifySpeedTierListeners(): void {
   for (const fn of [...speedTierListeners]) {
     try {
@@ -1778,22 +1824,39 @@ function notifySpeedTierListeners(): void {
 }
 
 /* ------------------------------------------------------------------ */
-/* 速度线行数据持久化（v1.3.9）：首次加载完把 366 行存 localStorage，   */
-/* 退出重进直接恢复，不再逐只拉 PokeAPI。行数据只含每只的速度种族值、   */
-/* 立绘 id 与中英文名（zero/full/scarf 是 baseSpe 的纯函数，恢复时重算）； */
-/* 立绘图片本身仍走现有图片缓存机制，这里不存图。                       */
+/* 速度线行数据持久化（v1.3.9；杀进程丢缓存修复）：                     */
+/* 旧实现只存 localStorage、且整表零失败才存。真机/真浏览器实测两个坑： */
+/*  1) localStorage 写入是缓冲的，App 被从后台划掉（杀进程）时还没落盘 */
+/*     的写入直接丢——表加载完、缓存也"写了"，重进还是从零拉 366 只。  */
+/*  2) 366 只里只要 1 只拉失败就整表不存，慢网下等于永远不缓存。       */
+/* 修法：Cache Storage（pca-data-v1，SW activate 白名单保留、put 完成  */
+/* 即落盘）作主存 + localStorage 双写做同步快路；加载途中增量存、部分  */
+/* 行也存（expectedKeys 记完整名单），恢复时只补拉缺失行；localStorage */
+/* 配额满时先淘汰可重建的大缓存（pokeapi 原始响应 / 图鉴详情）再重试。  */
+/* 行数据只含速度种族值、立绘 id 与中英文名（zero/full/scarf 是        */
+/* baseSpe 的纯函数，不存、恢复时重算）；立绘走现有图片缓存，不存图。   */
 /* ------------------------------------------------------------------ */
 
-/** localStorage 键（沿用 pca: 前缀，与 pca:myTeams、pca:favorites 同路）。 */
+/** localStorage 键（沿用 pca: 前缀，与 pca:myTeams、pca:favorites 同路）。
+ * 键名保留 v2 不变：payload 里的 v 字段区分结构（v2 旧结构仍可读）。 */
 const SPEED_TIERS_CACHE_KEY = 'pca:speedTiers:v2'
+/** Cache Storage 键（与 remote-data.ts 的合成地址同路，pca-data-v1 内）。 */
+const SPEED_TIERS_CACHE_STORAGE_KEY = 'https://pca-data.local/speed-tiers.json'
 /** 缓存对应的规则；规则一变旧缓存即失效（另有名单 keys 集合校验）。 */
 const SPEED_TIERS_CACHE_REGULATION = 'M-D'
+/** 配额满时可淘汰的可重建缓存（pokeapi.ts 的原始响应 / 图鉴详情磁盘缓存，
+ * 丢了都能重拉；速度表只有约 60KB，不该被它们挤掉）。 */
+const SPEED_TIERS_EVICTABLE_KEYS = ['pca:pokeapi-cache:v1', 'pca:dex-detail-cache:v3']
+
+/** 存盘行（不含 zero/full/scarf，恢复时由 baseSpe 重算）。 */
+type SpeedTierCacheRow = Omit<SpeedTierRow, 'zero' | 'full' | 'scarf'>
 
 interface SpeedTierCache {
-  v: number
+  v: 3
   regulation: string
-  keys: string[]
-  rows: SpeedTierRow[]
+  /** 完整名单；rows 可以是子集（部分缓存），缺失行恢复时补拉。 */
+  expectedKeys: string[]
+  rows: SpeedTierCacheRow[]
 }
 
 function sameStringSet(a: readonly string[], b: readonly string[]): boolean {
@@ -1802,98 +1865,142 @@ function sameStringSet(a: readonly string[], b: readonly string[]): boolean {
   return b.every((x) => set.has(x))
 }
 
-/** 读缓存：形状/版本/规则/行数/每行字段有一项不对就返回 null，走网络重拉。 */
-function readSpeedTierCache(): { keys: string[]; rows: SpeedTierRow[] } | null {
+/** 解析并校验一份缓存 payload（v3 当前结构 / v2 旧结构都认）。
+ * 形状/版本/规则/每行字段有一项不对就返回 null；部分行（rows 是
+ * expectedKeys 的真子集）合法，调用方补拉缺失行。 */
+function parseSpeedTierCache(
+  data: unknown,
+): { expectedKeys: string[]; rows: SpeedTierRow[] } | null {
+  if (!data || typeof data !== 'object') return null
+  const d = data as {
+    v?: unknown
+    regulation?: unknown
+    keys?: unknown
+    expectedKeys?: unknown
+    rows?: unknown
+  }
+  if (d.regulation !== SPEED_TIERS_CACHE_REGULATION) return null
+  // v2：{ keys, rows }（keys 即完整名单且与 rows 一一对应）；v3：{ expectedKeys, rows }。
+  const expectedRaw = d.v === 3 ? d.expectedKeys : d.v === 2 ? d.keys : null
+  if (!Array.isArray(expectedRaw) || !Array.isArray(d.rows)) return null
+  const expectedKeys = expectedRaw.filter(
+    (k): k is string => typeof k === 'string' && k.length > 0,
+  )
+  if (expectedKeys.length === 0 || expectedKeys.length !== expectedRaw.length) return null
+  if (new Set(expectedKeys).size !== expectedKeys.length) return null
+  const expectedSet = new Set(expectedKeys)
+  const seen = new Set<string>()
+  const rows: SpeedTierRow[] = []
+  for (const r of d.rows as Array<Partial<SpeedTierRow>>) {
+    if (!r || typeof r.key !== 'string' || !expectedSet.has(r.key) || seen.has(r.key))
+      return null
+    seen.add(r.key)
+    if (typeof r.pokemonSlug !== 'string' || typeof r.speciesSlug !== 'string') return null
+    if (typeof r.artworkId !== 'number' || !Number.isFinite(r.artworkId) || r.artworkId <= 0)
+      return null
+    if (typeof r.nameZh !== 'string' || !r.nameZh) return null
+    if (typeof r.nameEn !== 'string' || !r.nameEn) return null
+    if (typeof r.baseSpe !== 'number' || !Number.isFinite(r.baseSpe) || r.baseSpe < 0 || r.baseSpe > 255)
+      return null
+    if (typeof r.isMega !== 'boolean') return null
+    // zero/full/scarf 是 baseSpe 的纯函数：恢复时重算，脏数据自愈。
+    const tiers = speedTiers(r.baseSpe)
+    rows.push({
+      key: r.key,
+      pokemonSlug: r.pokemonSlug,
+      speciesSlug: r.speciesSlug,
+      artworkId: r.artworkId,
+      nameZh: r.nameZh,
+      nameEn: r.nameEn,
+      baseSpe: r.baseSpe,
+      zero: tiers.zero,
+      full: tiers.full,
+      scarf: tiers.scarf,
+      isMega: r.isMega,
+    })
+  }
+  if (rows.length === 0) return null
+  rows.sort(
+    (a, b) =>
+      b.full - a.full || b.zero - a.zero || a.nameZh.localeCompare(b.nameZh, 'zh-Hans-CN'),
+  )
+  return { expectedKeys, rows }
+}
+
+/** 同步读 localStorage 缓存（快路：命中直接渲染，不等异步）。 */
+function readSpeedTierCache(): { expectedKeys: string[]; rows: SpeedTierRow[] } | null {
   try {
     const raw = localStorage.getItem(SPEED_TIERS_CACHE_KEY)
     if (!raw) return null
-    const data = JSON.parse(raw) as Partial<SpeedTierCache>
-    if (data.v !== 2 || data.regulation !== SPEED_TIERS_CACHE_REGULATION) return null
-    if (!Array.isArray(data.rows) || !Array.isArray(data.keys)) return null
-    if (data.rows.length === 0 || data.rows.length !== data.keys.length) return null
-    const seen = new Set<string>()
-    const rows: SpeedTierRow[] = []
-    for (const r of data.rows as Array<Partial<SpeedTierRow>>) {
-      if (!r || typeof r.key !== 'string' || !r.key || seen.has(r.key)) return null
-      seen.add(r.key)
-      if (typeof r.pokemonSlug !== 'string' || typeof r.speciesSlug !== 'string') return null
-      if (typeof r.artworkId !== 'number' || !Number.isFinite(r.artworkId) || r.artworkId <= 0)
-        return null
-      if (typeof r.nameZh !== 'string' || !r.nameZh) return null
-      if (typeof r.nameEn !== 'string' || !r.nameEn) return null
-      if (typeof r.baseSpe !== 'number' || !Number.isFinite(r.baseSpe) || r.baseSpe < 0 || r.baseSpe > 255)
-        return null
-      if (typeof r.isMega !== 'boolean') return null
-      // zero/full/scarf 是 baseSpe 的纯函数：恢复时重算，脏数据自愈。
-      const tiers = speedTiers(r.baseSpe)
-      rows.push({
-        key: r.key,
-        pokemonSlug: r.pokemonSlug,
-        speciesSlug: r.speciesSlug,
-        artworkId: r.artworkId,
-        nameZh: r.nameZh,
-        nameEn: r.nameEn,
-        baseSpe: r.baseSpe,
-        zero: tiers.zero,
-        full: tiers.full,
-        scarf: tiers.scarf,
-        isMega: r.isMega,
-      })
-    }
-    // 缓存里的 keys 必须与 rows 的 key 集合一致，否则视为脏数据。
-    if (!sameStringSet(data.keys.filter((k) => typeof k === 'string'), [...seen])) return null
-    rows.sort(
-      (a, b) =>
-        b.full - a.full || b.zero - a.zero || a.nameZh.localeCompare(b.nameZh, 'zh-Hans-CN'),
-    )
-    return { keys: [...seen], rows }
+    return parseSpeedTierCache(JSON.parse(raw) as unknown)
   } catch {
     return null
   }
 }
 
-/** 写缓存：只在整表加载完成（无失败行）时存；存不下/隐私模式静默失败，下次重进重拉。 */
-function saveSpeedTierCache(rows: SpeedTierRow[]): void {
+/** 异步读 Cache Storage 缓存（主存：杀进程不丢；localStorage 没命中时用）。 */
+async function readSpeedTierCacheStorage(): Promise<{
+  expectedKeys: string[]
+  rows: SpeedTierRow[]
+} | null> {
   try {
-    const payload: SpeedTierCache = {
-      v: 2,
-      regulation: SPEED_TIERS_CACHE_REGULATION,
-      keys: rows.map((r) => r.key),
-      rows,
-    }
-    localStorage.setItem(SPEED_TIERS_CACHE_KEY, JSON.stringify(payload))
+    if (typeof caches === 'undefined') return null
+    const cache = await caches.open(DATA_CACHE_NAME)
+    const res = await cache.match(SPEED_TIERS_CACHE_STORAGE_KEY)
+    if (!res) return null
+    return parseSpeedTierCache((await res.json()) as unknown)
   } catch {
-    /* 存储满 / 隐私模式：静默失败，不影响主流程 */
+    return null
   }
 }
 
 /**
- * 后台校验恢复的缓存：拿本地 learnsets 名单核对 keys 集合。
- * 名单一致（常规情况）什么都不做；名单变了（规则/版本更新）才丢缓存、
- * 重置状态走网络重拉。名单本身拉不到时保留已恢复的表，不折腾。
+ * 写缓存（双写）：Cache Storage 主存（put 完成即落盘，杀进程不丢）+
+ * localStorage 快路（下次同步恢复）。部分行也存，expectedKeys 记完整
+ * 名单。localStorage 配额满时淘汰可重建大缓存后重试一次；两边都失败
+ * 只影响下次要不要重拉，不影响本次显示。
  */
-async function validateSpeedTierCache(cachedKeys: string[]): Promise<void> {
-  const restoredRows = speedTierState.rows
-  const data = await loadChampionsLearnsets()
-  const keys = data ? [...Object.keys(data.species), ...SPEED_TIER_MEGA_KEYS] : []
-  if (keys.length === 0) return
-  if (sameStringSet(keys, cachedKeys)) return
-  // 只有内存里还是那份刚恢复的旧缓存时才重置（中间若已有新加载，guard 会拦住）。
-  if (speedTierState.rows !== restoredRows || speedTierState.status !== 'done') return
-  try {
-    localStorage.removeItem(SPEED_TIERS_CACHE_KEY)
-  } catch {
-    /* 忽略 */
+function saveSpeedTierCache(rows: SpeedTierRow[], expectedKeys: string[]): void {
+  if (rows.length === 0 || expectedKeys.length === 0) return
+  const payload: SpeedTierCache = {
+    v: 3,
+    regulation: SPEED_TIERS_CACHE_REGULATION,
+    expectedKeys,
+    rows: rows.map((r) => ({
+      key: r.key,
+      pokemonSlug: r.pokemonSlug,
+      speciesSlug: r.speciesSlug,
+      artworkId: r.artworkId,
+      nameZh: r.nameZh,
+      nameEn: r.nameEn,
+      baseSpe: r.baseSpe,
+      isMega: r.isMega,
+    })),
   }
-  speedTierState.rows = []
-  speedTierState.failed = []
-  speedTierState.tableBuilt = false
-  speedTierState.loaded = 0
-  speedTierState.total = 0
-  speedTierState.status = 'idle'
-  speedTierState.promise = null
-  notifySpeedTierListeners()
-  startSpeedTierLoad()
+  const raw = JSON.stringify(payload)
+  try {
+    localStorage.setItem(SPEED_TIERS_CACHE_KEY, raw)
+  } catch {
+    // 配额满：淘汰可重建的大缓存再试一次（速度表约 60KB，腾出来必够）。
+    try {
+      for (const k of SPEED_TIERS_EVICTABLE_KEYS) localStorage.removeItem(k)
+      localStorage.setItem(SPEED_TIERS_CACHE_KEY, raw)
+    } catch {
+      /* 仍失败：Cache Storage 主存还在，下次走异步恢复 */
+    }
+  }
+  void (async () => {
+    try {
+      if (typeof caches === 'undefined') return
+      const cache = await caches.open(DATA_CACHE_NAME)
+      await cache.put(
+        SPEED_TIERS_CACHE_STORAGE_KEY,
+        new Response(raw, { headers: { 'content-type': 'application/json' } }),
+      )
+    } catch {
+      /* Cache Storage 不可用：localStorage 快路还在 */
+    }
+  })()
 }
 
 /** 速查表加载的并发上限（与 pokeapi.ts 同一上限 4）。 */
@@ -2020,17 +2127,35 @@ function loadSpeedTierZh(): Promise<Map<string, string>> {
   return speedTierZhPromise
 }
 
-/** 批量拉一批 key 的速度档（行随到随进，进度实时通知；单个失败只记 failed）。 */
+/** 批量拉一批 key 的速度档（行随到随进，进度实时通知；单只失败自动重试
+ * 一次，仍失败只记 failed）。拉到的行直接并入 speedTierState.rows 并增量
+ * 存缓存（每 50 只存一次）：加载途中杀进程/切走，已拉到的行不丢。 */
 async function loadSpeedTierRows(
   keys: string[],
   zhBySlug: Map<string, string>,
 ): Promise<{ rows: SpeedTierRow[]; failed: string[] }> {
   const rows: SpeedTierRow[] = []
   const failed: string[] = []
+  let sinceSave = 0
   await Promise.all(
     keys.map(async (key) => {
       try {
-        rows.push(await fetchSpeedTierRow(key, zhBySlug))
+        let row: SpeedTierRow
+        try {
+          row = await fetchSpeedTierRow(key, zhBySlug)
+        } catch {
+          // 慢网下单只超时/抖动很常见：隔一秒重试一次，别让一只拖住整表缓存。
+          await new Promise((r) => window.setTimeout(r, 1000))
+          row = await fetchSpeedTierRow(key, zhBySlug)
+        }
+        rows.push(row)
+        if (!speedTierState.rows.some((r) => r.key === row.key)) {
+          speedTierState.rows.push(row)
+        }
+        if (++sinceSave >= 50) {
+          sinceSave = 0
+          saveSpeedTierCache(speedTierState.rows, speedTierState.expectedKeys)
+        }
       } catch {
         failed.push(key)
       } finally {
@@ -2042,41 +2167,130 @@ async function loadSpeedTierRows(
   return { rows, failed }
 }
 
-/** 开始加载 M-D 速度线速查表（只启动一次；M-D 名单与中文名先并行拉好再逐只拉种族值）。
- * v1.3.9：本地有缓存时同步恢复、直接显示，零网络请求；后台再拿 learnsets 名单
- * 校验 keys，不一致才丢缓存重拉。无缓存时走原来的逐只拉取，整表完成即写缓存。 */
+function sortSpeedTierRows(rows: SpeedTierRow[]): SpeedTierRow[] {
+  return rows.sort(
+    (a, b) =>
+      b.full - a.full || b.zero - a.zero || a.nameZh.localeCompare(b.nameZh, 'zh-Hans-CN'),
+  )
+}
+
+/** 把恢复的缓存行装进状态并立刻显示（完整/部分都先显示，缺失行后台补）。 */
+function restoreSpeedTierCache(cached: {
+  expectedKeys: string[]
+  rows: SpeedTierRow[]
+}): void {
+  speedTierState.rows = cached.rows
+  speedTierState.expectedKeys = cached.expectedKeys
+  speedTierState.failed = []
+  speedTierState.total = cached.expectedKeys.length
+  speedTierState.loaded = cached.rows.length
+  speedTierState.tableBuilt = false
+  speedTierState.status = 'done'
+  notifySpeedTierListeners()
+}
+
+/**
+ * 后台把恢复的缓存补完整：拿 learnsets 名单核对 expectedKeys，名单变了
+ * （规则/版本更新）以新名单为准（旧行里不在新名单的丢掉）；缺失行
+ * （部分缓存 / 名单新增）只补拉缺失的，补完合并存缓存并重建表。
+ * 名单拉不到时按 expectedKeys 补缺失，不折腾已有行。
+ */
+async function completeSpeedTierCache(): Promise<void> {
+  const restoredRows = speedTierState.rows
+  const data = await loadChampionsLearnsets()
+  const currentKeys = data ? [...Object.keys(data.species), ...SPEED_TIER_MEGA_KEYS] : []
+  // 中间若已有新加载接管（状态不再是这份恢复数据），不要动它。
+  if (speedTierState.rows !== restoredRows || speedTierState.status !== 'done') return
+  const expectedKeys = currentKeys.length > 0 ? currentKeys : speedTierState.expectedKeys
+  const expectedSet = new Set(expectedKeys)
+  const kept = speedTierState.rows.filter((r) => expectedSet.has(r.key))
+  const present = new Set(kept.map((r) => r.key))
+  const missing = expectedKeys.filter((k) => !present.has(k))
+  speedTierState.expectedKeys = expectedKeys
+  speedTierState.total = expectedKeys.length
+  if (missing.length === 0) {
+    if (kept.length !== speedTierState.rows.length) {
+      speedTierState.rows = sortSpeedTierRows(kept)
+      speedTierState.loaded = kept.length
+      speedTierState.tableBuilt = false
+      saveSpeedTierCache(speedTierState.rows, expectedKeys)
+      notifySpeedTierListeners()
+    }
+    return
+  }
+  // 有缺失行：已有表继续显示，后台只补缺失的（不切回整表加载进度）。
+  speedTierState.rows = kept
+  speedTierState.loaded = kept.length
+  const zhBySlug = await loadSpeedTierZh()
+  if (speedTierState.status !== 'done') return
+  const { failed } = await loadSpeedTierRows(missing, zhBySlug)
+  speedTierState.rows = sortSpeedTierRows(speedTierState.rows)
+  speedTierState.failed = failed
+  speedTierState.loaded = speedTierState.rows.length
+  speedTierState.tableBuilt = false
+  saveSpeedTierCache(speedTierState.rows, expectedKeys)
+  notifySpeedTierListeners()
+}
+
+/**
+ * 恢复一份缓存并补完整：先立刻显示，再看 Cache Storage 主存有没有更
+ * 完整的一份（杀进程时 localStorage 可能只落盘了增量存的部分行，而
+ * Cache Storage 里是完整版），有就升级到完整版，最后只补拉缺失行。
+ */
+async function restoreAndCompleteSpeedTierCache(cached: {
+  expectedKeys: string[]
+  rows: SpeedTierRow[]
+}): Promise<void> {
+  restoreSpeedTierCache(cached)
+  const fromCacheStorage = await readSpeedTierCacheStorage()
+  if (
+    fromCacheStorage &&
+    fromCacheStorage.rows.length > speedTierState.rows.length &&
+    speedTierState.status === 'done'
+  ) {
+    restoreSpeedTierCache(fromCacheStorage)
+    // 回填 localStorage 快路，下次同步恢复完整版。
+    saveSpeedTierCache(fromCacheStorage.rows, fromCacheStorage.expectedKeys)
+  }
+  await completeSpeedTierCache()
+}
+
+/** 开始加载 M-D 速度线速查表（只启动一次）。
+ * 恢复顺序：localStorage 同步快路 → Cache Storage 主存（杀进程不丢，
+ * 取两边更完整的一份）→ 网络逐只拉。命中缓存立刻显示、零 PokeAPI
+ * 请求，缺失行后台补拉；无缓存时逐只拉取，途中增量存缓存，完成
+ * （含部分失败）也存。 */
 function startSpeedTierLoad(): void {
   if (speedTierState.promise || speedTierState.status !== 'idle') return
   const cached = readSpeedTierCache()
   if (cached) {
-    speedTierState.rows = cached.rows
-    speedTierState.failed = []
-    speedTierState.total = cached.rows.length
-    speedTierState.loaded = cached.rows.length
-    speedTierState.tableBuilt = false
-    speedTierState.status = 'done'
-    notifySpeedTierListeners()
-    void validateSpeedTierCache(cached.keys)
+    void restoreAndCompleteSpeedTierCache(cached)
     return
   }
   speedTierState.status = 'loading'
   speedTierState.promise = (async () => {
+    const fromCacheStorage = await readSpeedTierCacheStorage()
+    if (fromCacheStorage) {
+      restoreSpeedTierCache(fromCacheStorage)
+      // 回填 localStorage 快路，下次同步恢复。
+      saveSpeedTierCache(fromCacheStorage.rows, fromCacheStorage.expectedKeys)
+      speedTierState.promise = null
+      await completeSpeedTierCache()
+      return
+    }
     const [data, zhBySlug] = await Promise.all([loadChampionsLearnsets(), loadSpeedTierZh()])
     const keys = data ? [...Object.keys(data.species), ...SPEED_TIER_MEGA_KEYS] : []
+    speedTierState.expectedKeys = keys
     speedTierState.total = keys.length
+    speedTierState.rows = []
     notifySpeedTierListeners()
-    const { rows, failed } = await loadSpeedTierRows(keys, zhBySlug)
-    rows.sort(
-      (a, b) =>
-        b.full - a.full || b.zero - a.zero || a.nameZh.localeCompare(b.nameZh, 'zh-Hans-CN'),
-    )
-    speedTierState.rows = rows
+    const { failed } = await loadSpeedTierRows(keys, zhBySlug)
+    speedTierState.rows = sortSpeedTierRows(speedTierState.rows)
     speedTierState.failed = failed
     speedTierState.status = 'done'
     speedTierState.promise = null
-    if (failed.length === 0 && rows.length === keys.length && rows.length > 0) {
-      saveSpeedTierCache(rows)
-    }
+    // 部分失败也存：下次恢复只补缺失行，不再整表重拉。
+    saveSpeedTierCache(speedTierState.rows, keys)
     notifySpeedTierListeners()
   })().catch(() => {
     // 名单或中文名加载失败：不挂起，面板显示失败态（total 为 0 时渲染失败文案）。
@@ -2096,18 +2310,18 @@ function retrySpeedTierLoad(): void {
   speedTierState.status = 'loading'
   speedTierState.promise = (async () => {
     const zhBySlug = await loadSpeedTierZh()
-    const { rows, failed: stillFailed } = await loadSpeedTierRows(failed, zhBySlug)
-    const next = [...speedTierState.rows, ...rows].sort(
-      (a, b) =>
-        b.full - a.full || b.zero - a.zero || a.nameZh.localeCompare(b.nameZh, 'zh-Hans-CN'),
-    )
-    speedTierState.rows = next
+    const { failed: stillFailed } = await loadSpeedTierRows(failed, zhBySlug)
+    speedTierState.rows = sortSpeedTierRows(speedTierState.rows)
     speedTierState.failed = stillFailed
+    speedTierState.loaded = speedTierState.rows.length
     speedTierState.status = 'done'
     speedTierState.promise = null
-    if (stillFailed.length === 0 && next.length > 0) {
-      saveSpeedTierCache(next)
-    }
+    saveSpeedTierCache(
+      speedTierState.rows,
+      speedTierState.expectedKeys.length > 0
+        ? speedTierState.expectedKeys
+        : speedTierState.rows.map((r) => r.key),
+    )
     notifySpeedTierListeners()
   })().catch(() => {
     speedTierState.status = 'done'
@@ -2655,7 +2869,10 @@ export function mountCalculator(el: HTMLElement): void {
   renderSpeedCompare()
 
   const speedTiersEl = panelsEl.querySelector('#speedTiers') as HTMLElement
-  // 加载进度变化时重绘速查表区（行随到随进的是进度行；表格只在完成时建一次）。
+  // 加载进度变化时重绘速查表区（行随到随进的是进度行；表格完成时建一次，
+  // 切栏重挂载后新容器无表时重建）。只保留最新挂载的监听。
+  if (speedTierCurrentListener) speedTierListeners.delete(speedTierCurrentListener)
+  speedTierCurrentListener = renderSpeedTiers
   speedTierListeners.add(renderSpeedTiers)
 
   /** M-D 速度线速查表区重绘：加载中只更新进度行；完成时建一次表，之后只更新标记。 */
@@ -2670,15 +2887,20 @@ export function mountCalculator(el: HTMLElement): void {
       }
     }
     if (st.status === 'loading') {
+      // total 为 0 是刚进页在读 Cache Storage 主存（几十毫秒），不显示计数。
+      const progressText =
+        st.total > 0
+          ? `正在加载 M-D 速度线…（${st.loaded} / ${st.total}）`
+          : '正在加载 M-D 速度线…'
       const progress = speedTiersEl.querySelector('[data-speed-tiers-progress]')
       if (!progress) {
         speedTiersEl.innerHTML = `
           <div class="calc-speed-tiers" data-speed-tiers data-total="${st.total}" data-loaded="${st.loaded}" data-failed="0">
             <h3 class="calc-cov-title">M-D 速度线速查表</h3>
-            <p class="calc-note" data-speed-tiers-progress>正在加载 M-D 速度线…（${st.loaded} / ${st.total}）</p>
+            <p class="calc-note" data-speed-tiers-progress>${progressText}</p>
           </div>`
       } else {
-        progress.textContent = `正在加载 M-D 速度线…（${st.loaded} / ${st.total}）`
+        progress.textContent = progressText
         const box = speedTiersEl.querySelector('[data-speed-tiers]')
         box?.setAttribute('data-loaded', String(st.loaded))
         box?.setAttribute('data-total', String(st.total))
@@ -2694,7 +2916,10 @@ export function mountCalculator(el: HTMLElement): void {
         </div>`
       return
     }
-    if (!st.tableBuilt) {
+    // 切栏回来计算器是重挂载的：模块状态 tableBuilt 还是 true，但新容器
+    // 里没有表。按容器实际内容判断，缺表就重建（旧实现只看 tableBuilt，
+    // 切栏回来整个速查表板块消失）。
+    if (!st.tableBuilt || !speedTiersEl.querySelector('[data-speed-tiers]')) {
       /* Handy 原图版式（v1.3.9 重做）：顶部“会受特性影响提速的宝可梦”
        * 一节（特性 ×2 组 + 常见围巾组，名单照原图、数值现算），下面
        * “双打对战中可能会登场的宝可梦”按种族速度分档（120以上 … 40以下），
@@ -2906,7 +3131,6 @@ export function mountCalculator(el: HTMLElement): void {
     }
     const sa = calcStats(fa.baseStats, a.points, a.natureEn)
     const sb = calcStats(fb.baseStats, b.points, b.natureEn)
-    const maxBase = 180
     const aName = a.detail.nameZh ?? a.detail.nameEn
     const bName = b.detail.nameZh ?? b.detail.nameEn
     const matchup = (atkTypes: string[], defTypes: string[]): string =>
@@ -2925,29 +3149,48 @@ export function mountCalculator(el: HTMLElement): void {
     // 图视图只在切到时才渲染（不预渲染）；数据就是表格算好的六项最终值。
     const valuesA = STAT_LABELS.map(([k]) => sa[k])
     const valuesB = STAT_LABELS.map(([k]) => sb[k])
-    const legend = `<div class="calc-chart-legend"><span><i style="background:${COMPARE_COLOR_A}"></i>${esc(aName)}</span><span><i style="background:${COMPARE_COLOR_B}"></i>${esc(bName)}</span></div>`
+    const scale = compareScaleMax({ name: aName, values: valuesA }, { name: bName, values: valuesB })
+    const legend = `<div class="calc-chart-legend"><span><i style="background:${COMPARE_COLOR_A}"></i>${esc(aName)}</span><span><i style="background:${COMPARE_COLOR_B}"></i>${esc(bName)}</span><span class="calc-chart-scale">50级最终值 · 标尺 0–${scale}${cmpView === 'radar' ? ' · 每圈50' : ''}</span></div>`
     let viewHtml: string
     if (cmpView === 'bar') {
       viewHtml = `${legend}${compareBarSvg({ name: aName, values: valuesA }, { name: bName, values: valuesB })}`
     } else if (cmpView === 'radar') {
       viewHtml = `${legend}${compareRadarSvg({ name: aName, values: valuesA }, { name: bName, values: valuesB })}`
     } else {
+      // 纯数字对比表（Mark 23:03：蝴蝶式看不出哪边高，同向双条又与
+      // 柱形图重复，表格只做数字）：能力 | A 种族/最终 | B 种族/最终 | 差值。
+      // 最终值高的一边加粗并染各自颜色（A 红、B 灰蓝）；差值 = A − B，
+      // 正数左边 A 高染 A 色、负数右边 B 高染 B 色（Mark 23:08 定）。
+      const totalBaseA = STAT_LABELS.reduce((s, [k]) => s + fa.baseStats[k], 0)
+      const totalBaseB = STAT_LABELS.reduce((s, [k]) => s + fb.baseStats[k], 0)
+      const totalFinA = valuesA.reduce((s, v) => s + v, 0)
+      const totalFinB = valuesB.reduce((s, v) => s + v, 0)
+      const cell = (side: 'a' | 'b', base: number, fin: number, otherFin: number): string =>
+        `<div class="cmp-cell"><span class="cmp-base">${base} /</span> <strong class="${fin > otherFin ? `cmp-win cmp-win--${side}` : 'cmp-lose'}">${fin}</strong></div>`
+      const diffCell = (finA: number, finB: number): string => {
+        const d = finA - finB
+        if (d === 0) return '<div class="cmp-cell cmp-diff-cell cmp-diff--even">0</div>'
+        return `<div class="cmp-cell cmp-diff-cell cmp-diff--${d > 0 ? 'a' : 'b'}">${d > 0 ? '+' : '−'}${Math.abs(d)}</div>`
+      }
+      const row = (label: string, baseA: number, finA: number, baseB: number, finB: number, total = false): string =>
+        `<div class="cmp-trow${total ? ' cmp-trow--total' : ''}" role="row">
+          <div class="cmp-label">${label}</div>
+          ${cell('a', baseA, finA, finB)}
+          ${cell('b', baseB, finB, finA)}
+          ${diffCell(finA, finB)}
+        </div>`
       viewHtml = `
-      <table class="calc-stat-table">
-        <thead><tr><th>能力</th><th>${esc(aName)} 种族 / 最终</th><th></th><th>${esc(bName)} 种族 / 最终</th></tr></thead>
-        <tbody>
-          ${STAT_LABELS.map(([k, label]) => {
-            const baseA = fa.baseStats[k]
-            const baseB = fb.baseStats[k]
-            const finA = sa[k]
-            const finB = sb[k]
-            return `<tr><td>${label}</td>
-              <td>${baseA} / <strong>${finA}</strong> <span class="calc-bar" style="width:${Math.round((finA / maxBase) * 60)}px"></span></td>
-              <td>${finA > finB ? '＞' : finA < finB ? '＜' : '='}</td>
-              <td>${baseB} / <strong>${finB}</strong> <span class="calc-bar" style="width:${Math.round((finB / maxBase) * 60)}px"></span></td></tr>`
-          }).join('')}
-        </tbody>
-      </table>`
+      <div class="calc-stat-table cmp-table" role="table" aria-label="${esc(aName)}与${esc(bName)}的能力对比表，种族值与50级最终值，差值为${esc(aName)}减${esc(bName)}">
+        <div class="cmp-trow cmp-trow--head" role="row">
+          <div class="cmp-label">能力</div>
+          <div class="cmp-cell cmp-head-name"><i style="background:${COMPARE_COLOR_A}"></i><span class="cmp-head-title">${esc(aName)}</span><span class="cmp-head-sub">种族 / 最终</span></div>
+          <div class="cmp-cell cmp-head-name"><i style="background:${COMPARE_COLOR_B}"></i><span class="cmp-head-title">${esc(bName)}</span><span class="cmp-head-sub">种族 / 最终</span></div>
+          <div class="cmp-cell cmp-diff-cell">差值</div>
+        </div>
+        ${STAT_LABELS.map(([k, label]) => row(label, fa.baseStats[k], sa[k], fb.baseStats[k], sb[k])).join('')}
+        ${row('总和', totalBaseA, totalFinA, totalBaseB, totalFinB, true)}
+      </div>
+      <p class="calc-note cmp-note">最终值为50级数值；差值正数表示${esc(aName)}高，负数表示${esc(bName)}高。</p>`
     }
     cmpResultEl.innerHTML = `${switcher}${viewHtml}${matchupNote}`
     cmpResultEl.querySelectorAll<HTMLButtonElement>('[data-cmp-view]').forEach((btn) => {
@@ -2976,6 +3219,7 @@ export function mountCalculator(el: HTMLElement): void {
         showItem: false,
         showAbility: false,
         moveSlots: 4,
+        autoFillMoves: true,
         cellCard: true,
         cellTag: `队伍成员 ${i + 1}`,
         onChange: renderCoverage,

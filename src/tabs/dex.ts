@@ -31,6 +31,7 @@ import {
   getPokemonDetail,
   getSeedMoveDetail,
   itemSpriteUrl,
+  knownPinyin,
   loadSeedAbilityDetails,
   loadSeedBalls,
   loadSeedEggGroups,
@@ -272,7 +273,8 @@ export function mountDex(el: HTMLElement): void {
   let species: SpeciesListItem[] = []
   let query = ''
   /** 当前正在搜的查询串（含组字中的拼音）：联想结果回来后拿它判旧，
-   * 组字中输入框 value 还是空串、不能拿 value 判（见 bindComposingSearch）。 */
+   * 组字中查询串是拼回的完整串（已提交汉字+未上屏拼音），与 value 不一致、
+   * 不能拿 value 判旧（见 bindComposingSearch）。 */
   let liveQuery = ''
   let typeFilter: string | null = null
   /** 图鉴浏览方式：按世代 / 按游戏（默认按世代；选择记 localStorage）。 */
@@ -638,7 +640,10 @@ export function mountDex(el: HTMLElement): void {
     return species.filter((s) => {
       if (!q) return true
       return (
-        bestNameTier(q, s.nameZh, s.nameEn) >= 0 || String(s.id).startsWith(q)
+        // 带拼音：网格过滤与联想同一套匹配，汉字+拼音混打（如「拉帝ya」）
+        // 上屏后网格也要能过滤出来，不能只认汉字/英文。
+        bestNameTier(q, s.nameZh, s.nameEn, knownPinyin(s.nameEn)) >= 0 ||
+        String(s.id).startsWith(q)
       )
     })
   }
@@ -1575,8 +1580,8 @@ export function mountDex(el: HTMLElement): void {
 
   /**
    * 图鉴搜索查询入口（组字感知，见 src/lib/composition.ts）：
-   * - 组字中：只跑联想（用拼音串），不动网格、不改 query——网格不过滤
-   *   拼音，逐字重渲染只会把网格刷空还卡；
+   * - 组字中：只跑联想（用拼回的完整查询串，如「拉帝ya」），不动网格、不改
+   *   query——网格逐字重渲染只会卡；
    * - 组字结束 / 非组字输入：query = 输入框值，网格按需重渲染一次
    *   （v1.3.4：防抖 150ms，快打字只在停下后渲染一次），
    *   联想走同一套 200ms 防抖。

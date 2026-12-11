@@ -11,6 +11,7 @@
 import './upload.css'
 import { loadSeedNames, zhForMany, type NameKind } from '../lib/names'
 import { searchSpeciesCandidates } from '../lib/pokeapi'
+import { bindComposingSearch } from '../lib/composition'
 import { POINTS_PRESETS } from '../lib/points-presets'
 import { cloudbaseConfigured, submitUserTeam } from '../lib/cloudbase'
 import { saveLocalUserTeam } from '../lib/user-teams'
@@ -521,11 +522,14 @@ export function mountUpload(el: HTMLElement, opts: UploadOptions = {}): void {
       label.appendChild(box)
       let timer: number | undefined
       let blurTimer: number | undefined
+      /** 当前查询串（含组字中拼回的完整串）：结果回来后拿它判旧，
+       * 组字中 value 与查询串不一致（安卓 value 缺组字段），不能拿 value 判。 */
+      let liveQuery = ''
       async function fetchSuggest(q: string): Promise<void> {
         // 先等种子中文名就绪再搜，否则全量名表还没并入、联想会漏中文名。
         await loadSeedNames()
         const results = await searchSpeciesCandidates(q, 30)
-        if (input.value.trim() !== q) return
+        if (liveQuery !== q) return
         if (results.length === 0) {
           box.hidden = true
           box.innerHTML = ''
@@ -555,9 +559,12 @@ export function mountUpload(el: HTMLElement, opts: UploadOptions = {}): void {
           })
         })
       }
-      input.addEventListener('input', () => {
+      // 组字感知：安卓组字中 value 缺拼音段、iOS 组字段与已提交汉字
+      // 要拼回完整串（「拉帝ya」）再搜，与图鉴/计算器同一套。
+      bindComposingSearch(input, (raw) => {
         window.clearTimeout(timer)
-        const q = input.value.trim()
+        const q = raw.trim()
+        liveQuery = q
         if (!q) {
           box.hidden = true
           box.innerHTML = ''
@@ -571,6 +578,7 @@ export function mountUpload(el: HTMLElement, opts: UploadOptions = {}): void {
         window.clearTimeout(blurTimer)
         const q = input.value.trim()
         if (!q) return
+        liveQuery = q
         void fetchSuggest(q)
       })
       input.addEventListener('blur', () => {

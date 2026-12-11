@@ -187,3 +187,68 @@
     grid-template-columns: repeat(3, 1fr);
   }
 }
+
+/* 超宽屏我的配队四列（1920 容器下三列每卡约 620px 过宽）。 */
+@media (min-width: 1920px) {
+  .myteams-list {
+    grid-template-columns: repeat(4, 1fr);
+  }
+}
+
+/* ---------- 桌面端我的配队立绘放大（Mark 22:29） ----------
+ * 只在 ≥1024px 生效，手机端不动。列数放疏让灰条轨道变宽：
+ * 1440 档三列改两列、1920 档四列改三列（2560 仍三列，与队伍页
+ * 同宽）；立绘上限按本页轨道单独放（选择器带 .myteam-card 提
+ * 权重，不受 teams.css 同名规则导入顺序影响），名字字号跟轨道。 */
+@media (min-width: 1024px) {
+  .myteam-card .member-sprite-wrap {
+    max-width: 72px;
+  }
+
+  .myteam-card .member-name {
+    font-size: 11px;
+  }
+
+  .myteam-empty-ball {
+    width: 24px;
+    height: 24px;
+  }
+}
+
+@media (min-width: 1440px) {
+  .myteams-list {
+    grid-template-columns: repeat(2, 1fr);
+  }
+
+  .myteam-card .member-sprite-wrap {
+    max-width: 88px;
+  }
+
+  .myteam-card .member-name {
+    font-size: 13px;
+  }
+}
+
+@media (min-width: 1920px) {
+  .myteams-list {
+    grid-template-columns: repeat(3, 1fr);
+  }
+
+  .myteam-card .member-sprite-wrap {
+    max-width: 72px;
+  }
+
+  .myteam-card .member-name {
+    font-size: 12px;
+  }
+}
+
+@media (min-width: 2560px) {
+  .myteam-card .member-sprite-wrap {
+    max-width: 88px;
+  }
+
+  .myteam-card .member-name {
+    font-size: 13px;
+  }
+}

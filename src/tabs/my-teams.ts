@@ -20,7 +20,9 @@ import {
 } from './calculator'
 import { exportShowdown, pointsTotal, type ShowdownMember } from '../lib/calc'
 import { fetchTeams } from '../lib/api'
-import { getPokemonDetail, toSlug, type DexDetail } from '../lib/pokeapi'
+import { getPokemonDetail, knownPinyin, toSlug, type DexDetail } from '../lib/pokeapi'
+import { bestNameTier } from '../lib/search'
+import { bindComposingSearch } from '../lib/composition'
 import { getAllUserTeams } from '../lib/user-teams'
 import {
   fillPendingTeamSprites,
@@ -80,7 +82,8 @@ export function mountMyTeams(el: HTMLElement): void {
         t.members.some(
           (m) =>
             m &&
-            (m.speciesZh.toLowerCase().includes(q) || m.speciesEn.toLowerCase().includes(q)),
+            // 与队伍页同一套名匹配：汉字/英文/拼音 + 汉字拼音混打（「拉帝ya」）。
+            bestNameTier(q, m.speciesZh, m.speciesEn, knownPinyin(toSlug(m.speciesEn))) >= 0,
         ),
     )
   }
@@ -238,10 +241,13 @@ export function mountMyTeams(el: HTMLElement): void {
     wireRows()
     void fillPendingTeamSprites(el)
     const searchInput = el.querySelector('#mySearch') as HTMLInputElement | null
-    searchInput?.addEventListener('input', () => {
-      query = searchInput.value
-      renderRows()
-    })
+    if (searchInput) {
+      // 组字感知：组字中查询串拼回完整串（已提交汉字 + 未上屏拼音）。
+      bindComposingSearch(searchInput, (q) => {
+        query = q
+        renderRows()
+      })
+    }
     const codeEl = el.querySelector('#myCode') as HTMLInputElement | null
     codeEl?.addEventListener('input', () => {
       codeInput = codeEl.value

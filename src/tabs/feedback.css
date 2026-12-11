@@ -363,3 +363,10 @@
     gap: 16px;
   }
 }
+
+/* 超宽屏留言列表三列（1920 容器下两列每列约 720px 过宽）。 */
+@media (min-width: 1920px) {
+  .feedback-list {
+    grid-template-columns: repeat(3, 1fr);
+  }
+}
