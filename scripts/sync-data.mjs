@@ -298,6 +298,73 @@ const FORM_SUFFIX_ZH = {
 }
 
 /**
+ * 物种名表（供物种名归一化）：用上一次同步写盘的 names.json（上榜宝可梦，
+ * {slug, nameEn, nameZh, id}）建两张表——zhToEn（中文→英文，同一中文名
+ * 对应多个英文时只取无连字符的基础形态，有歧义的不要）与 enNames（英文
+ * 名集合，供超级进化 X/Y/Z 后缀校验）。文件缺失/读失败时表为空，脏写
+ * 法保持原样（仍进 zhUnmapped），不影响同步。
+ */
+let speciesNameTables = null
+async function loadSpeciesNameTables() {
+  if (speciesNameTables) return speciesNameTables
+  const tables = { zhToEn: new Map(), enNames: new Set() }
+  try {
+    const raw = await readFile(join(seedDir, 'names.json'), 'utf8')
+    const list = JSON.parse(raw).pokemon ?? []
+    const byZh = new Map()
+    for (const p of list) {
+      if (!p.nameZh || !p.nameEn) continue
+      tables.enNames.add(p.nameEn)
+      if (!byZh.has(p.nameZh)) byZh.set(p.nameZh, [])
+      byZh.get(p.nameZh).push(p)
+    }
+    for (const [zh, arr] of byZh) {
+      const base = arr.find((p) => !p.slug.includes('-'))
+      const pick = base ?? (arr.length === 1 ? arr[0] : null)
+      if (pick) tables.zhToEn.set(zh, pick.nameEn)
+    }
+  } catch (e) {
+    console.log(`[sync-data] 物种名表加载失败（中文物种名/超级 Z 形态不归一化）：${e.message}`)
+  }
+  speciesNameTables = tables
+  return tables
+}
+
+/**
+ * 物种名归一化（根因：来源站的物种写法不统一，脏写法进种子后立绘/图鉴
+ * 都对不上，App 里显示灰球；2026-12-11 同步引入：pokemonchamp.club
+ * 的 "缠红鹤"、"Tatsugiri（Stretchy Form Tatsugiri）"，回填新增 "AbsolZ"）：
+ * 1. "Mega AbsolZ"——超级进化 X/Y/Z 直接粘在物种名后（无空格）：剥掉
+ *    后缀当且仅当剥掉后是已知物种、且原名不是已知物种（防 "Steelix"
+ *    误伤；只有上榜的物种参与校验，未上榜的保持原样）。→ "Mega Absol Z"，
+ *    后续 parseForm 得出 超级进化Z。
+ * 2. "Species（X Form …）"——括号里是 "X Form …" 描述，取 X 作形态：
+ *    → "Species (X)"（与 poch/pokefeed 已有的写法一致，立绘表里有这条键）。
+ * 3. 纯中文物种名，如 "缠红鹤"——用中→英表查英文名；查不到就原样
+ *    保留（不猜），仍进 zhUnmapped。
+ * 其余写法一律不动。
+ */
+function normalizeSpeciesEn(raw, tables) {
+  const s = raw.trim()
+  const megaGlued = s.match(/^Mega\s+(.+?)([XYZ])$/)
+  if (
+    megaGlued &&
+    tables.enNames.has(megaGlued[1]) &&
+    !tables.enNames.has(megaGlued[1] + megaGlued[2])
+  ) {
+    return `Mega ${megaGlued[1]} ${megaGlued[2]}`
+  }
+  const formDesc = s.match(
+    /^([A-Za-z][A-Za-z0-9.'’\- ]*?)\s*[（(]\s*([A-Za-z]+)\s+Form\b[^)）]*[)）]\s*$/i,
+  )
+  if (formDesc) return `${formDesc[1].trim()} (${formDesc[2]})`
+  if (/[\u4e00-\u9fff]/.test(s) && !/[A-Za-z]/.test(s)) {
+    return tables.zhToEn.get(s) ?? s
+  }
+  return s
+}
+
+/**
  * 从英文名推断形态。返回 { speciesEn, form?, isMega? }。
  * 未知后缀时不猜形态，保留完整英文名。
  */
@@ -425,7 +492,10 @@ const invalidPointsBySource = { metapulse: 0, poch: 0, pokemonchamp: 0, pikalyti
  * @param raw { speciesEn, dexNum?, itemEn?, abilityEn?, natureEn?, points?, pointsUnknown?, movesEn }
  */
 async function buildMember(raw) {
-  const { speciesEn, form, isMega: megaFromName } = parseForm(raw.speciesEn)
+  // 物种名先归一化（脏写法见 normalizeSpeciesEn），再推断形态。
+  const { speciesEn, form, isMega: megaFromName } = parseForm(
+    normalizeSpeciesEn(raw.speciesEn, await loadSpeciesNameTables()),
+  )
   const unmapped = []
 
   const speciesZh = (await zhSpeciesName(speciesEn, raw.dexNum)) ?? null
