@@ -1,39 +1,37 @@
 {
-  "generatedAt": "2026-12-11T01:00:39.854Z",
+  "generatedAt": "2026-12-11T03:53:06.113Z",
   "season": "M9",
   "regulation": "M-D",
   "status": "partial",
   "sources": {
     "metapulse": {
-      "teams": 21,
+      "teams": 20,
       "failures": []
     },
     "poch": {
-      "teams": 348,
-      "rawEntries": 440,
+      "teams": 299,
+      "rawEntries": 347,
       "deduped": 3,
-      "rosterOnlySkipped": 89,
+      "rosterOnlySkipped": 45,
       "regulationInferred": {
-        "M-D": 223,
+        "M-D": 174,
         "M-C": 0
       },
       "failures": []
     },
     "pokemonchamp": {
-      "teams": 325,
+      "teams": 338,
       "pages": 15,
-      "ids": 342,
+      "ids": 353,
       "failures": [
-        "5288：详情页抓取失败：HTTP 503",
-        "5252：详情页抓取失败：HTTP 503",
         "16：赛制未公布（站内标注待核验），跳过",
         "14：赛制未公布（站内标注待核验），跳过",
-        "12：赛制未公布（站内标注待核验），跳过",
         "13：赛制未公布（站内标注待核验），跳过",
+        "12：赛制未公布（站内标注待核验），跳过",
+        "11：赛制未公布（站内标注待核验），跳过",
         "10：赛制未公布（站内标注待核验），跳过",
         "9：赛制未公布（站内标注待核验），跳过",
         "8：赛制未公布（站内标注待核验），跳过",
-        "11：赛制未公布（站内标注待核验），跳过",
         "7：赛制未公布（站内标注待核验），跳过",
         "6：赛制未公布（站内标注待核验），跳过",
         "5：赛制未公布（站内标注待核验），跳过",
@@ -53,11 +51,11 @@
       "failures": []
     },
     "pikalytics": {
-      "teams": 214,
+      "teams": 206,
       "tournamentsSeen": 50,
-      "qualifiedTournaments": 27,
-      "top8Candidates": 216,
-      "limitlessOk": 214,
+      "qualifiedTournaments": 26,
+      "top8Candidates": 208,
+      "limitlessOk": 206,
       "limitlessFail": 0,
       "mismatchSkipped": 2,
       "failures": [
@@ -67,14 +65,14 @@
     }
   },
   "deduped": {
-    "mergedRaw": 1247,
+    "mergedRaw": 1202,
     "byRentalCode": 6,
-    "byConfig": 50
+    "byConfig": 49
   },
   "droppedNoPoints": {
-    "total": 89,
+    "total": 90,
     "bySource": {
-      "pokemonchamp": 37,
+      "pokemonchamp": 38,
       "pokefeed": 52
     }
   },
@@ -85,17 +83,17 @@
     }
   },
   "ordering": "regulation desc, updatedAt desc",
-  "totalTeams": 1089,
+  "totalTeams": 1044,
   "rankedNames": 288,
   "invalidPointsMembers": {
     "metapulse": 0,
     "poch": 0,
-    "pokemonchamp": 76,
+    "pokemonchamp": 77,
     "pikalytics": 0,
     "pokefeed": null
   },
   "zhUnmapped": {
-    "count": 53,
+    "count": 52,
     "sample": [
       "Ace",
       "Aquabreak",
@@ -112,19 +110,18 @@
       "Drain",
       "Fake",
       "Falinks Mega Stone",
-      "Fatalclaw",
       "Feraligatrite",
       "Find a Partner",
       "Flabébéite",
       "Flash Canon",
       "Glimmoraite",
       "Golisopodite",
-      "Habaneroextract",
       "Heatran Mega Stone",
       "Iron Treads",
       "Leek",
       "Magicalflame",
       "Malic Acid",
+      "Mega AbsolZ",
       "Mega Phalanx",
       "Nectar of the Gods",
       "None",
