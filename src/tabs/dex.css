@@ -1320,3 +1320,74 @@
     column-gap: 32px;
   }
 }
+
+/* ---------- v1.3.7：桌面端图鉴详情侧栏（F2） ----------
+ * 只在 ≥1024px 生效。详情原来整页替换 #dexBody（网格被销毁、点一只
+ * 就离开网格）；本版从网格点进来时详情渲染进右侧栏、网格留在左侧：
+ * .dex-layout 平时单列（侧栏 hidden 时不占轨道），.dex-has-detail
+ * 时才变两列（网格 minmax(0,1fr) + 侧栏 400px）；侧栏吸顶自滚动，
+ * 网格可继续滚、点下一只。侧栏只在“从图鉴网格/游戏图鉴点进来”时启用
+ * （dex.ts detailSideActive：genId/gameSlug 有值），队伍/使用率/
+ * 蛋群跳进来与手机端仍是整页详情。格子在侧栏打开时收成 5 列，
+ * 习得表 3 列与基本资料 2 列保持 v1.3.6 的桌面值不变。 */
+@media (min-width: 1024px) {
+  .dex-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .dex-layout.dex-has-detail {
+    grid-template-columns: minmax(0, 1fr) 400px;
+    column-gap: 16px;
+    align-items: start;
+  }
+
+  .dex-detail-side {
+    position: sticky;
+    top: 84px;
+    max-height: calc(100dvh - 100px);
+    overflow-y: auto;
+    min-width: 0;
+    /* 侧栏滚动条不贴着卡片，留一点呼吸。 */
+    scrollbar-width: thin;
+  }
+
+  .dex-layout.dex-has-detail .dex-grid {
+    grid-template-columns: repeat(5, 1fr);
+  }
+
+  /* 侧栏顶部的关闭按钮：吸在栏顶，点一下只关详情、不重渲染网格。 */
+  .dex-side-close {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    width: 100%;
+    margin-bottom: 12px;
+    min-height: 40px;
+    background: var(--card);
+    color: var(--text);
+    border: 1px solid var(--border);
+    font-size: 14px;
+  }
+
+  /* 桌面端格子松一点：内边距与名字字号按桌面来。 */
+  .dex-cell {
+    padding: 16px 10px;
+  }
+
+  .dex-cell .dex-cell-name {
+    font-size: 14px;
+  }
+}
+
+/* ---------- v1.3.7：超宽屏图鉴侧栏（F2） ----------
+ * 只在 ≥1440px 生效：侧栏 400px → 440px，网格恢复 6 列。 */
+@media (min-width: 1440px) {
+  .dex-layout.dex-has-detail {
+    grid-template-columns: minmax(0, 1fr) 440px;
+  }
+
+  .dex-layout.dex-has-detail .dex-grid {
+    grid-template-columns: repeat(6, 1fr);
+  }
+}

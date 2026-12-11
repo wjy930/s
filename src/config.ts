@@ -5,7 +5,7 @@
  * 环境 ID 不是密钥，可写进代码；App 内绝不放 SecretId / SecretKey。
  */
 
-export const APP_VERSION = '1.3.6'
+export const APP_VERSION = '1.3.7'
 
 /** 安卓 APK 下载地址：腾讯云开发静态托管固定地址，每次发版后新 APK 都会传到这里。 */
 export const APK_DOWNLOAD_URL =

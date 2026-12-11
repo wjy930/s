@@ -26,7 +26,7 @@
  * 就会在新 SW 激活时被清掉、重新拉新壳；写死 'v1' 会导致已安装的
  * PWA 永远停在旧版（v1.0.6→v1.0.10 的教训）。图片缓存 pca-img-v1
  * 不跟版本走，图鉴图片跨版本保留。 */
-const CACHE_VERSION = 'v1.3.6'
+const CACHE_VERSION = 'v1.3.7'
 const CACHE_NAME = `pca-shell-${CACHE_VERSION}`
 const IMG_CACHE_NAME = 'pca-img-v1'
 /* 运行时队伍数据缓存（v1.1.10，见 src/lib/remote-data.ts）：不跟 App 版本
@@ -207,8 +207,15 @@ async function fetchSprite(url) {
 
 /** 图片缓存修整：超上限时删最旧的（先进先出近似），失败静默。
  * 图鉴原画最后删（v1.3.5）：原画是 1025 张全量预取的成果，丢了要重拉
- * 很久；先删最旧的队伍/使用率立绘与像素回落图，还不够再删原画。 */
+ * 很久；先删最旧的队伍/使用率立绘与像素回落图，还不够再删原画。
+ * v1.3.7：修整最多 5 秒做一次——每次 put 都调 cache.keys() 全量扫描，
+ * 泵满速（6 路）时每秒 6 次扫描纯属浪费；上限是 3000 条，5 秒内多进
+ * 几十条不会撑爆，下一次修整会补删。 */
+let lastTrimAt = 0
 function trimImgCache(cache) {
+  const now = Date.now()
+  if (now - lastTrimAt < 5000) return
+  lastTrimAt = now
   cache
     .keys()
     .then((keys) => {

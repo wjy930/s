@@ -270,10 +270,14 @@
   margin-top: 14px;
 }
 
+/* v1.3.7：小标题用正文色 var(--text) 不用 --muted——14px 的 --muted
+ * （浅色 #6b7280 / 白底）在真机截图上发虚看不清；--text 在浅/深色
+ * 下对比度分别为 15.80 / 13.55（WCAG AA 要求 ≥4.5）。只改颜色，
+ * 不动字号字重与布局；作用域只限使用率详情页，不动全局 h4。 */
 .detail-section h4 {
   margin: 0 0 8px;
   font-size: 14px;
-  color: var(--muted);
+  color: var(--text);
 }
 
 .detail-section p {
@@ -354,5 +358,42 @@
 
   .usage-list li:nth-child(n + 3) {
     border-top: 1px solid var(--border);
+  }
+
+  /* 桌面端行高与字号放开：行 48px → 56px、立绘 48px → 56px、名字 15px → 16px。 */
+  .usage-row {
+    min-height: 56px;
+    padding: 8px 6px;
+  }
+
+  .usage-sprite {
+    width: 56px;
+    height: 56px;
+  }
+
+  .usage-name {
+    font-size: 16px;
+  }
+
+  .usage-rank {
+    font-size: 20px;
+  }
+}
+
+/* ---------- v1.3.7：超宽屏使用率三列（F2） ----------
+ * 只在 ≥1440px 生效：1360px 容器下每列约 421px，行内容（名次 + 立绘 +
+ * 名字 + 编号 + 详情按钮）不挤。分隔线规则跟着列数走：第 4 只起才画线。 */
+@media (min-width: 1440px) {
+  .usage-list {
+    grid-template-columns: repeat(3, 1fr);
+  }
+
+  .usage-list li:nth-child(n + 4) {
+    border-top: 1px solid var(--border);
+  }
+
+  /* 第 3 只在三列里是首行末尾：1024px 档的 n+3 画线规则要在这里压掉。 */
+  .usage-list li:nth-child(3) {
+    border-top: none;
   }
 }

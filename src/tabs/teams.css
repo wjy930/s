@@ -713,7 +713,19 @@
  * 头改 nowrap、标题可缩到 0（标题字自己换行，h3 有 overflow-wrap:anywhere），
  * 租借码块定宽不换行；“租借码”标签与复制次数在头里隐藏（次数进展开详情，
  * 见 .team-copy-count），只留码 + 复制，390px 下约 150px，标题还剩约 150px。
- * 无码的“租借码 暂无”本来就在标题行，不动。 */
+ * 无码的“租借码 暂无”本来就在标题行，不动。
+ *
+ * v1.3.7（F5）：窄屏队伍卡右沿溢出根因修复。实测（Chromium drive，
+ * 修前）：卡片宽 382px、右沿 398px——390px 视口下左缝 16px、右缝 -8px，
+ * 360px 下右缝 -38px，复制按钮与第六只队员名被视口裁掉。撑宽卡片的
+ * 是队员行，不是卡片头（头内容宽 348px，恰好等于被撑宽后的卡片内容宽，
+ * head scrollWidth == clientWidth）：.team-members 是 repeat(6, 1fr)，
+ * 每轨最小内容宽由 .member-sprite-wrap 的定宽 52px 决定，
+ * 6×52 + 5×4 间隙 + 16 内边距 = 348px 内容宽 → 卡片 348+32+2 = 382px，
+ * 与视口无关。修法只在窄屏生效：轨道改 minmax(0, 1fr) 允许缩到 52px
+ * 以下，立绘 wrap 随轨道等比缩放（max-width 52px 封顶，视口 ≥414px 时
+ * 轨道 ≥52px，仍是 52px 不变）；卡片 min-width:0 兜底，不让任何子项的
+ * 最小内容宽再把卡片撑出列表。桌面端（≥768px）不在此媒体查询里，不动。 */
 @media (max-width: 767px) {
   .team-card-head {
     flex-wrap: nowrap;
@@ -736,6 +748,25 @@
   .team-rental-head .copy-count {
     display: none;
   }
+
+  .team-card {
+    min-width: 0;
+  }
+
+  .team-members {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+
+  .member-sprite-wrap {
+    width: 100%;
+    max-width: 52px;
+    height: auto;
+    aspect-ratio: 1;
+  }
+
+  .member-sprite {
+    height: 100%;
+  }
 }
 
 /* v1.3.6：桌面端队伍两列。只在 min-width:768px 里加规则，手机端单列不动。
@@ -757,5 +788,44 @@
   .teams-list > .teams-more,
   .teams-list > .card:not(.team-card) {
     grid-column: 1 / -1;
+  }
+}
+
+/* ---------- v1.3.7：桌面端队伍三列 + 工具栏并排（F2） ----------
+ * 只在 ≥1024px 生效：768px 档的两列原样保留（v1.3.6 场景断言它），
+ * 1024px 档起三列——1120px 容器下每列约 352px，与手机端单列卡宽相近，
+ * 队员行、标题、租借码都不挤。工具栏两段分段控件左右并排，搜索与
+ * 筛选、上传、来源明细仍通栏；列表间距 12px → 16px，标题 14px → 15px。 */
+@media (min-width: 1024px) {
+  .teams-list {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 16px;
+  }
+
+  .teams-toolbar {
+    grid-template-columns: 1fr 1fr;
+    column-gap: 16px;
+  }
+
+  .teams-toolbar > .teams-toolbar-row,
+  .teams-toolbar > .filter-group,
+  .teams-toolbar > .teams-filters,
+  .teams-toolbar > .teams-upload,
+  .teams-toolbar > .teams-warn,
+  .teams-toolbar > .teams-status-wrap {
+    grid-column: 1 / -1;
+  }
+
+  .team-card h3 {
+    font-size: 15px;
+  }
+}
+
+/* ---------- v1.3.7：超宽屏队伍四列（F2） ----------
+ * 只在 ≥1440px 生效：1360px 容器下每列约 320px——卡片最小宽守住，
+ * 队员行（6 只 × 约 44px + 间隙）与标题都不挤；三列档的工具栏并排不变。 */
+@media (min-width: 1440px) {
+  .teams-list {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 }

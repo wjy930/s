@@ -28,6 +28,10 @@ import {
   consumeResponseBody,
   isPrefetchPaused,
   pollCacheFor,
+  PREFETCH_MAX_INFLIGHT_IDLE,
+  registerPrefetchAbort,
+  setPrefetchMaxInflight,
+  unregisterPrefetchAbort,
   waitForPrefetchStartGate,
 } from './prefetch-pause'
 import spritesUrl from '../data/seed/sprites.json?url'
@@ -60,7 +64,11 @@ async function loadFallbackMap(): Promise<Record<string, SpriteFallback>> {
   }
 }
 
-const CONCURRENCY = 4
+/**
+ * 每轮取出的批大小（v1.3.7：从 4 改到 IDLE 上限 6，见 dex-prefetch.ts）。
+ * 真正限制在途数的是共享信号量（门内 2、门外 6）。
+ */
+const CONCURRENCY = PREFETCH_MAX_INFLIGHT_IDLE
 /** 每次挂载最多跑这么久后让出（避免一次占带宽太久），下次进页续跑。 */
 const RUN_BUDGET_MS = 120_000
 
@@ -120,6 +128,32 @@ async function isCached(url: string): Promise<boolean> {
   return pollCacheFor(url)
 }
 
+/* v1.3.7：后台验证队列（与 dex-prefetch.ts 的 verifyArtworkLater 同理）：
+ * 批内只快查一次，命中即标记；未命中交给后台验证器慢慢轮询，不堵批。 */
+const pendingVerifies = new Set<string>()
+let activeVerifies = 0
+const MAX_CONCURRENT_VERIFY = 8
+
+async function verifySpriteLater(job: PrefetchJob, url: string): Promise<void> {
+  if (pendingVerifies.has(url) || job.doneSet.has(url)) return
+  pendingVerifies.add(url)
+  while (activeVerifies >= MAX_CONCURRENT_VERIFY) {
+    await new Promise((r) => window.setTimeout(r, 100))
+  }
+  activeVerifies++
+  try {
+    if (await isCached(url)) {
+      job.attempts.delete(url)
+      job.doneSet.add(url)
+      return
+    }
+    requeue(job, url)
+  } finally {
+    activeVerifies--
+    pendingVerifies.delete(url)
+  }
+}
+
 const jobs = new Map<string, PrefetchJob>()
 
 async function pump(job: PrefetchJob): Promise<void> {
@@ -152,6 +186,10 @@ async function pump(job: PrefetchJob): Promise<void> {
     await Promise.all(
       batch.map(async (url) => {
         // 位只占到 fetch + 消费 body 为止；轮询验缓存不占网，不卡信号量。
+        // v1.3.7：每次 fetch 带自己的 AbortController 并注册，用户一动
+        // 立刻 abort 在途预取；被 abort 的不计失败、直接重排队。
+        const ctrl = new AbortController()
+        registerPrefetchAbort(ctrl)
         let fetchOk = false
         let fetchUsable = false
         const release = await acquirePrefetchSlot()
@@ -162,6 +200,7 @@ async function pump(job: PrefetchJob): Promise<void> {
             // 根因 1：预取不带 Referer，否则 Pikalytics 全是 403。
             // index.html 的 referrer meta 是第二道防线，这里显式指定最稳妥。
             referrerPolicy: 'no-referrer',
+            signal: ctrl.signal,
           })
           // no-cors 下 res.ok 恒为 false、type 为 opaque：这是正常的 200
           // 还是 403 从页面侧看不出来——以 SW 侧重验 + 轮询验缓存为准，
@@ -176,27 +215,32 @@ async function pump(job: PrefetchJob): Promise<void> {
           await consumeResponseBody(res)
           fetchOk = true
         } catch {
+          if (ctrl.signal.aborted) {
+            job.queue.push(url)
+            return
+          }
           batchFailed = true
           requeue(job, url)
           return
         } finally {
           release()
+          unregisterPrefetchAbort(ctrl)
         }
         if (!fetchOk || !fetchUsable) return
-        // SW 的 cache.put 是异步的，退避轮询验到才标记；验不到重新排队。
-        if (!(await isCached(url))) {
-          batchFailed = true
-          requeue(job, url)
-          return
+        // v1.3.7：批内只快查一次缓存（通常 SW 的 put 已落完），命中即标记；
+        // 未命中不堵批，交给后台验证器慢慢轮询、命中再标记。
+        if (await isUrlCachedOnce(url)) {
+          job.attempts.delete(url)
+          job.doneSet.add(url)
+          saveSoon()
+        } else {
+          void verifySpriteLater(job, url)
         }
-        job.attempts.delete(url)
-        job.doneSet.add(url)
-        saveSoon()
       }),
     )
     // 批间固定小延迟；本批有失败/未验到时退避 1.5s。requestIdleCallback
     // 在无头/弱网下不可靠（v1.3.6 改掉）。
-    await new Promise((r) => window.setTimeout(r, batchFailed ? 1500 : 400))
+    await new Promise((r) => window.setTimeout(r, batchFailed ? 1500 : 100))
   }
   if (saveTimer !== null) {
     window.clearTimeout(saveTimer)
@@ -204,6 +248,16 @@ async function pump(job: PrefetchJob): Promise<void> {
   }
   saveDone(job.key, job.doneSet)
   job.running = false
+}
+
+/** 单次快查某 URL 是否已进 SW 图片缓存（不轮询，批内用）。 */
+async function isUrlCachedOnce(url: string): Promise<boolean> {
+  try {
+    const cache = await caches.open('pca-img-v1')
+    return !!(await cache.match(url))
+  } catch {
+    return false
+  }
 }
 
 /** 验证失败/抛错时重新排队（上限 3 次），而不是悄悄丢掉。 */
@@ -240,10 +294,12 @@ export function startSpritePrefetch(key: string, urls: string[]): void {
   job.running = true
   // 首屏先走：延迟 2s、等 SW 接管后再开始后台预取；起跑前再等首屏
   // 可见图沉降 + 静默 3s（v1.3.6 起跑门），不跟首屏抢网。
+  // v1.3.7：门过之后把全站预取并发从 2 放宽到 6（见 dex-prefetch.ts）。
   window.setTimeout(() => {
     void waitForSWReady()
       .then(() => waitForPrefetchStartGate())
       .then(() => {
+        setPrefetchMaxInflight(PREFETCH_MAX_INFLIGHT_IDLE)
         if (job) void pump(job)
       })
   }, 2000)

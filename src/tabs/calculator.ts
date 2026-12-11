@@ -39,6 +39,7 @@ import {
   getMoveDetail,
   getPokemonDetail,
   getSeedMoveDetail,
+  dexArtworkUrl,
   displayMoveName,
   itemSpriteUrl,
   knownZhName,
@@ -1609,6 +1610,8 @@ export interface SpeedTierRow {
   key: string
   pokemonSlug: string
   speciesSlug: string
+  /** PokeAPI 宝可梦条目 id（立绘地址 dexArtworkUrl(id) 用，与条目一一对应）。 */
+  artworkId: number
   nameZh: string
   nameEn: string
   baseSpe: number
@@ -1732,6 +1735,7 @@ async function fetchSpeedTierRow(key: string, zhBySlug: Map<string, string>): Pr
     key,
     pokemonSlug: mon.name,
     speciesSlug,
+    artworkId: mon.id,
     nameZh,
     nameEn: displayMoveName(mon.name),
     baseSpe,
@@ -2342,18 +2346,17 @@ export function mountCalculator(el: HTMLElement): void {
               const label = SPEED_TIER_BANDS.find((b) => b.min === min)?.label ?? String(min)
               const rows = groups.get(min) ?? []
               return `<h4 class="calc-speed-band" data-speed-band="${min}">满速 ${label}（${rows.length} 只）</h4>
-              <table class="calc-stat-table">
-                <thead><tr><th>宝可梦</th><th>0努力</th><th>满速</th><th>极速</th></tr></thead>
-                <tbody>
+              <div class="calc-speed-grid">
                   ${rows
                     .map(
-                      (r) => `<tr data-key="${esc(r.key)}" data-base-spe="${r.baseSpe}" data-zero="${r.zero}" data-full="${r.full}" data-scarf="${r.scarf}">
-                        <td>${esc(r.nameZh)}</td><td>${r.zero}</td><td><strong>${r.full}</strong></td><td>${r.scarf}</td>
-                      </tr>`,
+                      (r) => `<figure class="calc-speed-cell" data-key="${esc(r.key)}" data-base-spe="${r.baseSpe}" data-zero="${r.zero}" data-full="${r.full}" data-scarf="${r.scarf}">
+                        <img class="calc-speed-art" src="${dexArtworkUrl(r.artworkId)}" alt="" loading="lazy" decoding="async" width="96" height="96" onerror="this.style.display='none'">
+                        <figcaption class="calc-speed-name">${esc(r.nameZh)}</figcaption>
+                        <span class="calc-speed-nums"><span><i>0努力</i><b>${r.zero}</b></span><span><i>满速</i><b>${r.full}</b></span><span><i>极速</i><b>${r.scarf}</b></span></span>
+                      </figure>`,
                     )
                     .join('')}
-                </tbody>
-              </table>`
+              </div>`
             })
             .join('')}
         </div>`

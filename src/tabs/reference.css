@@ -355,4 +355,36 @@
   .ref-table {
     font-size: 15px;
   }
+
+  /* 桌面端板块标题与汇总组松一点，性格格子放宽。 */
+  .ref-section-head {
+    font-size: 16px;
+  }
+
+  .ref-sum-group {
+    padding: 12px 14px;
+    font-size: 14px;
+  }
+
+  .ref-nature-grid {
+    grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+    gap: 8px;
+  }
+}
+
+/* ---------- v1.3.7：超宽屏常用资料（F2） ----------
+ * 只在 ≥1440px 生效：矩阵字号 11px → 12px、行高 24px → 28px，
+ * 表格 15px → 16px——矩阵本身已占满 1328px，不再加列。 */
+@media (min-width: 1440px) {
+  .ref-type-chart {
+    font-size: 12px;
+  }
+
+  .ref-type-cell {
+    min-height: 28px;
+  }
+
+  .ref-table {
+    font-size: 16px;
+  }
 }

@@ -877,10 +877,15 @@ a:focus-visible {
   color: var(--muted);
 }
 
-/* ---------- v1.3.6：桌面端容器加宽 ----------
- * 只在 ≥1024px 生效：--max-width 768px → 1120px。.view 与 .topbar-inner
- * 共用这个令牌，一起变宽；队伍页的两列布局与计算器的桌面弹层都按
- * 这个宽度衔接，不另起一套宽度。768–1023px 保持 768px 不动。 */
+/* ---------- v1.3.7：桌面端重做（F2） ----------
+ * 只在 ≥1024px / ≥1440px 生效，手机端（<768px）不动。
+ * v1.3.6 只把容器从 768 拉到 1120px、队伍变两列，宽屏下内容仍是中间
+ * 一条窄列（1280px 下左右各 80px 空白、1440px 下各 160px）。本版按
+ * 桌面重做：容器随屏宽放宽、顶栏改通栏、卡片与字号按桌面放开。
+ * 顶栏：胶囊 pill 只留给手机端；桌面改通栏——顶栏通底边框、品牌字
+ * 在左、导航去胶囊化横排（选中态改浅红底 + 红字，不再是红底药丸），
+ * “更多”推到右端。字号 1024px 档保持 13px（与 v1.3.6 一致），
+ * 1440px 档再放到 15px。 */
 @media (min-width: 1024px) {
   :root {
     --max-width: 1120px;
@@ -889,5 +894,106 @@ a:focus-visible {
   /* 桌面端弹窗不再缩在 440px 里。 */
   .modal {
     width: min(520px, 100%);
+  }
+
+  /* 通栏顶栏：底边框分隔内容，品牌字 + 横排导航。 */
+  .topbar {
+    border-bottom: 1px solid var(--border);
+  }
+
+  .topbar-inner {
+    padding: 8px 24px;
+    gap: 20px;
+  }
+
+  /* 品牌字：CSS 注入，不动 main.ts 的 DOM（手机端没有，保持原样）。 */
+  .topbar-inner::before {
+    content: '宝冠军绘卷';
+    flex: none;
+    font-size: 18px;
+    font-weight: 800;
+    letter-spacing: 0.02em;
+    color: var(--text);
+    white-space: nowrap;
+  }
+
+  /* 导航去胶囊化：透明底、无边框、无圆角，横排铺开。 */
+  .topnav {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    background: transparent;
+    border: none;
+    border-radius: 0;
+    padding: 0;
+  }
+
+  .topnav-link {
+    flex: none;
+    padding: 8px 12px;
+    border-radius: 10px;
+  }
+
+  .topnav-link.active {
+    background: var(--brand-soft);
+    color: var(--brand);
+  }
+
+  /* “更多”推到顶栏右端。 */
+  .topnav-link.topnav-more {
+    margin-left: auto;
+  }
+
+  /* 内容区与卡片按桌面放开：更宽的边距、更大的卡片内边距与标题。 */
+  .view {
+    padding: 20px 24px 32px;
+  }
+
+  .card {
+    padding: 20px;
+  }
+
+  .card h2 {
+    font-size: 20px;
+  }
+
+  .card p {
+    font-size: 15px;
+  }
+
+  .footer {
+    padding: 20px;
+    font-size: 13px;
+  }
+}
+
+/* ---------- v1.3.7：超宽屏（≥1440px） ----------
+ * 容器 1120px → 1360px：1440px 视口下左右留缝约 40px，不再是中间
+ * 一条窄列；导航字号与间距再放一档。 */
+@media (min-width: 1440px) {
+  :root {
+    --max-width: 1360px;
+  }
+
+  .topbar-inner::before {
+    font-size: 20px;
+  }
+
+  .topnav-link {
+    font-size: 15px;
+    padding: 10px 16px;
+  }
+
+  .topnav-link svg {
+    width: 18px;
+    height: 18px;
+  }
+
+  .view {
+    padding: 24px 32px 40px;
+  }
+
+  .card {
+    padding: 24px;
   }
 }

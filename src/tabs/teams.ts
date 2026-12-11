@@ -509,12 +509,18 @@ export function mountTeams(el: HTMLElement): void {
     return effReg === 'all' || (t.regulation ?? '') === effReg
   }
 
-  /** 最新规则（v1.3.5）：数据里最大的规则号（M-D > M-C > M-B）；默认只看最新规则。 */
+  /** 最新规则（v1.3.5）：数据里最大的规则号（M-D > M-C > M-B）；默认只看最新规则。
+   * v1.3.7：按 allTeams 引用缓存——之前每次 matchesRegulation 都全量扫一遍，
+   * 每支队伍的筛选都要调一次，render 里是 O(n²)（约 8M 次比较、占 prepare
+   * 大头）；现在同一批数据只算一次。 */
+  let latestRegCache: { teams: Team[]; latest: string } | null = null
   const latestRegulation = (): string => {
+    if (latestRegCache?.teams === allTeams) return latestRegCache.latest
     let latest = ''
     for (const t of allTeams) {
       if (t.regulation && t.regulation > latest) latest = t.regulation
     }
+    latestRegCache = { teams: allTeams, latest }
     return latest
   }
   /** 当前生效的规则筛选值：'latest' 解析成最新规则，'all' 不筛。 */
@@ -735,12 +741,29 @@ export function mountTeams(el: HTMLElement): void {
 
   const render = () => {
     const updated = updatedText()
-    const fc = viewFormatCounts()
-    const tc = tourneyCounts()
-    const premCount = viewPremiumCount()
-    const favCount = viewFavoritesCount()
-    const teamsViewCount = allTeams.filter((t) => !isTournamentTeam(t) && matchesRegulation(t)).length
-    const tourneyViewCount = allTeams.filter((t) => isTournamentTeam(t) && matchesRegulation(t)).length
+    // v1.3.7：计数一次扫完——之前 viewFormatCounts / tourneyCounts /
+    // viewPremiumCount / viewFavoritesCount 各全量 filter 一遍，外加两遍
+    // 视图计数，render 里 6 遍全量扫描；现在视图列表一遍、两视图计数一遍。
+    const viewList = viewTeamsList()
+    let doubleCount = 0
+    let premCount = 0
+    let favCount = 0
+    let tourneyCount = 0
+    for (const t of viewList) {
+      if (t.format === 'double') doubleCount++
+      if (isPremium(t)) premCount++
+      if (favorites.has(t.id)) favCount++
+      if (t.rank != null) tourneyCount++
+    }
+    const fc = { all: viewList.length, double: doubleCount, single: viewList.length - doubleCount }
+    const tc = { all: viewList.length, tourney: tourneyCount, ladder: viewList.length - tourneyCount }
+    let teamsViewCount = 0
+    let tourneyViewCount = 0
+    for (const t of allTeams) {
+      if (!matchesRegulation(t)) continue
+      if (isTournamentTeam(t)) tourneyViewCount++
+      else teamsViewCount++
+    }
     const { filtered, effSort, champId } = prepareList()
     el.innerHTML = `
       <section class="card teams-toolbar">

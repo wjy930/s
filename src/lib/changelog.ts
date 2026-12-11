@@ -12,6 +12,15 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.3.7',
+    notes: [
+      '速度线速查表改成立绘格子，桌面端重做了',
+      '图鉴和使用率图片秒开，队伍页冷启动不卡了',
+      '队伍卡片不再裁边，计算器布局收紧了',
+      '使用率小标题更清楚，桌面计算器左右分栏',
+    ],
+  },
+  {
     version: '1.3.6',
     notes: [
       '修卡顿：图片加载与预取优化，桌面和手机都顺了',

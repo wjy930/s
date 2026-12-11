@@ -173,14 +173,39 @@ function loadSpriteFallbackNormIndex(): Promise<Map<string, SpriteFallback>> {
  * 给一批队员套上种子立绘 + 构建期回落地址（v1.3.3）：主图查不到时
  * 归一化别名再查一次；回落地址（官方原画/像素图）直接写进队员，
  * 渲染时的回落链不用现网调图鉴。
+ *
+ * v1.3.7：归一化别名索引只建一次、随调用方传入——之前 attachSeedSprites
+ * 在每支队伍上都重建两份索引（1083 支 × 359 键），冷启动里独占约 630ms
+ * 主线程阻塞；现在索引在 loadSeedTeams / fetchTeams 里各建一次。
  */
+export interface SpriteIndexes {
+  sprites: Record<string, string>
+  spriteNorm: Map<string, string>
+  fallbacks: Record<string, SpriteFallback>
+  fallbackNorm: Map<string, SpriteFallback>
+}
+
+let spriteIndexesPromise: Promise<SpriteIndexes> | null = null
+
+function loadSpriteIndexes(): Promise<SpriteIndexes> {
+  if (!spriteIndexesPromise) {
+    spriteIndexesPromise = Promise.all([loadSpriteMap(), loadSpriteFallbacks()]).then(
+      ([sprites, fallbacks]) => ({
+        sprites,
+        spriteNorm: buildSpriteNormIndex(sprites),
+        fallbacks,
+        fallbackNorm: buildSpriteNormIndex(fallbacks),
+      }),
+    )
+  }
+  return spriteIndexesPromise
+}
+
 function attachSeedSprites(
   members: Team['members'],
-  sprites: Record<string, string>,
-  fallbacks: Record<string, SpriteFallback>,
+  idx: SpriteIndexes,
 ): Team['members'] {
-  const spriteNorm = buildSpriteNormIndex(sprites)
-  const fallbackNorm = buildSpriteNormIndex(fallbacks)
+  const { sprites, spriteNorm, fallbacks, fallbackNorm } = idx
   return members.map((m) => {
     const key = spriteMapKey(m.speciesEn, m.form, m.isMega)
     const normKey = normalizeSpriteKey(m.speciesEn, m.form, m.isMega)
@@ -232,18 +257,17 @@ async function loadBundledTeams(): Promise<Team[]> {
  * isTeam 校验、都要套精灵图。fetchedAt 取数据的 generatedAt（远端优先）。
  */
 async function loadSeedTeams(): Promise<{ teams: Team[]; ok: boolean; generatedAt: string }> {
-  const [remote, bundled, sprites, fallbacks, bundledStatus] = await Promise.all([
+  const [remote, bundled, idx, bundledStatus] = await Promise.all([
     loadRemoteTeams(),
     loadBundledTeams(),
-    loadSpriteMap(),
-    loadSpriteFallbacks(),
+    loadSpriteIndexes(),
     getBundledSyncStatus(),
   ])
   const raw = remote?.teams ?? bundled
   const generatedAt = remote?.generatedAt || bundledStatus?.generatedAt || ''
   const teams = raw.map((t) => ({
     ...t,
-    members: attachSeedSprites(t.members, sprites, fallbacks),
+    members: attachSeedSprites(t.members, idx),
   }))
   return { teams, ok: teams.length > 0, generatedAt }
 }
@@ -259,11 +283,11 @@ export async function fetchTeams(): Promise<{ teams: Team[]; status: DataStatus 
   const seen = new Set(userTeams.map((t) => t.id))
   // 玩家上传的队伍入库时没存图（v1.2.0 前）：渲染前同样套一次种子立绘，
   // 已存的无图队伍在主列表也能显示成员图；上传校验与其它逻辑不动。
-  const sprites = await loadSpriteMap()
-  const fallbacks = await loadSpriteFallbacks()
+  // 索引与 loadSeedTeams 共用同一份缓存，不重建。
+  const idx = await loadSpriteIndexes()
   const userTeamsWithSprites = userTeams.map((t) => ({
     ...t,
-    members: attachSeedSprites(t.members, sprites, fallbacks),
+    members: attachSeedSprites(t.members, idx),
   }))
   const teams: Team[] = [
     ...userTeamsWithSprites,

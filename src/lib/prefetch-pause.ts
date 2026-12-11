@@ -31,9 +31,13 @@ export function isPrefetchPaused(): boolean {
   return paused
 }
 
-/** 用户有动作（打字/滚动/点按）时调用：暂停预取，停下 5s 后自动恢复。 */
+/** 用户有动作（打字/滚动/点按）时调用：暂停预取，停下 5s 后自动恢复。
+ * 同时 abort 掉所有在途预取 fetch：用户滚动到新一行时，可见图不用等
+ * 预取那几路 fetch 流完才抢到连接（v1.3.7：高并发预取的安全阀——
+ * 泵平时可以 6 路跑，用户一动立刻让路，而不是等 5s 暂停计时）。 */
 export function noteUserActivity(): void {
   paused = true
+  abortInflightPrefetch()
   if (resumeTimer !== null) window.clearTimeout(resumeTimer)
   resumeTimer = window.setTimeout(() => {
     resumeTimer = null
@@ -59,31 +63,60 @@ export function installPrefetchPauseListeners(): void {
 
 /* ------------------------------------------------------------------ */
 /* v1.3.6：全站预取共享信号量（最多 2 个在途预取 fetch）              */
+/* v1.3.7：起跑门过后放宽到 6（见 setPrefetchMaxInflight）            */
 /* ------------------------------------------------------------------ */
 
-/** 全站预取并发上限：dex 泵 + 立绘泵共享，任一时刻最多 2 个在途。 */
+/**
+ * 全站预取并发上限：dex 泵 + 立绘泵共享，任一时刻最多这么多个在途。
+ * 默认 2（起跑门之前、首屏图还没沉降时，预取只拿 2 个位，不跟首屏抢网）；
+ * 起跑门一过（首屏可见图已 complete + 静默 3s），泵调用
+ * setPrefetchMaxInflight(PREFETCH_MAX_INFLIGHT_IDLE) 放宽到 6——
+ * 空闲时满速跑，2 张/秒 → 8 张/秒量级；用户一动，
+ * noteUserActivity 会 abort 在途预取 fetch + 暂停 5s，所以高并发
+ * 不会拖住随后出现的可见图。v1.3.6 的“2”是怕三泵抢网，v1.3.7
+ * 用“门 + abort”代替“一刀切 2 路”：门内保守、门外满速。
+ */
 export const PREFETCH_MAX_INFLIGHT = 2
+/** 起跑门过后、用户空闲时的预取并发上限（共享信号量，全站泵加起来）。 */
+export const PREFETCH_MAX_INFLIGHT_IDLE = 6
 
+let maxInflight = PREFETCH_MAX_INFLIGHT
 let inflight = 0
 const slotWaiters: Array<() => void> = []
+
+/** 当前并发上限（测试用）。 */
+export function getPrefetchMaxInflight(): number {
+  return maxInflight
+}
+
+/** 调整全站预取并发上限（起跑门过后调到 IDLE；调大时立刻放行排队者）。 */
+export function setPrefetchMaxInflight(n: number): void {
+  maxInflight = Math.max(1, Math.min(8, Math.floor(n) || 1))
+  drainSlotWaiters()
+}
+
+function drainSlotWaiters(): void {
+  while (inflight < maxInflight && slotWaiters.length > 0) {
+    const next = slotWaiters.shift()
+    if (!next) break
+    inflight++
+    next()
+  }
+}
 
 /**
  * 取一个预取位（FIFO 排队）。调用方拿到 release 后必须在 finally 里调用，
  * 否则信号量永久漏掉一位。可见图不走这里，天然优先于预取。
  */
 export function acquirePrefetchSlot(): Promise<() => void> {
-  if (inflight < PREFETCH_MAX_INFLIGHT) {
+  if (inflight < maxInflight) {
     inflight++
     let released = false
     return Promise.resolve(() => {
       if (released) return
       released = true
       inflight--
-      const next = slotWaiters.shift()
-      if (next) {
-        inflight++
-        next()
-      }
+      drainSlotWaiters()
     })
   }
   return new Promise<() => void>((resolve) => {
@@ -93,14 +126,38 @@ export function acquirePrefetchSlot(): Promise<() => void> {
         if (released) return
         released = true
         inflight--
-        const next = slotWaiters.shift()
-        if (next) {
-          inflight++
-          next()
-        }
+        drainSlotWaiters()
       })
     })
   })
+}
+
+/* ------------------------------------------------------------------ */
+/* v1.3.7：在途预取 abort 注册表（用户活动时立刻让路）                */
+/* ------------------------------------------------------------------ */
+
+/** 正在跑的预取 fetch 的 AbortController（泵每次 fetch 前注册、完后注销）。 */
+const prefetchAborts = new Set<AbortController>()
+
+export function registerPrefetchAbort(c: AbortController): void {
+  prefetchAborts.add(c)
+}
+
+export function unregisterPrefetchAbort(c: AbortController): void {
+  prefetchAborts.delete(c)
+}
+
+/** abort 全部在途预取 fetch（noteUserActivity 调用；泵侧按“被打断”处理，
+ * 重新排队、不计失败次数——用户打字把某张图 abort 掉不是图的错）。 */
+export function abortInflightPrefetch(): void {
+  for (const c of prefetchAborts) {
+    try {
+      c.abort()
+    } catch {
+      /* 已完成/已 abort 的忽略 */
+    }
+  }
+  prefetchAborts.clear()
 }
 
 /* ------------------------------------------------------------------ */

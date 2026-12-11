@@ -19,6 +19,7 @@ import {
   refreshUsageLive,
 } from '../lib/api'
 import { loadSeedNames, resolveDexTarget, zhForMany } from '../lib/names'
+import { observeLazySrcImages } from '../lib/dex-images'
 import { consumeUsageReturn, requestDexJump } from '../lib/nav-handoff'
 import { navigateTo } from '../lib/router'
 import { dexArtworkUrl, getBundledSpeciesSlugs, spriteUrl } from '../lib/pokeapi'
@@ -249,12 +250,12 @@ export function mountUsage(el: HTMLElement): void {
               : `<ol class="usage-list">
                   ${entries
                     .map(
-                      (e) => `
+                      (e, i) => `
                     <li>
                       <div class="usage-row ${slugOf(e) === selectedSlug ? 'active' : ''} ${e.rank <= 3 ? 'top3' : ''}">
                         <button type="button" class="usage-jump" data-jump-slug="${escapeHtml(slugOf(e))}" data-jump-id="${e.id}" aria-label="查看${escapeHtml(e.nameZh)}的图鉴">
                           <span class="usage-rank">#${e.rank}</span>
-                          ${usageSprite(e) ? `<img class="usage-sprite" src="${usageSprite(e)}" ${e.id && usageSprite(e) !== spriteUrl(e.id) ? `data-pixel="${spriteUrl(e.id)}" ` : ''}onerror="window.__usageSpriteFallback(this)" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer">` : ''}
+                          ${usageSprite(e) ? `<img class="usage-sprite" ${i < 8 ? `src="${usageSprite(e)}" loading="eager" fetchpriority="high"` : `data-lazy-src="${usageSprite(e)}" loading="lazy"`} ${e.id && usageSprite(e) !== spriteUrl(e.id) ? `data-pixel="${spriteUrl(e.id)}" ` : ''}onerror="window.__usageSpriteFallback(this)" alt="" decoding="async" referrerpolicy="no-referrer">` : ''}
                           <span class="usage-name">${escapeHtml(e.nameZh)}${e.nameZh !== e.nameEn ? ` <span class="member-en">${escapeHtml(e.nameEn)}</span>` : ''}</span>
                           ${e.id ? `<span class="usage-id">#${e.id}</span>` : ''}
                         </button>
@@ -336,6 +337,11 @@ export function mountUsage(el: HTMLElement): void {
         render()
       })
     })
+    // v1.3.7 可见图优先：首屏 8 行挂 src（eager），其余只留 data-lazy-src，
+    // 滚近 200px 再挂 src（见 dex-images.ts observeLazySrcImages）——
+    // 实测旧版首屏 7 行却拉了 32 张图抢带宽，首屏要 2 秒多。
+    // render() 每次重渲染都重建观察器（旧 img 已随 innerHTML 销毁）。
+    if (entries.length > 0) observeLazySrcImages(el)
   }
 
   const detailHtml = (d: ResolvedDetail, selected: UsageEntry | undefined): string => {

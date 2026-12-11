@@ -362,4 +362,22 @@
   .upload-moves-grid {
     grid-template-columns: repeat(4, 1fr);
   }
+
+  /* 桌面端粘贴框高一点，少滚。 */
+  .upload-paste {
+    min-height: 260px;
+  }
+}
+
+/* ---------- v1.3.7：超宽屏上传表单（F2） ----------
+ * 只在 ≥1440px 生效：队员字段 3 列 → 4 列、招式 4 列 → 6 列一排，
+ * 输入框仍有约 200px 宽，不挤。 */
+@media (min-width: 1440px) {
+  .upload-grid {
+    grid-template-columns: repeat(4, 1fr);
+  }
+
+  .upload-moves-grid {
+    grid-template-columns: repeat(6, 1fr);
+  }
 }

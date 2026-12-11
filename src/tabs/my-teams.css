@@ -171,6 +171,19 @@
   .myteams-list {
     display: grid;
     grid-template-columns: 1fr 1fr;
-    gap: 12px;
+    gap: 16px;
+  }
+
+  /* 桌面端卡片小字松一点。 */
+  .myteam-card-name {
+    font-size: 13px;
+  }
+}
+
+/* ---------- v1.3.7：超宽屏我的配队三列（F2） ----------
+ * 只在 ≥1440px 生效：1360px 容器下每列约 437px，卡片灰条 6 只立绘不挤。 */
+@media (min-width: 1440px) {
+  .myteams-list {
+    grid-template-columns: repeat(3, 1fr);
   }
 }

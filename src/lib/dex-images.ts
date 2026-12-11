@@ -187,3 +187,60 @@ export function installDexImgFallbacks(): void {
   w.__dexImgFallback = dexGridImgFallback
   w.__dexDetailImgFallback = dexDetailImgFallback
 }
+
+/* ------------------------------------------------------------------ */
+/* v1.3.7：首屏外图片懒挂 src——可见图优先                            */
+/* ------------------------------------------------------------------ */
+
+/**
+ * 首屏外图片不直接挂 src（v1.3.7 图片秒开）：
+ *
+ * 实测（v1.3.6，390px）：图鉴网格首屏只显示 12 张图，但浏览器原生
+ * lazy 会把视口上下约 1250px 内的图全拉起来——第一世代一屏 39 张
+ * 118–180KB 原画同时抢带宽，首屏 12 张反而要 4–8 秒才出完；使用率
+ * 榜单同理，首屏 7 行却拉了 32 张。改：首屏外 img 只留 data-lazy-src，
+ * 交给这里的 IntersectionObserver（rootMargin 200px）滚近再挂 src，
+ * 首屏图独占带宽、1 秒内出；滚下去的图进视野前 200px 才开始拉。
+ *
+ * 用法：渲染时首屏 img 照常挂 src（eager），首屏外 img 只写 data-lazy-src
+ * 不写 src；渲染完调 observeLazySrcImages(container)。重渲染前调
+ * 本函数会先断开旧观察器（旧 img 已随 innerHTML 销毁），不泄漏。
+ * 挂上 src 后 img 走同一套 onerror 回落链（属性原样保留）。
+ * 注意：用 data-lazy-src 而不用 data-src——搜索联想下拉已在用 data-src
+ * 做它自己的空闲填充（dex.ts fetchSuggestions），两者不能抢同一个属性。
+ */
+let lazySrcObserver: IntersectionObserver | null = null
+
+export function observeLazySrcImages(container: HTMLElement): void {
+  lazySrcObserver?.disconnect()
+  lazySrcObserver = null
+  const imgs = container.querySelectorAll<HTMLImageElement>('img[data-lazy-src]')
+  if (typeof IntersectionObserver === 'undefined') {
+    // 极老环境（无 IntersectionObserver）：没有观察器就直接挂 src，
+    // 退回旧行为（图全出），绝不能让图永久无 src。
+    imgs.forEach((img) => {
+      const src = img.dataset.lazySrc
+      if (src && !img.getAttribute('src')) img.src = src
+    })
+    return
+  }
+  lazySrcObserver = new IntersectionObserver(
+    (entries) => {
+      for (const entry of entries) {
+        if (!entry.isIntersecting) continue
+        const img = entry.target as HTMLImageElement
+        lazySrcObserver?.unobserve(img)
+        const src = img.dataset.lazySrc
+        if (src && !img.getAttribute('src')) img.src = src
+      }
+    },
+    { rootMargin: '200px' },
+  )
+  imgs.forEach((img) => lazySrcObserver!.observe(img))
+}
+
+/** 断开懒挂观察器（重渲染时 observeLazySrcImages 会自动先断开；这里供不需要时调用）。 */
+export function resetLazySrcObserver(): void {
+  lazySrcObserver?.disconnect()
+  lazySrcObserver = null
+}

@@ -70,6 +70,7 @@ function esc(s: string): string {
 
 import {
   installDexImgFallbacks,
+  observeLazySrcImages,
   resetDexGridRetry,
   retryDexGridPlaceholderForArtwork,
 } from '../lib/dex-images'
@@ -361,7 +362,7 @@ export function mountDex(el: HTMLElement): void {
       <div id="dexCacheStatus" class="dex-cache-status" hidden></div>
       </div>
     </section>
-    <div id="dexBody" style="margin-top:12px"></div>
+    <div class="dex-layout" id="dexLayout" style="margin-top:12px"><div id="dexBody"></div><aside id="dexDetailSide" class="dex-detail-side" hidden></aside></div>
     <div id="dexMovePane" hidden>
       <section class="card">
         <div class="dex-search-row">
@@ -421,6 +422,48 @@ export function mountDex(el: HTMLElement): void {
   `
 
   const body = el.querySelector('#dexBody') as HTMLElement
+  const dexLayout = el.querySelector('#dexLayout') as HTMLElement
+  const detailSide = el.querySelector('#dexDetailSide') as HTMLElement
+
+  /**
+   * v1.3.7 桌面端图鉴详情侧栏（F2）：只动布局结构，不动图片加载与数据逻辑。
+   * ≥1024px 且从图鉴网格 / 游戏图鉴点进来（genId/gameSlug 有值）时，
+   * 详情渲染进右侧栏、网格留在左侧；队伍/使用率/蛋群跳进来、搜索直达
+   * （无网格上下文）与手机端仍是整页详情（渲染进 #dexBody）。
+   * 详情相关的 body.querySelector 一律走 detailHost()，列表渲染
+   * （renderGenerations/renderGeneration/renderGameDex）走 hideDetailSide()。
+   */
+  function detailSideActive(): boolean {
+    // jsdom 没有 matchMedia（旧环境同理）：退回 innerWidth 判断，
+    // 与媒体查询同义（≥1024px），不是测试特判。
+    const wide =
+      typeof window.matchMedia === 'function'
+        ? window.matchMedia('(min-width: 1024px)').matches
+        : window.innerWidth >= 1024
+    return wide && (genId !== null || gameSlug !== null)
+  }
+  function detailHost(): HTMLElement {
+    return detailSideActive() ? detailSide : body
+  }
+  function showDetailSide(): void {
+    detailSide.hidden = false
+    dexLayout.classList.add('dex-has-detail')
+  }
+  /** 彻底关掉侧栏（回到列表/网格时）：清内容、去布局 class。 */
+  function hideDetailSide(): void {
+    detailSide.hidden = true
+    detailSide.innerHTML = ''
+    dexLayout.classList.remove('dex-has-detail')
+  }
+  /** 侧栏顶部的“✕ 关闭详情”：只关详情、不重渲染网格（滚动位置原地保留）。 */
+  function closeDetailSide(): void {
+    hideDetailSide()
+    detail = null
+    selectedMove = null
+    selectedAbility = null
+    hideFab()
+    invalidateDetailLoad()
+  }
   const fab = el.querySelector('#dexFab') as HTMLButtonElement
   const searchInput = el.querySelector('#dexSearch') as HTMLInputElement
   const suggestBox = el.querySelector('#dexSuggest') as HTMLElement
@@ -493,6 +536,7 @@ export function mountDex(el: HTMLElement): void {
   /* ---------------- 世代目录 ---------------- */
 
   async function renderGenerations(): Promise<void> {
+    hideDetailSide()
     detail = null
     genId = null
     gameSlug = null
@@ -617,7 +661,17 @@ export function mountDex(el: HTMLElement): void {
           .map(
             (s, i) => `
           <button type="button" class="dex-cell" data-id="${s.id}">
-            <img src="${s.sprite}" data-artwork="${s.sprite}" data-full="${s.spriteFull ?? ''}" alt="${esc(s.nameZh ?? s.nameEn)}" loading="${i < 18 ? 'eager' : 'lazy'}"${i < 18 ? ' fetchpriority="high"' : ''} decoding="async" onerror="window.__dexImgFallback(this)">
+            ${
+              // v1.3.7 可见图优先：首屏 18 张照常挂 src（eager + 高优先级），
+              // 首屏外的只留 data-lazy-src、不挂 src——浏览器原生 lazy 会把视口
+              // 上下约 1250px 内的图全拉起来（实测一屏 39 张抢带宽，首屏
+              // 12 张要 4–8 秒）；改由 IntersectionObserver 滚近 200px
+              // 再挂 src（见 dex-images.ts observeLazySrcImages），
+              // 首屏图独占带宽先出。
+              i < 18
+                ? `<img src="${s.sprite}" data-artwork="${s.sprite}" data-full="${s.spriteFull ?? ''}" alt="${esc(s.nameZh ?? s.nameEn)}" loading="eager" fetchpriority="high" decoding="async" onerror="window.__dexImgFallback(this)">`
+                : `<img data-lazy-src="${s.sprite}" data-artwork="${s.sprite}" data-full="${s.spriteFull ?? ''}" alt="${esc(s.nameZh ?? s.nameEn)}" loading="lazy" decoding="async" onerror="window.__dexImgFallback(this)">`
+            }
             <div class="dex-cell-id">No.${s.displayNo ?? s.id}</div>
             <div class="dex-cell-name">${esc(s.nameZh ?? s.nameEn)}</div>
             <div class="dex-cell-en">${esc(s.nameEn)}</div>
@@ -641,6 +695,8 @@ export function mountDex(el: HTMLElement): void {
         void openDetail(Number(btn.dataset.id), { swipeList: sorted.map((s) => s.id) })
       })
     })
+    // 首屏外图片懒挂 src（v1.3.7）：只观察本次渲染出的 data-src 图。
+    observeLazySrcImages(body)
     // 全量原画预取（v1.2.3）：后台渐进式缓存全部 1025 只原画；当前世代优先，
     // 滚到哪基本都已缓存、直接从本地出。旧的“只预热下 18 张”已并入全量引擎。
     prioritizeDexArtworkPrefetch(sorted.map((s) => s.id))
@@ -651,6 +707,7 @@ export function mountDex(el: HTMLElement): void {
   async function renderGeneration(id: number): Promise<void> {
     // 新进网格不被旧搜索词过滤（详情“← 返回这一世代”走这里）。
     clearDexQuery()
+    hideDetailSide()
     genId = id
     gameSlug = null
     detail = null
@@ -686,6 +743,7 @@ export function mountDex(el: HTMLElement): void {
   async function renderGameDex(slug: string): Promise<void> {
     // 新进网格不被旧搜索词过滤（详情“← 返回该游戏图鉴”走这里）。
     clearDexQuery()
+    hideDetailSide()
     gameSlug = slug
     genId = null
     detail = null
@@ -789,7 +847,7 @@ export function mountDex(el: HTMLElement): void {
     }`
   }
   function bindFormRow(): void {
-    body.querySelectorAll<HTMLButtonElement>('[data-form]').forEach((btn) => {
+    detailHost().querySelectorAll<HTMLButtonElement>('[data-form]').forEach((btn) => {
       btn.addEventListener('click', () => {
         formKey = btn.dataset.form ?? ''
         // 形态切换只重绘详情卡，不重置闪光开关；新形态无闪光图时自动回落普通。
@@ -798,7 +856,7 @@ export function mountDex(el: HTMLElement): void {
         renderDetail()
       })
     })
-    const shinyBtn = body.querySelector('#dexShinyBtn') as HTMLButtonElement | null
+    const shinyBtn = detailHost().querySelector('#dexShinyBtn') as HTMLButtonElement | null
     shinyBtn?.addEventListener('click', () => {
       shiny = !shiny
       renderDetail()
@@ -809,7 +867,7 @@ export function mountDex(el: HTMLElement): void {
    * 形态没变时直接跳过（单形态宝可梦第二阶段无事可做）。
    */
   function refreshFormRow(): void {
-    const row = body.querySelector('.dex-form-row')
+    const row = detailHost().querySelector('.dex-form-row')
     if (!row || !detail) return
     const keys = detail.forms.map((f) => f.key).join('|')
     if (keys === lastFormRowKeys) return
@@ -835,7 +893,7 @@ export function mountDex(el: HTMLElement): void {
    * 那三处都移到这里，因为招式按钮现在是异步填出来的。
    */
   async function renderLearnsetByType(form: DexFormData): Promise<void> {
-    const container = body.querySelector('[data-learnset]') as HTMLElement | null
+    const container = detailHost().querySelector('[data-learnset]') as HTMLElement | null
     if (!container) return
     await Promise.all([loadSeedMoveDetails(), loadChampionsLearnsets()])
     // 形态切换会重绘 body、旧容器脱离文档：只给还连着的容器填。
@@ -1020,7 +1078,8 @@ export function mountDex(el: HTMLElement): void {
         { title: '免疫', cls: 'immune', items: all.filter((x) => x.mult === 0) },
       ]
     })()
-    body.innerHTML = `
+    detailHost().innerHTML = `
+      ${detailSideActive() ? '<button type="button" class="secondary dex-side-close">✕ 关闭详情</button>' : ''}
       <div class="card dex-detail-art">
         <div class="dex-detail-top">
           ${artSrc ? `<img src="${artSrc}" data-artwork="${artSrc}" decoding="async" onerror="window.__dexDetailImgFallback(this)"${fallbackAttr} alt="${esc(detail.nameZh ?? detail.nameEn)}${form.isMega ? '（超级进化）' : ''}">` : '<div class="dex-no-art">暂无图片</div>'}
@@ -1085,9 +1144,13 @@ export function mountDex(el: HTMLElement): void {
         <div class="dex-learnset" data-learnset><div class="dex-loading">正在加载习得表…</div></div>
       </div>`
 
+    if (detailSideActive()) {
+      showDetailSide()
+      detailHost().querySelector('.dex-side-close')?.addEventListener('click', () => closeDetailSide())
+    }
     lastFormRowKeys = detail.forms.map((f) => f.key).join('|')
     bindFormRow()
-    const countEl = body.querySelector('#dexTeamsCount') as HTMLElement | null
+    const countEl = detailHost().querySelector('#dexTeamsCount') as HTMLElement | null
     const dNameZh = detail.nameZh
     const dNameEn = detail.nameEn
     if (countEl) {
@@ -1100,15 +1163,15 @@ export function mountDex(el: HTMLElement): void {
         countEl.textContent = String(n)
       })
     }
-    body.querySelector('#dexTeamsBtn')?.addEventListener('click', () => {
+    detailHost().querySelector('#dexTeamsBtn')?.addEventListener('click', () => {
       requestTeamsQuery(dNameZh ?? dNameEn)
       navigateTo('#/teams')
     })
     // 基本资料里的蛋群名：点一下跳到蛋群图鉴、展开该群。
-    body.querySelectorAll<HTMLButtonElement>('[data-egg-group]').forEach((btn) => {
+    detailHost().querySelectorAll<HTMLButtonElement>('[data-egg-group]').forEach((btn) => {
       btn.addEventListener('click', () => void openEggGroup(btn.dataset.eggGroup ?? ''))
     })
-    body.querySelectorAll<HTMLButtonElement>('[data-ability]').forEach((btn) => {
+    detailHost().querySelectorAll<HTMLButtonElement>('[data-ability]').forEach((btn) => {
       btn.addEventListener('click', () => void showAbilityDetail(btn.dataset.ability ?? ''))
     })
     // 习得表按属性分组、异步填（招式行的点击、enrichMoveRows、展开招式
@@ -1116,12 +1179,12 @@ export function mountDex(el: HTMLElement): void {
     learnsetVersion = 'champions'
     void renderLearnsetByType(form)
     // 习得表版本切换（v1.3.5）：只重绘招式区，不跳回列表；数据本地已有。
-    body.querySelectorAll<HTMLButtonElement>('[data-dex-version]').forEach((btn) => {
+    detailHost().querySelectorAll<HTMLButtonElement>('[data-dex-version]').forEach((btn) => {
       btn.addEventListener('click', () => {
         const v = btn.dataset.dexVersion as typeof learnsetVersion
         if (!v || v === learnsetVersion) return
         learnsetVersion = v
-        body
+        detailHost()
           .querySelectorAll('[data-dex-version]')
           .forEach((b) => b.classList.toggle('active', b === btn))
         const f = currentForm()
@@ -1196,15 +1259,15 @@ export function mountDex(el: HTMLElement): void {
    * 或「← 返回这一世代」悬浮按钮盖住。
    */
   async function showMoveDetail(moveEn: string, keep = false): Promise<void> {
-    const existing = body.querySelector('#dexMoveDetail') as HTMLElement | null
+    const existing = detailHost().querySelector('#dexMoveDetail') as HTMLElement | null
     if (selectedMove === moveEn && existing && !keep) {
       selectedMove = null
       existing.remove()
-      restoreRowInView(body.querySelector<HTMLButtonElement>(`[data-move="${CSS.escape(moveEn)}"]`))
+      restoreRowInView(detailHost().querySelector<HTMLButtonElement>(`[data-move="${CSS.escape(moveEn)}"]`))
       return
     }
     selectedMove = moveEn
-    const row = body.querySelector<HTMLButtonElement>(`[data-move="${CSS.escape(moveEn)}"]`)
+    const row = detailHost().querySelector<HTMLButtonElement>(`[data-move="${CSS.escape(moveEn)}"]`)
     let box = existing
     if (!box) {
       box = document.createElement('div')
@@ -1212,7 +1275,7 @@ export function mountDex(el: HTMLElement): void {
     }
     box.innerHTML = '<div class="dex-move-detail">正在加载招式详情…</div>'
     if (row) row.after(box)
-    else body.querySelector('.dex-learnset-group')?.append(box)
+    else detailHost().querySelector('.dex-learnset-group')?.append(box)
     try {
       const m = await getMoveDetail(moveEn)
       // 异步返回时用户可能已切换形态或收起：只在仍选中该招式且卡还在时写入。
@@ -1232,11 +1295,11 @@ export function mountDex(el: HTMLElement): void {
    * 特性列表跟着变，详情只恢复当前形态仍有的特性。
    */
   async function showAbilityDetail(slug: string, keep = false): Promise<void> {
-    const existing = body.querySelector('#dexAbilityDetail') as HTMLElement | null
+    const existing = detailHost().querySelector('#dexAbilityDetail') as HTMLElement | null
     if (selectedAbility === slug && existing && !keep) {
       selectedAbility = null
       existing.remove()
-      restoreRowInView(body.querySelector('#dexAbilityRow'))
+      restoreRowInView(detailHost().querySelector('#dexAbilityRow'))
       return
     }
     selectedAbility = slug
@@ -1246,7 +1309,7 @@ export function mountDex(el: HTMLElement): void {
       box.id = 'dexAbilityDetail'
     }
     box.innerHTML = '<div class="dex-move-detail">正在加载特性详情…</div>'
-    body.querySelector('#dexAbilityRow')?.after(box)
+    detailHost().querySelector('#dexAbilityRow')?.after(box)
     try {
       const a = await getAbilityDetail(slug)
       if (selectedAbility !== slug || !box.isConnected) return
@@ -1313,9 +1376,11 @@ export function mountDex(el: HTMLElement): void {
       clearUsageReturn()
       showDetailFab()
     }
-    body.innerHTML = '<div class="dex-loading">正在加载宝可梦详情（含全部形态）…</div>'
+    detailHost().innerHTML = '<div class="dex-loading">正在加载宝可梦详情（含全部形态）…</div>'
+    if (detailSideActive()) showDetailSide()
     // 新开一页：立刻回顶部，不继承网格/上次详情的滚动位置。
-    window.scrollTo(0, 0)
+    // 侧栏模式不回顶：网格留在原位，侧栏吸顶本来就在视口里。
+    if (!detailSideActive()) window.scrollTo(0, 0)
     // 形态 slug 先解析回基础物种（如 tatsugiri-stretchy → tatsugiri + 形态）。
     const target = resolveDetailTarget(String(idOrSlug))
     const preferredFormKey = opts?.formKey ?? target.formKey
@@ -1352,7 +1417,7 @@ export function mountDex(el: HTMLElement): void {
             // 首形态先出：图 + 基础信息先渲染，剩下的形态随后补。
             resetDetailState(d, true)
             renderDetail()
-            window.scrollTo(0, 0)
+            if (!detailSideActive()) window.scrollTo(0, 0)
             renderedFirst = true
           } else {
             // 全部形态到齐：只刷新形态行。
@@ -1366,7 +1431,7 @@ export function mountDex(el: HTMLElement): void {
         // 缓存命中（无渐进回调）：正常渲染一次。
         resetDetailState(detail, false)
         renderDetail()
-        window.scrollTo(0, 0)
+        if (!detailSideActive()) window.scrollTo(0, 0)
       }
       // 先渲染详情（当前形态大图立即开始加载），其它形态的图片空闲时再预取：
       // 详情打开前把全部形态的图一次性预取完，会抢占带宽、把当前大图挤到
@@ -1390,9 +1455,10 @@ export function mountDex(el: HTMLElement): void {
       }
     } catch (e) {
       if (token !== detailOpenToken) return
-      body.innerHTML = `<p class="dex-error">详情加载失败：${esc(e instanceof Error ? e.message : String(e))}</p>
+      detailHost().innerHTML = `<p class="dex-error">详情加载失败：${esc(e instanceof Error ? e.message : String(e))}</p>
         <button type="button" class="secondary" id="dexRetry">重试</button>`
-      const retry = body.querySelector('#dexRetry') as HTMLButtonElement
+      if (detailSideActive()) showDetailSide()
+      const retry = detailHost().querySelector('#dexRetry') as HTMLButtonElement
       retry.addEventListener('click', () => void openDetail(idOrSlug, opts))
     }
   }
@@ -1415,7 +1481,10 @@ export function mountDex(el: HTMLElement): void {
 
   // 详情页滑动挂在图鉴容器上：详情打开时才生效（swipeDetail 内部判断），
   // 网格页不拦截——竖滑/点按照常，横滑会冒泡到页签切换。
-  attachHorizontalSwipe(body, {
+  // v1.3.7：挂在 .dex-layout 上而不是 #dexBody——桌面端详情渲染进
+  // 右侧栏（#dexDetailSide，#dexBody 的兄弟），挂 body 上侧栏里的滑动
+  // 收不到；layout 包着网格与侧栏两边，滑动都从这里走。
+  attachHorizontalSwipe(dexLayout, {
     onSwipeLeft: () => swipeDetail(1),
     onSwipeRight: () => swipeDetail(-1),
   })
@@ -1682,6 +1751,15 @@ export function mountDex(el: HTMLElement): void {
     })
     speciesHead.hidden = mode !== 'species'
     body.hidden = mode !== 'species'
+    // 切到招式/特性/道具/精灵球/蛋群子页签：侧栏只藏不清空（内容留着），
+    // 切回宝可梦页且详情还在侧栏里时原样恢复；列表渲染函数走
+    // hideDetailSide() 彻底清掉（见 renderGenerations 等）。
+    if (mode !== 'species') {
+      detailSide.hidden = true
+      dexLayout.classList.remove('dex-has-detail')
+    } else if (detail && detailSide.innerHTML && detailSideActive()) {
+      showDetailSide()
+    }
     movePane.hidden = mode !== 'move'
     abilityPane.hidden = mode !== 'ability'
     itemPane.hidden = mode !== 'item'

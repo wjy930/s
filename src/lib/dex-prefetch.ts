@@ -18,12 +18,22 @@ import {
   acquirePrefetchSlot,
   consumeResponseBody,
   isPrefetchPaused,
+  isUrlCached,
   pollCacheFor,
+  PREFETCH_MAX_INFLIGHT_IDLE,
+  registerPrefetchAbort,
+  setPrefetchMaxInflight,
+  unregisterPrefetchAbort,
   waitForPrefetchStartGate,
 } from './prefetch-pause'
 
 const DONE_KEY = 'pca:dexArtworkDone'
-const CONCURRENCY = 4
+/**
+ * 每轮取出的批大小（v1.3.7：从 4 改到 IDLE 上限 6）。真正限制在途数的
+ * 是共享信号量（门内 2、门外 6）；批只是“一次取多少个任务去争位”，
+ * 取 6 个任务、信号量放 2 个时剩下 4 个在位上排队，不额外占网。
+ */
+const CONCURRENCY = PREFETCH_MAX_INFLIGHT_IDLE
 /** 全部完成前，每次进图鉴页最多补跑这么久后让出（避免一直占带宽）。 */
 const RUN_BUDGET_MS = 120_000
 
@@ -142,14 +152,66 @@ export function prioritizeDexArtworkPrefetch(ids: number[]): void {
   queue = [...prio, ...rest]
 }
 
-/** 查某只原画是否已在 SW 图片缓存里（直接验缓存，不靠推测）。 */
+/**
+ * 查某只原画是否已在 SW 图片缓存里（直接验缓存，不靠推测）。
+ * v1.3.7：单次快查（isUrlCached，一次 cache.match），不轮询——
+ * 批内只做快查，轮询验缓存是后台验证器 verifyArtworkLater 的事。
+ */
 async function isArtworkCached(id: number): Promise<boolean> {
-  return pollCacheFor(dexArtworkUrl(id))
+  return isUrlCached(dexArtworkUrl(id))
 }
 
 /** 每条目每轮最多验证失败重排几次（超过则本轮放弃，下次进页再试）。 */
 const MAX_VERIFY_ATTEMPTS = 3
 const verifyAttempts = new Map<number, number>()
+
+/** 标记一只原画已进缓存：记进度、报进度、通知网格占位即时恢复。 */
+function markArtworkDone(id: number): void {
+  if (doneSet.has(id)) return
+  verifyAttempts.delete(id)
+  doneSet.add(id)
+  saveDone()
+  onProgressCb?.(doneSet.size, total)
+  window.dispatchEvent(new CustomEvent('dex-artwork-cached', { detail: { id } }))
+}
+
+/* ------------------------------------------------------------------ */
+/* v1.3.7：后台验证队列——fetch 完不堵批，等 SW 的 cache.put 慢慢落    */
+/* ------------------------------------------------------------------ */
+
+/**
+ * fetch 完 + body 消费完后，SW 的 cache.put 还在异步落盘：旧泵在批内
+ * 用 pollCacheFor 等它（最长 5.5s），一批里有一张慢验证就拖住整批，
+ * 泵有效速率只剩 ~3 张/秒。改：批内只做一次快查，命中即标记；未命中
+ * 交给这里的后台验证器慢慢轮询（不占泵的批、不占信号量），命中再标记、
+ * 始终验不到才重排队（上限 3 次）。正确性不变——标记前一定验到过缓存，
+ * 只是“验”从批内同步改成批外异步。
+ */
+const pendingVerifies = new Set<number>()
+let activeVerifies = 0
+/** 同时跑的后台验证器上限（cache.match 便宜，但别一次几百个并发）。 */
+const MAX_CONCURRENT_VERIFY = 8
+
+async function verifyArtworkLater(id: number): Promise<void> {
+  if (pendingVerifies.has(id) || doneSet.has(id)) return
+  pendingVerifies.add(id)
+  while (activeVerifies >= MAX_CONCURRENT_VERIFY) {
+    await new Promise((r) => window.setTimeout(r, 100))
+  }
+  activeVerifies++
+  try {
+    if (await pollCacheFor(dexArtworkUrl(id))) {
+      markArtworkDone(id)
+      return
+    }
+    const n = (verifyAttempts.get(id) ?? 0) + 1
+    verifyAttempts.set(id, n)
+    if (n < MAX_VERIFY_ATTEMPTS) queue.push(id)
+  } finally {
+    activeVerifies--
+    pendingVerifies.delete(id)
+  }
+}
 
 async function pump(): Promise<void> {
   const startedAt = Date.now()
@@ -173,8 +235,12 @@ async function pump(): Promise<void> {
     let batchFailed = false
     await Promise.all(
       batch.map(async (id) => {
-        // 位只占到 fetch + 消费 body 为止：随后的轮询验缓存不占网，
-        // 不应卡着信号量。
+        // 位只占到 fetch + 消费 body 为止：随后的验证不占网、不卡信号量。
+        // v1.3.7：每次 fetch 带自己的 AbortController 并注册——用户一动，
+        // noteUserActivity 立刻 abort 在途预取（而不是等本批跑完），
+        // 被 abort 的不计失败、直接重排队。
+        const ctrl = new AbortController()
+        registerPrefetchAbort(ctrl)
         let fetchOk = false
         const release = await acquirePrefetchSlot()
         try {
@@ -183,6 +249,7 @@ async function pump(): Promise<void> {
             credentials: 'omit',
             // Pikalytics 同理：预取不带 Referer（见 sprite-prefetch）。
             referrerPolicy: 'no-referrer',
+            signal: ctrl.signal,
           })
           if (!res.ok) {
             batchFailed = true
@@ -194,6 +261,11 @@ async function pump(): Promise<void> {
           await consumeResponseBody(res)
           fetchOk = true
         } catch {
+          // 被用户活动 abort：不是图的错，不计失败次数，直接重排队。
+          if (ctrl.signal.aborted) {
+            queue.push(id)
+            return
+          }
           batchFailed = true
           const n = (verifyAttempts.get(id) ?? 0) + 1
           verifyAttempts.set(id, n)
@@ -201,31 +273,19 @@ async function pump(): Promise<void> {
           return
         } finally {
           release()
+          unregisterPrefetchAbort(ctrl)
         }
         if (!fetchOk) return
-        // 根因 3 修复之二：退避轮询验缓存（总跨度约 5.5s），不是固定
-        // 300ms 验一次。验不到也不丢：重新排队（上限 3 次），下次再试。
-        if (!(await isArtworkCached(id))) {
-          batchFailed = true
-          const n = (verifyAttempts.get(id) ?? 0) + 1
-          verifyAttempts.set(id, n)
-          if (n < MAX_VERIFY_ATTEMPTS) queue.push(id)
-          return
-        }
-        verifyAttempts.delete(id)
-        doneSet.add(id)
-        saveDone()
-        onProgressCb?.(doneSet.size, total)
-        window.dispatchEvent(
-          new CustomEvent('dex-artwork-cached', { detail: { id } }),
-        )
-        // 失败或未进缓存时不标记，下次续跑
+        // v1.3.7：批内只快查一次缓存（通常 SW 的 put 已落完），命中即标记；
+        // 未命中不堵批，交给后台验证器慢慢轮询、命中再标记（见 verifyArtworkLater）。
+        if (await isArtworkCached(id)) markArtworkDone(id)
+        else void verifyArtworkLater(id)
       }),
     )
     // 批间让出：固定小延迟；本批有失败/未验到时退避 1.5s 再继续，
     // 别在弱网下拿满并发去撞墙。requestIdleCallback 在无头/弱网下
     // 不可靠（v1.3.6 改掉）。
-    await new Promise((r) => window.setTimeout(r, batchFailed ? 1500 : 400))
+    await new Promise((r) => window.setTimeout(r, batchFailed ? 1500 : 100))
   }
   saveDoneNow()
   onProgressCb?.(doneSet.size, total)
@@ -273,6 +333,10 @@ export function startDexArtworkPrefetch(
         // v1.3.6 起跑门：首屏可见图先沉降 + 静默 3s，预取不跟首屏抢网。
         .then(() => waitForPrefetchStartGate())
         .then(() => {
+          // v1.3.7：门过之后（首屏图已出、用户空闲）把全站预取并发从
+          // 2 放宽到 6，泵满速跑；用户一动就 abort 在途预取 + 暂停，
+          // 所以高并发不会拖住随后出现的可见图（见 prefetch-pause）。
+          setPrefetchMaxInflight(PREFETCH_MAX_INFLIGHT_IDLE)
           onProgressCb?.(doneSet.size, total)
           return pump()
         })
