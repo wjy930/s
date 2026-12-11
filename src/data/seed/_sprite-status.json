@@ -1,12 +1,8 @@
 {
-  "generatedAt": "2026-12-11T03:57:37.622Z",
+  "generatedAt": "2026-12-11T04:07:45.648Z",
   "resolved": 351,
-  "total": 354,
-  "missing": [
-    "缠红鹤|",
-    "AbsolZ|超级进化",
-    "Tatsugiri（Stretchy Form Tatsugiri）|"
-  ],
+  "total": 351,
+  "missing": [],
   "fallbacks": 351,
   "champions": 338,
   "artworkFallbackCount": 13,
@@ -21,10 +17,10 @@
     "Maushold|",
     "Qwilfish (Hisui)|",
     "Pawmot|",
+    "Absol|超级进化Z",
     "Lucario|超级进化Z",
     "Tauros (Paldea-Blaze)|",
     "Tauros Paldea Aqua|",
-    "Absol|超级进化Z",
     "Toxtricity Low Key|",
     "Meowstic|超级进化",
     "Mr. Rime|"

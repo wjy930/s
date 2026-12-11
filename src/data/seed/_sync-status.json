@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-11T03:53:06.113Z",
+  "generatedAt": "2026-12-11T04:03:34.531Z",
   "season": "M9",
   "regulation": "M-D",
   "status": "partial",
@@ -33,9 +33,9 @@
         "9：赛制未公布（站内标注待核验），跳过",
         "8：赛制未公布（站内标注待核验），跳过",
         "7：赛制未公布（站内标注待核验），跳过",
-        "6：赛制未公布（站内标注待核验），跳过",
         "5：赛制未公布（站内标注待核验），跳过",
         "4：赛制未公布（站内标注待核验），跳过",
+        "6：赛制未公布（站内标注待核验），跳过",
         "3：赛制未公布（站内标注待核验），跳过",
         "2：赛制未公布（站内标注待核验），跳过",
         "1：赛制未公布（站内标注待核验），跳过"
@@ -93,7 +93,7 @@
     "pokefeed": null
   },
   "zhUnmapped": {
-    "count": 52,
+    "count": 50,
     "sample": [
       "Ace",
       "Aquabreak",
@@ -121,7 +121,6 @@
       "Leek",
       "Magicalflame",
       "Malic Acid",
-      "Mega AbsolZ",
       "Mega Phalanx",
       "Nectar of the Gods",
       "None",
@@ -145,8 +144,7 @@
       "Starmie Evolution Stone",
       "Surfing Tail",
       "Tail Shed",
-      "Wide Destruction",
-      "缠红鹤"
+      "Wide Destruction"
     ]
   }
 }
