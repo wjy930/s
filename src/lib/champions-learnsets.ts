@@ -97,6 +97,23 @@ export const DEFAULT_FORM_SUFFIXES: ReadonlySet<string> = new Set([
   'zero', 'two-segment', 'single-strike', 'normal', 'altered', 'land', 'incarnate',
   'solo', 'red-meteor', 'disguised', 'ice', 'full-belly', '50', 'average', 'baile',
   'midday', 'teal-mask',
+  // v1.3.9：以下形态在导出里也没有独立行，与基础物种共用一行——不加的话
+  // championsSidFor 会算出一个池子里没有的 sid，分流直接失效（图鉴只显示
+  // 未分流的“习得表（主系列）”）。核对过导出：这些后缀都没有独立行。
+  // 米立龙：'curly' 已在上面，补 'droopy' / 'stretchy'。
+  'droopy', 'stretchy',
+  // 甲贺忍蛙-羁绊与普通忍蛙共用一行。
+  'bond',
+  // 噬沙堡爷：三只/四只家庭共用一行。
+  'three', 'four',
+  // 南瓜怪人尺寸形态共用一行（'average' 已在上面）。
+  'large', 'small', 'super',
+  // 怒鹦哥羽色形态共用一行（'green-plumage' 已在上面）。
+  'blue-plumage', 'yellow-plumage', 'white-plumage',
+  // 彩粉蝶花纹形态共用一行（20 种花纹，PokeAPI 形式名即花纹名）。
+  'archipelago', 'continental', 'elegant', 'fancy', 'garden', 'high-plains',
+  'icy-snow', 'jungle', 'marine', 'meadow', 'modern', 'monsoon', 'ocean',
+  'polar', 'river', 'sandstorm', 'savanna', 'sun', 'tundra', 'poke-ball',
 ])
 
 export interface PartitionedLearnset<T extends { moveEn: string } = { moveEn: string }> {

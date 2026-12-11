@@ -75,6 +75,7 @@ import {
   retryDexGridPlaceholderForArtwork,
 } from '../lib/dex-images'
 import {
+  dexPrefetchStatusText,
   prioritizeDexArtworkPrefetch,
   startDexArtworkPrefetch,
 } from '../lib/dex-prefetch'
@@ -360,6 +361,7 @@ export function mountDex(el: HTMLElement): void {
         ${QUICK_NAMES.map((n) => `<button type="button" data-quick="${esc(n)}">${esc(n)}</button>`).join('')}
       </div>
       <div id="dexCacheStatus" class="dex-cache-status" hidden></div>
+      <div id="dexCacheDiag" class="dex-cache-status" hidden></div>
       </div>
     </section>
     <div class="dex-layout" id="dexLayout" style="margin-top:12px"><div id="dexBody"></div><aside id="dexDetailSide" class="dex-detail-side" hidden></aside></div>
@@ -879,17 +881,20 @@ export function mountDex(el: HTMLElement): void {
   /**
    * 习得表按属性分组渲染（v1.3.5，AG 反馈：和冠军一样按属性分类），
    * 再按宝冠军招式池分流：宝冠军能学的在前、学不了的在后并标注。
-   * 数据仍是 PokeAPI 主系列习得表（form.learnset），属性来自种子招式
-   * 详情表（938 招，getSeedMoveDetail），不编造；种子里查不到属性的
-   * 招式进“其他”组、排最后。分流依据 HoopaDex 冠军招式池（M-D，
-   * 种子 src/data/seed/champions-learnsets.json，见生成脚本
-   * scripts/gen-champions-learnsets.mjs）；物种不在池子里时不分流、
-   * 标题保持“习得表（主系列）”；池子里没有的招式按白皮书规则当
-   * “未知”处理，单独成组、不贴“宝冠军不可学”标签。
+   * 分流输入是全部版本组习得表的并集（form.learnsetUnion，v1.3.9）——
+   * 只取最新组会漏掉老游戏才有的招式，“宝冠军不可学”就不全。
+   * 属性来自种子招式详情表（938 招，getSeedMoveDetail），不编造；
+   * 种子里查不到属性的招式进“其他”组、排最后。分流依据 HoopaDex
+   * 冠军招式池（M-D，种子 src/data/seed/champions-learnsets.json，
+   * 见生成脚本 scripts/gen-champions-learnsets.mjs）；物种不在池子里
+   * 时不分流、标题保持“习得表（主系列）”；池子里没有的招式按白皮书
+   * 规则当“未知”处理，单独成组、不贴“宝冠军不可学”标签。
    * 分组顺序按 TYPES（冠军内部的属性顺序）；组内保持原习得顺序。
-   * 招式行保留等级前缀（升级招式）与习得方式小标签（学习器/遗传/
-   * 教授招式），分组后方式信息不丢。填完再绑点招式行的点击、补
-   * enrichMoveRows、恢复之前展开的招式详情——renderDetail 里原来
+   * 招式行做成招式图鉴样式（v1.3.9）：中文名 + 英文名、属性徽标、
+   * 物理/特殊/变化、威力、命中、PP、优先度——宝冠军没有升级学招的
+   * 概念，等级前缀（含“进化时”）与习得方式小标签都去掉，数据直接
+   * 取种子招式详情表，不再等 enrichMoveRows 逐行现网补。填完再绑
+   * 点招式行的点击、恢复之前展开的招式详情——renderDetail 里原来
    * 那三处都移到这里，因为招式按钮现在是异步填出来的。
    */
   async function renderLearnsetByType(form: DexFormData): Promise<void> {
@@ -903,15 +908,26 @@ export function mountDex(el: HTMLElement): void {
       renderLearnsetVersion(form, container)
       return
     }
-    const flat: Array<{ moveEn: string; moveZh?: string; level?: number; methodZh: string }> = []
-    for (const g of form.learnset) {
-      for (const e of g.entries) {
-        flat.push({ moveEn: e.moveEn, moveZh: e.moveZh, level: e.level, methodZh: g.methodZh })
-      }
-    }
+    // 宝冠军分流输入：全部版本组习得表的并集（老游戏才有的招式也在内）。
+    // learnsetUnion 是 v1.3.9 新字段；没有它（如旧缓存）回落到最新组。
+    const flat: Array<{ moveEn: string; moveZh?: string; level?: number; methodZh: string }> =
+      form.learnsetUnion ??
+      form.learnset.flatMap((g) => g.entries.map((e) => ({ ...e, methodZh: g.methodZh })))
     if (flat.length === 0) {
       container.innerHTML = '<p class="dex-note">该形态暂无习得表数据。</p>'
       return
+    }
+    // 宝冠军视图的招式行：招式图鉴样式（v1.3.9）。等级（含“进化时”）与
+    // 习得方式都不显示——宝冠军没有升级学招的概念；数据直接取种子招式
+    // 详情表，种子里没有的招式只显示名字、其余留“—”，不编造。
+    // 类型徽标位始终占位（没数据也留空 span），保证六列起始位置对齐。
+    const championsRowHtml = (e: (typeof flat)[number]): string => {
+      const d = getSeedMoveDetail(e.moveEn)
+      const zh = d?.zh ?? e.moveZh ?? e.moveEn
+      const en = d?.en ?? e.moveEn
+      const type = d?.type ?? ''
+      const pri = d ? (d.priority >= 0 ? `+${d.priority}` : `${d.priority}`) : '—'
+      return `<button type="button" class="dex-dex-row" data-move="${esc(e.moveEn)}"><span class="dex-dex-name">${esc(zh)}<span class="dex-dex-en">${esc(en)}</span></span><span class="dex-dex-meta"><span class="dex-dex-type">${type ? typeBadge(type) : ''}</span><span class="dex-dex-tag">${d ? moveCatZh(d.category) : ''}</span><span class="dex-dex-tag">威力 ${d?.power ?? '—'}</span><span class="dex-dex-tag">命中 ${d?.accuracy ?? '—'}</span><span class="dex-dex-tag">PP ${d?.pp ?? '—'}</span><span class="dex-dex-tag">优先度 ${pri}</span></span></button>`
     }
     // 按属性分组（与原来一致）：组内保持原习得顺序，“其他”组排最后。
     const typeOrder = new Map(TYPES.map((t, i) => [t.en, i]))
@@ -937,10 +953,7 @@ export function mountDex(el: HTMLElement): void {
             <div class="dex-move-list">
               ${groups
                 .get(type)!
-                .map(
-                  (e) =>
-                    `<button type="button" data-move="${esc(e.moveEn)}"><span class="dex-move-name">${e.level !== undefined ? `<span class="dex-move-lv">${e.level === 0 ? '进化时' : `Lv.${e.level}`}</span> ` : ''}${esc(e.moveZh ?? e.moveEn)}</span>${e.methodZh !== '升级' && e.methodZh !== '招式学习器' ? `<span class="dex-move-method">${esc(e.methodZh)}</span>` : ''}<span class="dex-move-meta" data-meta></span></button>`,
-                )
+                .map((e) => championsRowHtml(e))
                 .join('')}
             </div>
           </div>`,
@@ -2409,10 +2422,21 @@ export function mountDex(el: HTMLElement): void {
   // 优先当前世代；缓存完后任意世代的图都从本地出，断网也能看。
   // 旧的 prefetchGen1FirstScreen（只预取第一世代首屏 18 张）已并入全量引擎。
   const cacheStatusEl = el.querySelector('#dexCacheStatus') as HTMLElement | null
+  const cacheDiagEl = el.querySelector('#dexCacheDiag') as HTMLElement | null
   const updateCacheStatus = (done: number, total: number): void => {
-    if (!cacheStatusEl) return
-    cacheStatusEl.hidden = false
-    cacheStatusEl.textContent = `图鉴缓存 ${done}/${total}`
+    if (cacheStatusEl) {
+      cacheStatusEl.hidden = false
+      cacheStatusEl.textContent = `图鉴缓存 ${done}/${total}`
+    }
+    // v1.3.9 诊断行：计数不动时显示卡住的原因（离线 / 省流量 / SW 未接管 /
+    // 缓存写入失败等），只在未完成时显示；完成后隐藏，不加多余文字。
+    // 每次进度回调都刷新，启动门（SW 等待、首屏沉降）过后也会再报，
+    // 所以卡住的原因在真机上是实时可见的。
+    if (cacheDiagEl) {
+      const finished = total > 0 && done >= total
+      cacheDiagEl.hidden = finished
+      if (!finished) cacheDiagEl.textContent = dexPrefetchStatusText()
+    }
   }
   startDexArtworkPrefetch([], updateCacheStatus)
   // 某只原画缓存完后，当前页里该只的失败占位即时换回图。

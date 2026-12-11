@@ -4,9 +4,11 @@
 // Harness adapted from verify/scenario-dex-champions-split.mjs (esbuild bundle
 // of src/main.ts into JSDOM, real PokeAPI over the network for the detail).
 // Expected values computed from PokeAPI on 2026-12-11, NOT hand-guessed:
-//   轰擂金刚猩 (Rillaboom): no legends-za moves, so the learnset is the
-//   scarlet-violet set: 66 distinct moves (level-up 16 + machine 55, 5 in
-//   both groups -> 71 rows in the per-method version view). 泰山压顶 /
+//   轰擂金刚猩 (Rillaboom): v1.3.9 冠军视图改成全部版本组习得表并集
+//   （buildLearnsetUnion），不再是只取朱/紫：并集 77 招 = 朱/紫 66 招 +
+//   剑/盾独有 11 招（assurance、attract、brutal-swing、darkest-lariat、
+//   focus-energy、mega-kick、mega-punch、round、snore、superpower、work-up）。
+//   朱/紫视图仍是 66 招去重（71 行，按习得方式分开展示）。泰山压顶 /
 //   舍身冲撞 / 守住 are all machine moves in scarlet-violet.
 // Usage: node verify/scenario-v138-tm-label.mjs
 import * as esbuild from '/home/hatch/workspace/pokemon-champions-app/node_modules/esbuild/lib/main.js';
@@ -147,7 +149,7 @@ check('冠军视图：没有任何招式带“招式学习器”徽标', tmBadge
 check('冠军视图：泰山压顶在', moveNames().some((t) => t.includes('泰山压顶')));
 check('冠军视图：舍身冲撞在', moveNames().some((t) => t.includes('舍身冲撞')));
 check('冠军视图：守住在', moveNames().some((t) => t.includes('守住')));
-check('冠军视图：招式总数 66（去重后，与 PokeAPI 朱/紫去重数一致）', moveButtons().length === 66, `${moveButtons().length} buttons`);
+check('冠军视图：招式总数 77（去重后，与 PokeAPI 全部版本组并集一致）', moveButtons().length === 77, `${moveButtons().length} buttons`);
 
 /* --- 2. 切到朱 / 紫版本视图 --- */
 const svBtn = q('[data-dex-version="scarlet-violet"]');

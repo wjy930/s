@@ -15,9 +15,9 @@
 //  - favorites still work; filter/search/sort only re-render the list
 //    (toolbar + search input nodes survive a filter click);
 //  - performance timings for filter / search / show-more / view switch;
-//  - versions: APP_VERSION 1.3.8, CACHE_VERSION v1.3.8, versionCode 44,
-//    versionName 1.3.8, changelog has a 1.3.4 entry (history) and a 1.3.8 entry.
-//    2026-12-11 v1.3.8: 版本钉子从 1.3.7 升到 1.3.8（发版时 APP_VERSION /
+//  - versions: APP_VERSION 1.3.9, CACHE_VERSION v1.3.9, versionCode 45,
+//    versionName 1.3.9, changelog has a 1.3.4 entry (history) and a 1.3.9 entry.
+//    2026-12-11 v1.3.9 正式版: 版本钉子从 1.3.9-beta.3 升到 1.3.9（发版时 APP_VERSION /
 //    CACHE_VERSION / versionCode / versionName / 公告首条同步升版）；
 //    1.3.4 旧条目仍在 changelog 里，历史断言（435/436/803 行）保留。
 // Real seed data (1083 teams, incl. 188 pikalytics) is used. MOCK_PIKA=1 injects
@@ -428,12 +428,12 @@ check('show-more grows the list to 60', cards().length === 60, `${cards().length
 
 /* --- 14. versions --- */
 const config = readFileSync(`${ROOT}/src/config.ts`, 'utf8');
-check('APP_VERSION is 1.3.8', config.includes(`APP_VERSION = '1.3.8'`));
+check('APP_VERSION is 1.3.9', config.includes(`APP_VERSION = '1.3.9'`));
 const sw = readFileSync(`${ROOT}/public/sw.js`, 'utf8');
-check('CACHE_VERSION is v1.3.8', sw.includes(`CACHE_VERSION = 'v1.3.8'`));
+check('CACHE_VERSION is v1.3.9', sw.includes(`CACHE_VERSION = 'v1.3.9'`));
 const gradle = readFileSync(`${ROOT}/android/app/build.gradle`, 'utf8');
-check('versionCode 44', /versionCode 44/.test(gradle));
-check('versionName 1.3.8', gradle.includes('versionName "1.3.8"'));
+check('versionCode 45', /versionCode 45/.test(gradle));
+check('versionName 1.3.9', gradle.includes('versionName "1.3.9"'));
 const changelog = readFileSync(`${ROOT}/src/lib/changelog.ts`, 'utf8');
 check('changelog has a 1.3.4 entry', changelog.includes(`version: '1.3.4'`));
 check('changelog 1.3.4 entry mentions 搜索', /1\.3\.4[\s\S]{0,600}搜索/.test(changelog));
@@ -806,7 +806,7 @@ check('CSS has .teams-segmented--2col (2 columns)', /\.teams-segmented--2col\s*\
   const v134Notes = v134 ? [...v134[1].matchAll(/'([^']*)'/g)].map((x) => x[1]) : [];
   check('changelog 1.3.4 has exactly 2 short notes', v134Notes.length === 2 && v134Notes.every((n) => n.length <= 40), JSON.stringify(v134Notes));
   // 公告弹窗渲染：“更新公告”入口打开的是全量列表（新版在前），
-  // 首条应为 1.3.8 且只有 4 条短文案；启动时自动弹的则是单条（见 maybeShowChangelogModal）。
+  // 首条应为 1.3.9 且有 4 条短文案；启动时自动弹的则是单条（见 maybeShowChangelogModal）。
   const moreBtn = q('#moreBtn');
   click(moreBtn);
   await sleep(300);
@@ -817,8 +817,8 @@ check('CSS has .teams-segmented--2col (2 columns)', /\.teams-segmented--2col\s*\
     await sleep(300);
     const entries = qa('.changelog-entry');
     const first = entries[0];
-    check('changelog modal first entry is 1.3.8', entries.length > 0 && first.textContent.includes('1.3.8'), `${entries.length} entries`);
-    check('changelog modal 1.3.8 entry has 4 short notes', first?.querySelectorAll('li').length === 4, `${first?.querySelectorAll('li').length} notes`);
+    check('changelog modal first entry is 1.3.9', entries.length > 0 && first.textContent.includes('1.3.9'), `${entries.length} entries`);
+    check('changelog modal 1.3.9 entry has 4 short notes', first?.querySelectorAll('li').length === 4, `${first?.querySelectorAll('li').length} notes`);
   }
 }
 

@@ -997,3 +997,20 @@ a:focus-visible {
     padding: 24px;
   }
 }
+
+/* ---------- v1.3.9-beta.1 跟进：超宽屏容器再放宽 ----------
+ * 只在 ≥1920px / ≥2560px 生效，手机端与 1280/1440 不动。
+ * 1360px 的上限在 2560px 视口下左右各留 600px 空白（Mark 15:22
+ * 桌面截图就是这个状态）；1920px 档放宽到 1600px、2560px 档到
+ * 1920px，内容占 75% 以上。只改 --max-width，容器内各页布局不变。 */
+@media (min-width: 1920px) {
+  :root {
+    --max-width: 1600px;
+  }
+}
+
+@media (min-width: 2560px) {
+  :root {
+    --max-width: 1920px;
+  }
+}

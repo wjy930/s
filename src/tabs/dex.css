@@ -632,6 +632,20 @@
   }
 }
 
+/* 宝冠军视图的招式行复用招式图鉴的 .dex-dex-row：行间距由列表的 gap 管，
+   不要再留招式图鉴那份 margin-bottom: 8px（两列网格里会多出一截）。
+   另外要把 .dex-move-list button 的覆盖盖回去（padding 6px 12px / gap 8px /
+   align-items center / 圆角 12px / 背景 var(--bg)），否则行高 86px ≠
+   招式图鉴 96px、名字与数据列也不贴边——v1.3.9 要求行高与招式图鉴一致。 */
+.dex-move-list .dex-dex-row {
+  margin-bottom: 0;
+  padding: 12px;
+  gap: 6px;
+  align-items: stretch;
+  border-radius: var(--radius-card);
+  background: var(--card);
+}
+
 .dex-move-list button {
   display: flex;
   align-items: center;
@@ -655,9 +669,11 @@
 }
 
 .dex-move-name {
+  flex: 1 1 auto;
+  min-width: 0;
+  /* v1.3.9：360px 窄屏上招式名不许截断，允许换行（只剩朱/紫、剑/盾
+     两个版本视图用这行，宝冠军视图已改成招式图鉴样式）。 */
   overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .dex-move-lv {

@@ -238,22 +238,58 @@ export function speedTiers(baseSpe: number): { zero: number; full: number; scarf
   return { zero, full, scarf }
 }
 
-/** 速查表速度段（按满速分段，段内再按满速排）；只渲染有宝可梦的段。 */
-export const SPEED_TIER_BANDS: ReadonlyArray<{ min: number; label: string }> = [
-  { min: 200, label: '200+' },
-  { min: 180, label: '180–199' },
-  { min: 160, label: '160–179' },
-  { min: 140, label: '140–159' },
-  { min: 120, label: '120–139' },
-  { min: 100, label: '100–119' },
-  { min: 80, label: '80–99' },
-  { min: 0, label: '79 及以下' },
+/** Handy 原图版式速查表的每只四数（M-D，50 级；v1.3.9 按 Handy
+ * “M-D宝可梦速度线速查表”原图重做）：种族值 / 无努力（中性 + 0 点）/
+ * 满速（中性 + 32 点）/ 极速（加速性格 + 32 点）。顶部“会受特性影响
+ * 提速”一节的数是这四数里的无努力 / 满速 / 极速 ×2，“常见围巾”一节
+ * 是满速 / 极速 × 讲究围巾（scarfNeutral / scarfMax）。
+ * 全部由种族值现算（整数运算，不直接乘 1.1 / 1.5，避免浮点尾差）。
+ * 自验（雷吉艾勒奇，种族 200）：无努力 220 / 满速 252 / 极速 277；
+ * 喷火龙（种族 100）：120 / 152 / 167；
+ * 超级阿勃梭鲁 Z（种族 151）：171 / 203 / 223。 */
+export interface SpeedTierColumns {
+  /** 极速：加速性格 + 32 点。 */
+  maxPlus: number
+  /** 满速：中性性格 + 32 点。 */
+  neutral32: number
+  /** 0努力：中性性格 + 0 点。 */
+  zero: number
+  /** 减速：减速性格 + 0 点（空间队最低速）。 */
+  min: number
+  /** 围巾极速：极速 × 1.5。 */
+  scarfMax: number
+  /** 围巾满速：满速 × 1.5。 */
+  scarfNeutral: number
+}
+
+export function speedTierColumns(baseSpe: number): SpeedTierColumns {
+  const maxPlus = Math.floor(((baseSpe + 52) * 11) / 10)
+  const neutral32 = baseSpe + 52
+  const zero = baseSpe + 20
+  const min = Math.floor(((baseSpe + 20) * 9) / 10)
+  const scarfMax = Math.floor((maxPlus * 3) / 2)
+  const scarfNeutral = Math.floor((neutral32 * 3) / 2)
+  return { maxPlus, neutral32, zero, min, scarfMax, scarfNeutral }
+}
+
+/** Handy 原图的速度分档（按种族速度分档，档内按种族值从高到低排；
+ * 档名与档位词照原图：120以上极快 … 40以下极慢）。只渲染有宝可梦的档。 */
+export const SPEED_TIER_BANDS: ReadonlyArray<{ min: number; label: string; tier: string }> = [
+  { min: 120, label: '120以上', tier: '极快' },
+  { min: 110, label: '110-119', tier: '高速' },
+  { min: 100, label: '100-109', tier: '高速' },
+  { min: 90, label: '90-99', tier: '中速' },
+  { min: 80, label: '80-89', tier: '中速' },
+  { min: 70, label: '70-79', tier: '中速' },
+  { min: 60, label: '60-69', tier: '中低速' },
+  { min: 40, label: '40-59', tier: '慢速' },
+  { min: 0, label: '40以下', tier: '极慢' },
 ]
 
-/** 满速所属的速度段。 */
-export function speedTierBand(full: number): { min: number; label: string } {
+/** 种族速度所属的分档。 */
+export function speedTierBand(baseSpe: number): { min: number; label: string; tier: string } {
   return (
-    SPEED_TIER_BANDS.find((b) => full >= b.min) ??
+    SPEED_TIER_BANDS.find((b) => baseSpe >= b.min) ??
     SPEED_TIER_BANDS[SPEED_TIER_BANDS.length - 1]
   )
 }

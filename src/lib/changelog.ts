@@ -12,6 +12,15 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.3.9',
+    notes: [
+      '队伍标题改为两只宝可梦名字',
+      '速度线表照 Handy 版式，加双精灵比速',
+      '图鉴招式表补全，超进化石加回',
+      '桌面端重排，计算器四招一屏',
+    ],
+  },
+  {
     version: '1.3.8',
     notes: [
       '赛事卡片显选手名，搜词时不限规则',

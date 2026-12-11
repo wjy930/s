@@ -556,6 +556,11 @@
     "location": "Shop2000 VP"
    },
    {
+    "name": "Heatranite",
+    "effect": "A held item that allows Heatran to Mega Evolve.",
+    "location": "Shop2000 VP"
+   },
+   {
     "name": "Heracronite",
     "effect": "A held item that allows Heracross to Mega Evolve.",
     "location": "Mega Evolution Tutorial"
@@ -568,6 +573,16 @@
    {
     "name": "Kangaskhanite",
     "effect": "A held item that allows Kangaskhan to Mega Evolve.",
+    "location": "Shop2000 VP"
+   },
+   {
+    "name": "Latiasite",
+    "effect": "A held item that allows Latias to Mega Evolve into Mega Latias.",
+    "location": "Shop2000 VP"
+   },
+   {
+    "name": "Latiosite",
+    "effect": "A held item that allows Latios to Mega Evolve into Mega Latios.",
     "location": "Shop2000 VP"
    },
    {
@@ -713,6 +728,11 @@
    {
     "name": "Swampertite",
     "effect": "A held item that allows Swampert to Mega Evolve.",
+    "location": "Shop2000 VP"
+   },
+   {
+    "name": "Tatsugirinite",
+    "effect": "A held item that allows Tatsugiri to Mega Evolve into Mega Tatsugiri.",
     "location": "Shop2000 VP"
    },
    {

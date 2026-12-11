@@ -218,7 +218,7 @@ async function swFetch(handlers, url, mode = 'no-cors') {
     'https://cdn.jsdelivr.net/gh/PokeAPI/sprites@master/sprites/pokemon/other/official-artwork/25.png',
     fakeRes({ ok: true, status: 200, type: 'cors' }),
   )
-  const shell = await fakeCaches.open('pca-shell-v1.3.8') // 2026-12-11 v1.3.8：壳缓存名跟 CACHE_VERSION 走，当前壳是保留项
+  const shell = await fakeCaches.open('pca-shell-v1.3.9') // 2026-12-11 v1.3.9：壳缓存名跟 CACHE_VERSION 走，当前壳是保留项
   await shell.put('http://127.0.0.1:18111/index.html', fakeRes({ ok: true, status: 200, type: 'basic' }))
   const data = await fakeCaches.open('pca-data-v1')
   await data.put('https://pca-data.local/teams.json', fakeRes({ ok: true, status: 200, type: 'basic' }))
@@ -229,7 +229,7 @@ async function swFetch(handlers, url, mode = 'no-cors') {
   const jdKept = !!(await (
     await fakeCaches.open('pca-img-v1')
   ).match('https://cdn.jsdelivr.net/gh/PokeAPI/sprites@master/sprites/pokemon/other/official-artwork/25.png'))
-  const shellKeys = await (await fakeCaches.open('pca-shell-v1.3.8')).keys()
+  const shellKeys = await (await fakeCaches.open('pca-shell-v1.3.9')).keys()
   const dataKeys = await (await fakeCaches.open('pca-data-v1')).keys()
   check(
     'SW activate：清掉全部 Pikalytics 毒条目，好原画与壳/数据缓存保留',

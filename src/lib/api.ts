@@ -497,7 +497,7 @@ export async function getSeedSeasons(): Promise<string[]> {
   return seed?.seasons ?? []
 }
 
-function seedDetailToEntry(
+export function seedDetailToEntry(
   seed: UsageSeed,
   format: 'double' | 'single',
   slug: string,

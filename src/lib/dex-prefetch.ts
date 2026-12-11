@@ -40,6 +40,10 @@ const RUN_BUDGET_MS = 120_000
 let doneSet = new Set<number>()
 let total = 1025
 let running = false
+/** 泵是否进过本轮（区分“等待启动”和“进行中”，供诊断文案用）。 */
+let pumpStarted = false
+/** 页面直写缓存失败的累计次数（配额/异常；诊断用，见 getDexPrefetchStatus）。 */
+let putFailures = 0
 let queue: number[] = []
 let onProgressCb: ((done: number, total: number) => void) | null = null
 let saveTimer: number | null = null
@@ -91,6 +95,69 @@ export function dexPrefetchTotal(): number {
 
 export function dexPrefetchComplete(): boolean {
   return total > 0 && doneSet.size >= total
+}
+
+/* ------------------------------------------------------------------ */
+/* v1.3.9：预取状态诊断——安卓真机上“图鉴缓存 x/1025”不动时，            */
+/* 图鉴页第二行显示卡住的原因（只做诊断展示，不动计数数据本身）。        */
+/* ------------------------------------------------------------------ */
+
+export interface DexPrefetchStatus {
+  done: number
+  total: number
+  running: boolean
+  queueLength: number
+  swSupported: boolean
+  swControlled: boolean
+  online: boolean
+  saveData: boolean
+  hidden: boolean
+  paused: boolean
+  putFailures: number
+  started: boolean
+}
+
+export function getDexPrefetchStatus(): DexPrefetchStatus {
+  const conn = (
+    navigator as unknown as {
+      connection?: { saveData?: boolean }
+    }
+  ).connection
+  return {
+    done: doneSet.size,
+    total,
+    running,
+    queueLength: queue.length,
+    swSupported: 'serviceWorker' in navigator,
+    swControlled: !!navigator.serviceWorker?.controller,
+    online: navigator.onLine,
+    saveData: !!conn?.saveData,
+    hidden: document.hidden,
+    paused: isPrefetchPaused(),
+    putFailures,
+    started: pumpStarted,
+  }
+}
+
+/**
+ * 一行诊断文案（图鉴页“图鉴缓存 x/1025”下面显示）。优先级：已完成 >
+ * 离线 / 省流量 / 后台 / 操作中（启动门挡住）> 进行中（注明 SW 是否接管）
+ * > 写入失败 > 等待启动（注明 SW 是否接管）。SW 未接管不是错误——
+ * v1.3.9 起页面直写缓存兜底，预取仍能跑；文案写出来是为让真机反馈
+ * 能定位到“SW 接管”这一层，而不是只看到一个不动的数字。
+ */
+export function dexPrefetchStatusText(): string {
+  const s = getDexPrefetchStatus()
+  if (s.done >= s.total && s.total > 0) return '已完成'
+  if (!s.online) return '离线，预取暂停'
+  if (s.saveData) return '省流量模式已开，预取暂停'
+  if (s.hidden) return '页面在后台，预取暂停'
+  if (s.paused) return '操作中，预取稍后继续'
+  if (s.running)
+    return s.swControlled ? '预取进行中' : '预取进行中（SW 未接管，走页面直写缓存）'
+  if (s.putFailures > 0 && s.done === 0) return `缓存写入失败 ${s.putFailures} 次`
+  if (!s.swControlled) return '等待启动（SW 未接管，走页面直写缓存）'
+  return '等待启动'
 }
 
 function canPrefetch(): boolean {
@@ -213,7 +280,32 @@ async function verifyArtworkLater(id: number): Promise<void> {
   }
 }
 
+/**
+ * v1.3.9：页面直写缓存——预取不再只依赖 SW 拦截写缓存。
+ * 根因（安卓真机“图鉴缓存 x/1025”一直不涨）：Capacitor WebView 里 SW
+ * 可能迟迟不接管页面，预取 fetch 直连网络、响应正常，但 sw.js 的
+ * cache.put 永远走不到；页面侧验缓存永远 miss，每只重排 3 次后静默
+ * 丢弃，计数永远不涨（网格 <img> 直连仍能出图，所以只看到计数不动）。
+ * 页面自己把响应写进同一份 Cache Storage（与 SW 共享，SW 的
+ * cache-first 随后也能命中），SW 接管与否都能进缓存。SW 自己的 put
+ * 与这里双写同一 URL、同内容，无害。写失败只计数、不谎报已缓存，
+ * 交给原有的轮询验证 + 重排队兜底。
+ * 注意：必须在 consumeResponseBody 消费原响应之前 clone，否则 body
+ * 已耗尽、put 无物可写。
+ */
+async function putArtworkInCache(id: number, res: Response): Promise<boolean> {
+  try {
+    const cache = await caches.open('pca-img-v1')
+    await cache.put(dexArtworkUrl(id), res)
+    return true
+  } catch {
+    putFailures++
+    return false
+  }
+}
+
 async function pump(): Promise<void> {
+  pumpStarted = true
   const startedAt = Date.now()
   // 暂停的时间不计入运行预算：用户一直打字时预算不被悄悄吃掉。
   let pausedMs = 0
@@ -255,10 +347,14 @@ async function pump(): Promise<void> {
             batchFailed = true
             return
           }
+          // v1.3.9：先 clone 再消费 body，随后页面直写缓存（见
+          // putArtworkInCache）——不依赖 SW 拦截，SW 未接管时也能进缓存。
+          const copy = res.clone()
           // 根因 3 修复之一：把 body 消费掉。fetch 在响应头到时就 resolve，
           // 100KB 原画 body 在弱网下还要再流几秒；不读 body，SW 的
           // cache.put 要独自流完 body，固定 300ms 的验证必然系统性 miss。
           await consumeResponseBody(res)
+          await putArtworkInCache(id, copy)
           fetchOk = true
         } catch {
           // 被用户活动 abort：不是图的错，不计失败次数，直接重排队。

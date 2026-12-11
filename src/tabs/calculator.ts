@@ -14,6 +14,7 @@ import {
   pointsToOutspeed,
   pointsTotal,
   speedTierBand,
+  speedTierColumns,
   speedTiers,
   teamCoverage,
   teamOffense,
@@ -52,7 +53,7 @@ import {
 } from '../lib/pokeapi'
 import allSpeciesNamesUrl from '../data/seed/all-species-names.json?url'
 import { loadChampionsLearnsets } from '../lib/champions-learnsets'
-import { fetchUsageDetail } from '../lib/api'
+import { fetchUsageDetail, loadUsageSeed, refreshUsageDetailLive, seedDetailToEntry } from '../lib/api'
 import { POINTS_PRESETS } from '../lib/points-presets'
 import { CHAMPIONS_ITEMS, TYPE_BOOST_ITEMS } from '../lib/champions-items'
 import { bestNameTier, isLatinQuery, matchSourceTiers, type NameMatchTiers } from '../lib/search'
@@ -495,8 +496,8 @@ function itemDescFor(en: string): string {
 }
 
 /**
- * 道具下拉的选项：宝冠军可带 92 项（种子派生，不含 Mega 石）+ 无道具。
- * 已保存的老队伍里若有不在 92 项内的道具（进化奇石 / 防尘护目镜等，
+ * 道具下拉的选项：宝冠军可带 177 项（种子派生，含 Mega 石）+ 无道具。
+ * 已保存的老队伍里若有不在 177 项内的道具（进化奇石 / 防尘护目镜等，
  * 种子里 champions=false），额外保留该项，避免存档值被悄悄丢掉。
  */
 function itemOptionsFor(stateItemEn: string): Array<{ en: string; zh: string; pinyin: string; desc: string }> {
@@ -516,7 +517,7 @@ function itemOptionsFor(stateItemEn: string): Array<{ en: string; zh: string; pi
   return list
 }
 
-/** 道具是否可选进下拉框：92 项可带道具 + 老存档里遗留的手写表道具。 */
+/** 道具是否可选进下拉框：177 项可带道具 + 老存档里遗留的手写表道具。 */
 function isSelectableItem(en: string): boolean {
   return (
     en === '' ||
@@ -844,6 +845,10 @@ export function createPicker(host: HTMLElement, opts: PickerOptions): PickerHand
     body.querySelectorAll<HTMLButtonElement>('[data-form]').forEach((btn) => {
       btn.addEventListener('click', () => {
         state.formKey = btn.dataset.form ?? ''
+        // 形态切换也触发自动填（v1.3.9）：新形态按自己的使用率数据填最常见
+        // 配置，如花叶蒂切永恒之花填花叶蒂进化石；新形态没有使用率数据时
+        // （如超级进化形态）查不到就不填，当前配置原样保留。
+        speciesJustChanged = true
         // 形态切换：清除新形态习得表里没有的招式
         const nextForm = currentForm(state.detail, state.formKey)
         const legal = new Set(learnsetMoves(nextForm).map((m) => m.en))
@@ -982,6 +987,44 @@ export function createPicker(host: HTMLElement, opts: PickerOptions): PickerHand
       state.abilityEn = abilitySel.value
       emit()
     })
+    /**
+     * 查使用率详情（形态键回落到物种，v1.3.9）：
+     * 默认形态的键常带后缀（如米立龙默认形态 tatsugiri-curly），但使用率
+     * 数据里默认形态用裸 slug（tatsugiri）；只查形态键会查不到，自动填
+     * 悄悄不填、还留着上一只宝可梦的配置。先查种子（快、离线可用），
+     * 种子里都没有再走联网接口（保留 Floette 那种线上归一）。
+     * 找到返回 { entry, key }，都没找到返回 null；绝不编造。
+     */
+    async function resolvePopularEntry(
+      format: 'double' | 'single',
+    ): Promise<{ entry: UsageEntry; key: string } | null> {
+      if (!state.detail) return null
+      const primary = state.formKey || state.speciesSlug || toSlug(state.detail.nameEn)
+      const candidates = [...new Set([primary, state.speciesSlug, toSlug(state.detail.nameEn)].filter(Boolean))]
+      const seed = await loadUsageSeed()
+      if (seed) {
+        for (const cand of candidates) {
+          const key = `${format}|${cand}`
+          if (popularCache?.key === key) return { entry: popularCache.entry, key }
+          const hit = seedDetailToEntry(seed, format, cand)
+          if (hit) {
+            popularCache = { key, entry: hit }
+            void refreshUsageDetailLive('Current', format, cand)
+            return { entry: hit, key }
+          }
+        }
+      }
+      try {
+        const entry = await fetchUsageDetail('Current', format, primary)
+        if (!entry) return null
+        const key = `${format}|${primary}`
+        popularCache = { key, entry }
+        return { entry, key }
+      } catch {
+        return null
+      }
+    }
+
     // 一键填热门：只拉该宝可梦一条使用率详情（种子优先、会话缓存；
     // 同一只 + 同一赛制第二次点直接用本选择器的缓存，不再发请求）。
     // 填完只更新受影响的下拉框/输入框，不重绘整个弹层。
@@ -990,23 +1033,15 @@ export function createPicker(host: HTMLElement, opts: PickerOptions): PickerHand
 
     async function fillPopular(btn: HTMLButtonElement): Promise<void> {
       if (popularLoading || !state.detail) return
-      const slug = state.formKey || state.speciesSlug || toSlug(state.detail.nameEn)
       const format = opts.getFormat?.() ?? 'double'
-      const key = `${format}|${slug}`
-      let entry = popularCache?.key === key ? popularCache.entry : null
-      if (!entry) {
-        popularLoading = true
-        btn.disabled = true
-        btn.textContent = '正在查找…'
-        try {
-          entry = await fetchUsageDetail('Current', format, slug)
-        } catch {
-          entry = null
-        }
-        popularLoading = false
-        btn.disabled = false
-        btn.textContent = '一键填热门'
-      }
+      popularLoading = true
+      btn.disabled = true
+      btn.textContent = '正在查找…'
+      const resolved = await resolvePopularEntry(format)
+      popularLoading = false
+      btn.disabled = false
+      btn.textContent = '一键填热门'
+      const entry = resolved?.entry ?? null
       if (
         !entry ||
         (!entry.moves?.length && !entry.items?.length && !entry.pointsDist?.length)
@@ -1016,7 +1051,7 @@ export function createPicker(host: HTMLElement, opts: PickerOptions): PickerHand
         btn.textContent = '暂无热门数据'
         return
       }
-      popularCache = { key, entry }
+      // 缓存已由 resolvePopularEntry 在命中时写好。
       applyPopular(entry)
       btn.textContent = '已填好'
       window.setTimeout(() => {
@@ -1106,17 +1141,9 @@ export function createPicker(host: HTMLElement, opts: PickerOptions): PickerHand
       if (!state.detail) return
       const slug = state.formKey || state.speciesSlug || toSlug(state.detail.nameEn)
       const format = opts.getFormat?.() ?? 'double'
-      const key = `${format}|${slug}`
-      let entry = popularCache?.key === key ? popularCache.entry : null
-      if (!entry) {
-        try {
-          entry = await fetchUsageDetail('Current', format, slug)
-        } catch {
-          return
-        }
-        if (!entry) return
-        popularCache = { key, entry }
-      }
+      const resolved = await resolvePopularEntry(format)
+      const entry = resolved?.entry ?? null
+      if (!entry) return
       const currentSlug = (): string | null =>
         state.detail ? state.formKey || state.speciesSlug || toSlug(state.detail.nameEn) : null
       if (currentSlug() !== slug) return
@@ -1136,17 +1163,9 @@ export function createPicker(host: HTMLElement, opts: PickerOptions): PickerHand
       if (!state.detail) return
       const slug = state.formKey || state.speciesSlug || toSlug(state.detail.nameEn)
       const format = opts.getFormat?.() ?? 'double'
-      const key = `${format}|${slug}`
-      let entry = popularCache?.key === key ? popularCache.entry : null
-      if (!entry) {
-        try {
-          entry = await fetchUsageDetail('Current', format, slug)
-        } catch {
-          return
-        }
-        if (!entry) return
-        popularCache = { key, entry }
-      }
+      const resolved = await resolvePopularEntry(format)
+      const entry = resolved?.entry ?? null
+      if (!entry) return
       const currentSlug = (): string | null =>
         state.detail ? state.formKey || state.speciesSlug || toSlug(state.detail.nameEn) : null
       if (currentSlug() !== slug) return
@@ -1270,9 +1289,9 @@ export function createPicker(host: HTMLElement, opts: PickerOptions): PickerHand
     state.moves.forEach((m, i) => {
       updateMoveToggle(i)
     })
-    // 刚选了新宝可梦：界面已按新宝可梦画好，再自动填最常见配置
+    // 刚选了新宝可梦 / 切换了形态：界面已按新宝可梦画好，再自动填最常见配置
     // （只开 autoFillPopular / autoFillSpeed 时；用户手动改完不会被重填，
-    // 因为标记只在 selectSpecies 里立一次）。速度线只填性格 + 速度努力，
+    // 因为标记只在 selectSpecies 和形态切换里立）。速度线只填性格 + 速度努力，
     // 先把上只残留的点数清掉，别让旧值留在本只的六项里。
     if (speciesJustChanged) {
       speciesJustChanged = false
@@ -1545,12 +1564,16 @@ export async function buildCoverageHtml(
 }
 
 /* ------------------------------------------------------------------ */
-/* M-D 速度线速查表（v1.3.6）                                             */
-/* 数据：M-D 名单取 champions-learnsets.json（281 只）；种族值取 PokeAPI
- * 宝可梦条目（运行时现算三档，绝不抄参考图、绝不编造）；中文名取种子
- * all-species-names.json，形态标签与 pokeapi.ts 的 FORM_SUFFIX_ZH 同一套。
- * 超级进化：M-D 名单里没有独立的超级进化行（超级进化与基础物种共用一行），
- * 所以表里不单列超级进化形态，不另编种族值。
+/* M-D 速度线速查表（v1.3.6；v1.3.9 按 Handy 原图版式重做）              */
+/* 数据：M-D 名单取 champions-learnsets.json（281 只）+ 超级进化 85 只
+ * （见 SPEED_TIER_MEGA_KEYS）；种族值取 PokeAPI 宝可梦条目（运行时现算，
+ * 绝不抄参考图、绝不编造）；中文名取种子 all-species-names.json，形态
+ * 标签与 pokeapi.ts 的 FORM_SUFFIX_ZH 同一套。
+ * 版式照 Handy“M-D宝可梦速度线速查表”原图：按种族速度分档（120以上 …
+ * 40以下），每只一格：放大立绘 + 种族值 / 无努力 / 满速 / 极速四数（不写名字）；
+ * 顶部“会受特性影响提速的宝可梦”一节（特性 ×2 组 + 常见围巾组）照原图
+ * 名单、数值现算；黄底 = mega 前后速度种族值不变。原图是宽密表，手机上
+ * 改成每档多列网格紧凑呈现，整表几屏看完（不再是行=速度值的长表）。
  * 加载：后台并发 4（与 pokeapi.ts 同一上限），行随到随进，失败的 key 可重试。
  * ------------------------------------------------------------------ */
 
@@ -1605,8 +1628,107 @@ const SPEED_TIER_FORM_LABELS: Record<string, string> = {
   'paldea-combat-breed': '帕底亚的样子（格斗种）',
 }
 
+/** 超级进化形态的 PokeAPI slug（85 只，与 champions-items.ts 里 85 颗可带
+ * 超级进化石一一对应；2026-12-11 逐只对 PokeAPI 核实存在、种族值与 Handy
+ * 原图分档一致）。learnsets 名单里没有超级进化行，速查表单独补上，种族值
+ * 仍运行时从 PokeAPI 现拉现算。超能妙喵 / 米立龙的 mega 在 PokeAPI 按
+ * 性别 / 形态拆条目（meowstic-male-mega、tatsugiri-curly-mega 等），
+ * 进化石只有一颗，表里各取一只代表（速度种族值各形态相同）。 */
+const SPEED_TIER_MEGA_KEYS: readonly string[] = [
+  'abomasnow-mega', 'absol-mega', 'absol-mega-z', 'aerodactyl-mega',
+  'aggron-mega', 'alakazam-mega', 'altaria-mega', 'ampharos-mega',
+  'audino-mega', 'banette-mega', 'barbaracle-mega', 'baxcalibur-mega',
+  'beedrill-mega', 'blastoise-mega', 'blaziken-mega', 'camerupt-mega',
+  'chandelure-mega', 'charizard-mega-x', 'charizard-mega-y', 'chesnaught-mega',
+  'chimecho-mega', 'clefable-mega', 'crabominable-mega', 'delphox-mega',
+  'dragalge-mega', 'dragonite-mega', 'drampa-mega', 'eelektross-mega',
+  'emboar-mega', 'excadrill-mega', 'falinks-mega', 'feraligatr-mega',
+  'floette-mega', 'froslass-mega', 'gallade-mega', 'garchomp-mega',
+  'garchomp-mega-z', 'gardevoir-mega', 'gengar-mega', 'glalie-mega',
+  'glimmora-mega', 'golisopod-mega', 'golurk-mega', 'greninja-mega',
+  'gyarados-mega', 'hawlucha-mega', 'heatran-mega', 'heracross-mega',
+  'houndoom-mega', 'kangaskhan-mega', 'latias-mega', 'latios-mega',
+  'lopunny-mega', 'lucario-mega', 'lucario-mega-z', 'malamar-mega',
+  'manectric-mega', 'mawile-mega', 'medicham-mega', 'meganium-mega',
+  'meowstic-male-mega', 'metagross-mega', 'pidgeot-mega', 'pinsir-mega',
+  'pyroar-mega', 'raichu-mega-x', 'raichu-mega-y', 'sableye-mega',
+  'salamence-mega', 'sceptile-mega', 'scizor-mega', 'scolipede-mega',
+  'scovillain-mega', 'scrafty-mega', 'sharpedo-mega', 'skarmory-mega',
+  'slowbro-mega', 'staraptor-mega', 'starmie-mega', 'steelix-mega',
+  'swampert-mega', 'tatsugiri-curly-mega', 'tyranitar-mega', 'venusaur-mega',
+  'victreebel-mega',
+]
+const SPEED_TIER_MEGA_KEY_SET = new Set(SPEED_TIER_MEGA_KEYS)
+
+/** 超级进化中文名特例（其余 = 超级 + 物种中文名 + X/Y/Z 后缀）。 */
+const SPEED_TIER_MEGA_NAME_ZH: Record<string, string> = {
+  // 永恒之花花叶蒂的 mega，Handy 原图写作“超级永恒花花叶蒂”。
+  'floette-mega': '超级永恒花花叶蒂',
+}
+
+/** 顶部“会受特性影响提速的宝可梦”一节的名单与顺序（照 Handy 原图；
+ * 数值全部由种族值现算，不抄原图数字）。左组 = 特性触发后速度 ×2
+ * （轻装 / 拨沙 / 悠游自如 / 叶绿素 / 碎裂铠甲 / 指挥官等），格里四数 =
+ * 种族值 / 无努力×2 / 满速×2 / 极速×2；原图里红莲铠骑、超级巨沼怪、
+ * 吃吼霸的无努力格是空的（触发条件不是开场就有），照做留空。
+ * 注：原图摔角鹰人无努力写 138（未乘 2，与同组口径不一致），这里按
+ * ×2 现算 276，不复制原图笔误。 */
+const SPEED_TIER_BOOST_KEYS: readonly string[] = [
+  'sneasler', // 大狃拉（轻装）
+  'hawlucha', // 摔角鹰人（轻装）
+  'lycanroc', // 鬃岩狼人-白昼（拨沙）
+  'excadrill', // 龙头地鼠（拨沙）
+  'overqwil', // 万针鱼（悠游自如）
+  'venusaur', // 妙蛙花（叶绿素）
+  'basculegion', // 幽尾玄鱼（悠游自如）
+  'armarouge', // 红莲铠骑（碎裂铠甲）
+  'swampert-mega', // 超级巨沼怪（悠游自如）
+  'houndstone', // 墓扬犬（拨沙）
+  'dondozo', // 吃吼霸（指挥官 +2 速度等级）
+]
+const SPEED_TIER_BOOST_NO_ZERO = new Set(['armarouge', 'swampert-mega', 'dondozo'])
+
+/** 顶部右组“常见围巾”名单与顺序（照 Handy 原图；格里两数 =
+ * 满速×围巾 / 极速×围巾，现算）。洛托姆一家取基础形态立绘（各形态
+ * 速度种族值相同）。注：原图钢铠鸦写 205 / 225，对应种族 85，与官方
+ * 种族 67 不符，这里按官方现算 178 / 196，不复制原图数字。 */
+const SPEED_TIER_SCARF_KEYS: readonly string[] = [
+  'latios', // 拉帝欧斯
+  'garchomp', // 烈咬陆鲨
+  'staraptor', // 姆克鹰
+  'typhlosion-hisui', // 洗翠火暴兽
+  'arcanine-hisui', // 洗翠风速狗
+  'vivillon', // 彩粉蝶
+  'rotom', // 洛托姆一家
+  'corviknight', // 钢铠鸦
+  'regidrago', // 雷吉铎拉戈
+  'basculegion', // 幽尾玄鱼
+  'pelipper', // 大嘴鸥
+  'tyranitar', // 班基拉斯
+]
+
+/** 分档配色（照 Handy 原图由快到慢：蓝 → 绿 → 黄绿 → 黄 → 橙 → 红；
+ * 与 SPEED_TIER_BANDS 同序，档头底色与种族值数字色共用）。 */
+const SPEED_TIER_BAND_COLORS: readonly string[] = [
+  '#1f7ac0', // 120以上
+  '#2e9e4f', // 110-119
+  '#57ab2a', // 100-109
+  '#8fbc1f', // 90-99
+  '#b5a51c', // 80-89
+  '#c98a12', // 70-79
+  '#d2691e', // 60-69
+  '#c0392b', // 40-59
+  '#922b21', // 40以下
+]
+
+/** 顶部一节的显示名特例（其余用行本身的中文名）。 */
+const SPEED_TIER_TOP_NAME_ZH: Record<string, string> = {
+  lycanroc: '鬃岩狼人-白昼',
+  rotom: '洛托姆一家',
+}
+
 export interface SpeedTierRow {
-  /** champions-learnsets 里的 key。 */
+  /** champions-learnsets 里的 key；超级进化行是 PokeAPI mega slug。 */
   key: string
   pokemonSlug: string
   speciesSlug: string
@@ -1618,6 +1740,8 @@ export interface SpeedTierRow {
   zero: number
   full: number
   scarf: number
+  /** 是否超级进化形态（黄底判定用）。 */
+  isMega: boolean
 }
 
 interface SpeedTierLoadState {
@@ -1651,6 +1775,125 @@ function notifySpeedTierListeners(): void {
       /* 忽略 */
     }
   }
+}
+
+/* ------------------------------------------------------------------ */
+/* 速度线行数据持久化（v1.3.9）：首次加载完把 366 行存 localStorage，   */
+/* 退出重进直接恢复，不再逐只拉 PokeAPI。行数据只含每只的速度种族值、   */
+/* 立绘 id 与中英文名（zero/full/scarf 是 baseSpe 的纯函数，恢复时重算）； */
+/* 立绘图片本身仍走现有图片缓存机制，这里不存图。                       */
+/* ------------------------------------------------------------------ */
+
+/** localStorage 键（沿用 pca: 前缀，与 pca:myTeams、pca:favorites 同路）。 */
+const SPEED_TIERS_CACHE_KEY = 'pca:speedTiers:v2'
+/** 缓存对应的规则；规则一变旧缓存即失效（另有名单 keys 集合校验）。 */
+const SPEED_TIERS_CACHE_REGULATION = 'M-D'
+
+interface SpeedTierCache {
+  v: number
+  regulation: string
+  keys: string[]
+  rows: SpeedTierRow[]
+}
+
+function sameStringSet(a: readonly string[], b: readonly string[]): boolean {
+  if (a.length !== b.length) return false
+  const set = new Set(a)
+  return b.every((x) => set.has(x))
+}
+
+/** 读缓存：形状/版本/规则/行数/每行字段有一项不对就返回 null，走网络重拉。 */
+function readSpeedTierCache(): { keys: string[]; rows: SpeedTierRow[] } | null {
+  try {
+    const raw = localStorage.getItem(SPEED_TIERS_CACHE_KEY)
+    if (!raw) return null
+    const data = JSON.parse(raw) as Partial<SpeedTierCache>
+    if (data.v !== 2 || data.regulation !== SPEED_TIERS_CACHE_REGULATION) return null
+    if (!Array.isArray(data.rows) || !Array.isArray(data.keys)) return null
+    if (data.rows.length === 0 || data.rows.length !== data.keys.length) return null
+    const seen = new Set<string>()
+    const rows: SpeedTierRow[] = []
+    for (const r of data.rows as Array<Partial<SpeedTierRow>>) {
+      if (!r || typeof r.key !== 'string' || !r.key || seen.has(r.key)) return null
+      seen.add(r.key)
+      if (typeof r.pokemonSlug !== 'string' || typeof r.speciesSlug !== 'string') return null
+      if (typeof r.artworkId !== 'number' || !Number.isFinite(r.artworkId) || r.artworkId <= 0)
+        return null
+      if (typeof r.nameZh !== 'string' || !r.nameZh) return null
+      if (typeof r.nameEn !== 'string' || !r.nameEn) return null
+      if (typeof r.baseSpe !== 'number' || !Number.isFinite(r.baseSpe) || r.baseSpe < 0 || r.baseSpe > 255)
+        return null
+      if (typeof r.isMega !== 'boolean') return null
+      // zero/full/scarf 是 baseSpe 的纯函数：恢复时重算，脏数据自愈。
+      const tiers = speedTiers(r.baseSpe)
+      rows.push({
+        key: r.key,
+        pokemonSlug: r.pokemonSlug,
+        speciesSlug: r.speciesSlug,
+        artworkId: r.artworkId,
+        nameZh: r.nameZh,
+        nameEn: r.nameEn,
+        baseSpe: r.baseSpe,
+        zero: tiers.zero,
+        full: tiers.full,
+        scarf: tiers.scarf,
+        isMega: r.isMega,
+      })
+    }
+    // 缓存里的 keys 必须与 rows 的 key 集合一致，否则视为脏数据。
+    if (!sameStringSet(data.keys.filter((k) => typeof k === 'string'), [...seen])) return null
+    rows.sort(
+      (a, b) =>
+        b.full - a.full || b.zero - a.zero || a.nameZh.localeCompare(b.nameZh, 'zh-Hans-CN'),
+    )
+    return { keys: [...seen], rows }
+  } catch {
+    return null
+  }
+}
+
+/** 写缓存：只在整表加载完成（无失败行）时存；存不下/隐私模式静默失败，下次重进重拉。 */
+function saveSpeedTierCache(rows: SpeedTierRow[]): void {
+  try {
+    const payload: SpeedTierCache = {
+      v: 2,
+      regulation: SPEED_TIERS_CACHE_REGULATION,
+      keys: rows.map((r) => r.key),
+      rows,
+    }
+    localStorage.setItem(SPEED_TIERS_CACHE_KEY, JSON.stringify(payload))
+  } catch {
+    /* 存储满 / 隐私模式：静默失败，不影响主流程 */
+  }
+}
+
+/**
+ * 后台校验恢复的缓存：拿本地 learnsets 名单核对 keys 集合。
+ * 名单一致（常规情况）什么都不做；名单变了（规则/版本更新）才丢缓存、
+ * 重置状态走网络重拉。名单本身拉不到时保留已恢复的表，不折腾。
+ */
+async function validateSpeedTierCache(cachedKeys: string[]): Promise<void> {
+  const restoredRows = speedTierState.rows
+  const data = await loadChampionsLearnsets()
+  const keys = data ? [...Object.keys(data.species), ...SPEED_TIER_MEGA_KEYS] : []
+  if (keys.length === 0) return
+  if (sameStringSet(keys, cachedKeys)) return
+  // 只有内存里还是那份刚恢复的旧缓存时才重置（中间若已有新加载，guard 会拦住）。
+  if (speedTierState.rows !== restoredRows || speedTierState.status !== 'done') return
+  try {
+    localStorage.removeItem(SPEED_TIERS_CACHE_KEY)
+  } catch {
+    /* 忽略 */
+  }
+  speedTierState.rows = []
+  speedTierState.failed = []
+  speedTierState.tableBuilt = false
+  speedTierState.loaded = 0
+  speedTierState.total = 0
+  speedTierState.status = 'idle'
+  speedTierState.promise = null
+  notifySpeedTierListeners()
+  startSpeedTierLoad()
 }
 
 /** 速查表加载的并发上限（与 pokeapi.ts 同一上限 4）。 */
@@ -1721,15 +1964,22 @@ async function fetchSpeedTierRow(key: string, zhBySlug: Map<string, string>): Pr
   const baseSpe = mon.stats.find((s) => s.stat.name === 'speed')?.base_stat
   if (typeof baseSpe !== 'number') throw new Error(`no speed stat: ${slug}`)
   const speciesSlug = mon.species.name
+  const isMega = SPEED_TIER_MEGA_KEY_SET.has(key)
   const nameZhBase = zhBySlug.get(mon.name) ?? zhBySlug.get(speciesSlug) ?? zhBySlug.get(key)
   const suffix = mon.name.startsWith(`${speciesSlug}-`) ? mon.name.slice(speciesSlug.length + 1) : ''
   const label = suffix ? SPEED_TIER_FORM_LABELS[suffix] : undefined
+  // 超级进化名 = 超级 + 物种中文名 + X/Y/Z（种子里 mega slug 的中文名与
+  // 基础物种相同，要自己拼；特例见 SPEED_TIER_MEGA_NAME_ZH）。
   // 中文名缺失时用英文名兜底（不留空行）；形态标签只在有中文名且后缀有标签时加。
-  const nameZh = nameZhBase
-    ? label
-      ? `${nameZhBase}（${label}）`
-      : nameZhBase
-    : displayMoveName(mon.name)
+  const megaSuffix = /-mega-([xyz])$/.exec(mon.name)?.[1]?.toUpperCase() ?? ''
+  const nameZh = isMega
+    ? (SPEED_TIER_MEGA_NAME_ZH[key] ??
+      (nameZhBase ? `超级${nameZhBase}${megaSuffix}` : displayMoveName(mon.name)))
+    : nameZhBase
+      ? label
+        ? `${nameZhBase}（${label}）`
+        : nameZhBase
+      : displayMoveName(mon.name)
   const tiers = speedTiers(baseSpe)
   return {
     key,
@@ -1742,6 +1992,7 @@ async function fetchSpeedTierRow(key: string, zhBySlug: Map<string, string>): Pr
     zero: tiers.zero,
     full: tiers.full,
     scarf: tiers.scarf,
+    isMega,
   }
 }
 
@@ -1791,13 +2042,27 @@ async function loadSpeedTierRows(
   return { rows, failed }
 }
 
-/** 开始加载 M-D 速度线速查表（只启动一次；M-D 名单与中文名先并行拉好再逐只拉种族值）。 */
+/** 开始加载 M-D 速度线速查表（只启动一次；M-D 名单与中文名先并行拉好再逐只拉种族值）。
+ * v1.3.9：本地有缓存时同步恢复、直接显示，零网络请求；后台再拿 learnsets 名单
+ * 校验 keys，不一致才丢缓存重拉。无缓存时走原来的逐只拉取，整表完成即写缓存。 */
 function startSpeedTierLoad(): void {
   if (speedTierState.promise || speedTierState.status !== 'idle') return
+  const cached = readSpeedTierCache()
+  if (cached) {
+    speedTierState.rows = cached.rows
+    speedTierState.failed = []
+    speedTierState.total = cached.rows.length
+    speedTierState.loaded = cached.rows.length
+    speedTierState.tableBuilt = false
+    speedTierState.status = 'done'
+    notifySpeedTierListeners()
+    void validateSpeedTierCache(cached.keys)
+    return
+  }
   speedTierState.status = 'loading'
   speedTierState.promise = (async () => {
     const [data, zhBySlug] = await Promise.all([loadChampionsLearnsets(), loadSpeedTierZh()])
-    const keys = data ? Object.keys(data.species) : []
+    const keys = data ? [...Object.keys(data.species), ...SPEED_TIER_MEGA_KEYS] : []
     speedTierState.total = keys.length
     notifySpeedTierListeners()
     const { rows, failed } = await loadSpeedTierRows(keys, zhBySlug)
@@ -1809,6 +2074,9 @@ function startSpeedTierLoad(): void {
     speedTierState.failed = failed
     speedTierState.status = 'done'
     speedTierState.promise = null
+    if (failed.length === 0 && rows.length === keys.length && rows.length > 0) {
+      saveSpeedTierCache(rows)
+    }
     notifySpeedTierListeners()
   })().catch(() => {
     // 名单或中文名加载失败：不挂起，面板显示失败态（total 为 0 时渲染失败文案）。
@@ -1837,6 +2105,9 @@ function retrySpeedTierLoad(): void {
     speedTierState.failed = stillFailed
     speedTierState.status = 'done'
     speedTierState.promise = null
+    if (stillFailed.length === 0 && next.length > 0) {
+      saveSpeedTierCache(next)
+    }
     notifySpeedTierListeners()
   })().catch(() => {
     speedTierState.status = 'done'
@@ -1851,7 +2122,7 @@ function retrySpeedTierLoad(): void {
 
 export function mountCalculator(el: HTMLElement): void {
   el.innerHTML = `
-    <section class="card">
+    <section class="card calc-title-card">
       <h2>计算器</h2>
       <div class="calc-subnav" style="margin-top:12px">
         <button type="button" data-panel="damage"><img class="calc-tool-icon" src="${itemSpriteUrl('x-attack')}" alt="" loading="lazy" decoding="async" onerror="this.style.display='none'">伤害计算</button>
@@ -1869,7 +2140,7 @@ export function mountCalculator(el: HTMLElement): void {
   panelsEl.innerHTML = `
     <section class="card calc-panel" data-panel="damage"><h2>伤害计算</h2><div class="calc-versus" id="dmgSides"></div><div id="dmgOptions"></div><div id="dmgResult"></div></section>
     <section class="card calc-panel" data-panel="stats" hidden><h2>能力值</h2><div class="calc-side-card calc-side-card--solo"><div id="statsPicker"></div></div><div id="statsResult"></div></section>
-    <section class="card calc-panel" data-panel="speed" hidden><h2>速度线</h2><div class="calc-side-card calc-side-card--solo"><div id="speedPicker"></div></div><div id="speedResult"></div><div id="speedTiers"></div></section>
+    <section class="card calc-panel" data-panel="speed" hidden><h2>速度线</h2><div class="calc-side-card calc-side-card--solo"><div id="speedPicker"></div></div><div id="speedResult"></div><div id="speedCompare"></div><div id="speedTiers"></div></section>
     <section class="card calc-panel" data-panel="compare" hidden><h2>数据对比</h2><div class="calc-versus"><div class="calc-side-card"><span class="calc-side-label">宝可梦 A</span><div id="cmpA"></div></div><div class="calc-side-card"><span class="calc-side-label">宝可梦 B</span><div id="cmpB"></div></div></div><div id="cmpResult"></div></section>
     <section class="card calc-panel" data-panel="coverage" hidden><h2>打击联防盲点</h2><div class="cov-slots" id="covSlots"></div><div id="covResult"></div></section>
     <section class="calc-panel calc-panel--flat" data-panel="team" hidden><div id="teamPanelHost"><p class="calc-note">正在加载我的配队……</p></div></section>
@@ -1914,7 +2185,7 @@ export function mountCalculator(el: HTMLElement): void {
         </select>
       </div>
       <div class="calc-field"><label>其他倍率（特性 / 场地等）</label>
-        <input type="number" id="dmgOtherMult" value="1" min="0" step="0.1">
+        <span class="calc-mult-wrap"><span class="calc-mult-x" aria-hidden="true">×</span><input type="number" id="dmgOtherMult" value="1" min="0" step="0.1"></span>
         <div class="calc-mult-chips">
           ${[0.5, 1, 1.5, 2]
             .map(
@@ -1931,7 +2202,7 @@ export function mountCalculator(el: HTMLElement): void {
         <select id="dmgDefStage">${stageOptions()}</select>
       </div>
     </div>
-    <p class="calc-note" style="margin-top:6px">等级随招式物特自动对应：物理招式算攻击 / 防御，特殊招式算特攻 / 特防，不用手动换。</p>
+    <p class="calc-note" style="margin-top:4px">等级随招式物特自动对应，不用手动换。</p>
     <div class="calc-checks">
       <label><input type="checkbox" id="dmgCrit"> 会心一击（×1.5）</label>
       <label><input type="checkbox" id="dmgBurn"> 灼伤（物理招式 ×0.5）</label>
@@ -1981,14 +2252,26 @@ export function mountCalculator(el: HTMLElement): void {
     node?.addEventListener('input', () => void recomputeDamage())
     node?.addEventListener('change', () => void recomputeDamage())
   }
-  // 倍率快捷按钮：点一下直接填数重算，不用手输。
+  // 倍率快捷按钮：点一下直接填数重算，不用手输；当前倍率对应的 chip 高亮，
+  // 输入框手输后也同步高亮（视觉：倍率是一组开关，不是孤零零的空框）。
+  const multInput = dmgOptionsEl.querySelector('#dmgOtherMult') as HTMLInputElement
+  const syncMultChips = (): void => {
+    const cur = multInput.value.trim()
+    dmgOptionsEl.querySelectorAll<HTMLButtonElement>('[data-mult]').forEach((b) => {
+      b.classList.toggle('active', b.dataset.mult === cur)
+    })
+  }
+  multInput.addEventListener('input', syncMultChips)
+  multInput.addEventListener('change', syncMultChips)
   dmgOptionsEl.querySelectorAll<HTMLButtonElement>('[data-mult]').forEach((btn) => {
     btn.addEventListener('click', () => {
       const input = dmgOptionsEl.querySelector('#dmgOtherMult') as HTMLInputElement
       input.value = btn.dataset.mult ?? '1'
+      syncMultChips()
       void recomputeDamage()
     })
   })
+  syncMultChips()
 
   void getCurrentSeason().then((n) => {
     currentSeason = n
@@ -2071,18 +2354,10 @@ export function mountCalculator(el: HTMLElement): void {
     const burn = (dmgOptionsEl.querySelector('#dmgBurn') as HTMLInputElement).checked
     const atkStage = Number((dmgOptionsEl.querySelector('#dmgAtkStage') as HTMLSelectElement).value)
     const defStage = Number((dmgOptionsEl.querySelector('#dmgDefStage') as HTMLSelectElement).value)
+    // 结果卡第二行要压进一行：只留倍率数字，×1 不写（默认就是 ×1），
+    // “效果不好 / 绝佳”这类定性词省掉，倍率本身就是结论；本系只写“本系”。
     const effText = (eff: number): string =>
-      eff === 0
-        ? '无效（×0）'
-        : eff === 0.25
-          ? '效果微弱 ×0.25'
-          : eff === 0.5
-            ? '效果不好 ×0.5'
-            : eff === 1
-              ? '效果一般 ×1'
-              : eff === 2
-                ? '效果绝佳 ×2'
-                : '效果绝佳 ×4'
+      eff === 0 ? '无效' : eff === 1 ? '' : `×${eff}`
     // 确杀表述：写短，不占地方（v1.3.5 反馈修复：之前“约 3 次攻击击败”太长，
     // 在手机上被裁掉一半）。含义不变：先看 16 档随机数里能一击的占比，
     // 再看几下击败。
@@ -2137,7 +2412,7 @@ export function mountCalculator(el: HTMLElement): void {
               <span class="calc-badge ${legality.status === 'battle-verified' ? 'verified' : legality.status === 'core-listed' ? 'core' : 'unverified'}">${esc(legality.label)}</span></span>
             <span class="calc-dmg-card-num">${result.min} – ${result.max}</span>
           </div>
-          <div class="calc-dmg-card-sub">威力 ${move.power} · ${isPhysical ? '物理' : '特殊'} · ${effText(eff)}${atkForm.types.includes(move.type) ? ' · 本系 ×1.5' : ''} · 命中 ${move.accuracy ?? '—'}</div>
+          <div class="calc-dmg-card-sub">威力 ${move.power} · ${isPhysical ? '物理' : '特殊'}${effText(eff) ? ` · ${effText(eff)}` : ''}${atkForm.types.includes(move.type) ? ' · 本系' : ''} · 命中 ${move.accuracy ?? '—'}</div>
           <div class="calc-dmg-card-row">
             <span class="calc-dmg-card-pct">占 HP <b>${result.minPct}% – ${result.maxPct}%</b></span>
             <span class="calc-ko ${koGreen ? 'green' : 'gray'}">${koText(result)}</span>
@@ -2234,6 +2509,16 @@ export function mountCalculator(el: HTMLElement): void {
     onChange: renderSpeed,
   })
 
+  /** 选择器当前配置的速度（没选宝可梦时 null；与 renderSpeed 同一套公式）。 */
+  function pickerSpeed(p: PickerHandle): number | null {
+    const s = p.state
+    const form = currentForm(s.detail, s.formKey)
+    if (!s.detail || !form) return null
+    const n = NATURES.find((x) => x.en === s.natureEn)
+    const mult = n?.plus === 'spe' ? 1.1 : n?.minus === 'spe' ? 0.9 : 1
+    return calcSpeed(form.baseStats.spe, s.points.spe, mult)
+  }
+
   function renderSpeed(): void {
     const s = speedPicker.state
     const form = currentForm(s.detail, s.formKey)
@@ -2274,13 +2559,100 @@ export function mountCalculator(el: HTMLElement): void {
 
   /** 当前配置的速度（没选宝可梦时 null；与 renderSpeed 同一套公式）。 */
   function currentSpeed(): number | null {
-    const s = speedPicker.state
-    const form = currentForm(s.detail, s.formKey)
-    if (!s.detail || !form) return null
-    const n = NATURES.find((x) => x.en === s.natureEn)
-    const mult = n?.plus === 'spe' ? 1.1 : n?.minus === 'spe' ? 0.9 : 1
-    return calcSpeed(form.baseStats.spe, s.points.spe, mult)
+    return pickerSpeed(speedPicker)
   }
+
+  /* ---------------- 双精灵比速（v1.3.9） ---------------- */
+  /* 放在速查表上面：两只各一个选择器，各自默认填最常见性格 + 速度努力
+   * （可改），复用速度线同一套自动填（autoFillSpeed）与速度计算；算出
+   * 各自速度并排显示，直接标出谁更快、快多少。 */
+
+  const speedCompareEl = panelsEl.querySelector('#speedCompare') as HTMLElement
+  speedCompareEl.innerHTML = `
+    <div class="calc-speed-compare" data-speed-compare>
+      <h3 class="calc-cov-title">双精灵比速</h3>
+      <div class="calc-versus">
+        <div class="calc-side-card"><span class="calc-side-label">宝可梦 A</span><div id="spdCmpA"></div></div>
+        <div class="calc-side-card"><span class="calc-side-label">宝可梦 B</span><div id="spdCmpB"></div></div>
+      </div>
+      <div data-speed-compare-result></div>
+    </div>`
+
+  const spdCmpA = createPicker(panelsEl.querySelector('#spdCmpA') as HTMLElement, {
+    title: '比速宝可梦 A',
+    showNature: true,
+    showPoints: true,
+    showItem: false,
+    showAbility: false,
+    moveSlots: 0,
+    cellCard: true,
+    autoFillSpeed: true,
+    onChange: renderSpeedCompare,
+  })
+  const spdCmpB = createPicker(panelsEl.querySelector('#spdCmpB') as HTMLElement, {
+    title: '比速宝可梦 B',
+    showNature: true,
+    showPoints: true,
+    showItem: false,
+    showAbility: false,
+    moveSlots: 0,
+    cellCard: true,
+    autoFillSpeed: true,
+    onChange: renderSpeedCompare,
+  })
+
+  /** 双精灵比速结果：两只的速度并排显示，快的那边高亮，直接标谁更快、快多少。 */
+  function renderSpeedCompare(): void {
+    const box = speedCompareEl.querySelector('[data-speed-compare-result]') as HTMLElement | null
+    if (!box) return
+    const a = spdCmpA.state
+    const b = spdCmpB.state
+    const aForm = currentForm(a.detail, a.formKey)
+    const bForm = currentForm(b.detail, b.formKey)
+    if (!a.detail || !aForm || !b.detail || !bForm) {
+      box.innerHTML = '<p class="calc-note">各选一只宝可梦，默认填最常见性格 + 速度努力，可再改。</p>'
+      return
+    }
+    const aSpeed = pickerSpeed(spdCmpA)
+    const bSpeed = pickerSpeed(spdCmpB)
+    if (aSpeed === null || bSpeed === null) {
+      box.innerHTML = ''
+      return
+    }
+    const aNature = NATURES.find((n) => n.en === a.natureEn)
+    const bNature = NATURES.find((n) => n.en === b.natureEn)
+    const aName = a.detail.nameZh ?? a.detail.nameEn
+    const bName = b.detail.nameZh ?? b.detail.nameEn
+    const verdict =
+      aSpeed > bSpeed
+        ? `<strong>${esc(aName)} 更快</strong>，快 ${aSpeed - bSpeed} 点`
+        : bSpeed > aSpeed
+          ? `<strong>${esc(bName)} 更快</strong>，快 ${bSpeed - aSpeed} 点`
+          : `同速 ${aSpeed}，先手随机`
+    const side = (
+      name: string,
+      speed: number,
+      natureZh: string | undefined,
+      natureEn: string,
+      points: number,
+      faster: boolean,
+    ): string => `
+      <div class="calc-speed-compare-side${faster ? ' is-faster' : ''}">
+        <span class="calc-speed-compare-name">${esc(name)}</span>
+        <strong class="calc-speed-compare-num">${speed}</strong>
+        <span class="calc-speed-compare-sub">${esc(natureZh ?? natureEn)} · 速度 ${points} 点</span>
+      </div>`
+    box.innerHTML = `
+      <div class="calc-result calc-speed-compare-result">
+        <div class="calc-speed-compare-row">
+          ${side(aName, aSpeed, aNature?.zh, a.natureEn, a.points.spe, aSpeed > bSpeed)}
+          <span class="calc-speed-compare-vs">VS</span>
+          ${side(bName, bSpeed, bNature?.zh, b.natureEn, b.points.spe, bSpeed > aSpeed)}
+        </div>
+        <div class="calc-speed-compare-verdict">${verdict}</div>
+      </div>`
+  }
+  renderSpeedCompare()
 
   const speedTiersEl = panelsEl.querySelector('#speedTiers') as HTMLElement
   // 加载进度变化时重绘速查表区（行随到随进的是进度行；表格只在完成时建一次）。
@@ -2323,42 +2695,129 @@ export function mountCalculator(el: HTMLElement): void {
       return
     }
     if (!st.tableBuilt) {
-      const groups = new Map<number, SpeedTierRow[]>()
+      /* Handy 原图版式（v1.3.9 重做）：顶部“会受特性影响提速的宝可梦”
+       * 一节（特性 ×2 组 + 常见围巾组，名单照原图、数值现算），下面
+       * “双打对战中可能会登场的宝可梦”按种族速度分档（120以上 … 40以下），
+       * 每只一格：放大立绘 + 种族值 / 无努力 / 满速 / 极速四数（不写名字），档内按
+       * 种族值从高到低。超级进化单列（85 只），黄底 = mega 前后速度种族值
+       * 不变（与原图图例一致）。原图是宽密表，手机上每档改多列网格紧凑
+       * 呈现，整表几屏看完。数值全部由官方种族值现算（calc.ts 的
+       * speedTierColumns），不抄原图数字。 */
+      const byKey = new Map(st.rows.map((r) => [r.key, r]))
+      // 黄底判定：mega 行与同物种基础行比速度种族值。
+      const baseBySpecies = new Map<string, SpeedTierRow>()
       for (const r of st.rows) {
-        const band = speedTierBand(r.full)
-        const arr = groups.get(band.min) ?? []
-        arr.push(r)
-        groups.set(band.min, arr)
+        if (!r.isMega && !baseBySpecies.has(r.speciesSlug)) baseBySpecies.set(r.speciesSlug, r)
       }
-      const bandMins = [...groups.keys()].sort((a, b) => b - a)
+      const sameSpeedMega = (r: SpeedTierRow): boolean =>
+        r.isMega && baseBySpecies.get(r.speciesSlug)?.baseSpe === r.baseSpe
+      const cell = (
+        r: SpeedTierRow,
+        nums: Array<{ v: number | null; cls?: string }>,
+        title: string,
+        nameZh = r.nameZh,
+      ): string => `
+        <div class="calc-speed-cell${sameSpeedMega(r) ? ' is-same' : ''}" data-key="${esc(r.key)}" data-base="${r.baseSpe}" title="${esc(title)}">
+          <img class="calc-speed-sprite" src="${dexArtworkUrl(r.artworkId)}" alt="${esc(nameZh)}" loading="lazy" decoding="async" width="36" height="36" onerror="this.style.display='none'">
+          <span class="calc-speed-nums">${nums
+            .map((n) => `<span class="calc-speed-num${n.cls ? ` ${n.cls}` : ''}">${n.v ?? '—'}</span>`)
+            .join('')}</span>
+        </div>`
+      const handyNums = (r: SpeedTierRow) => {
+        const c = speedTierColumns(r.baseSpe)
+        return [
+          { v: r.baseSpe, cls: 'is-base' },
+          { v: c.zero },
+          { v: c.neutral32 },
+          { v: c.maxPlus, cls: 'is-max' },
+        ]
+      }
+      const handyTitle = (r: SpeedTierRow, nameZh = r.nameZh): string => {
+        const c = speedTierColumns(r.baseSpe)
+        return `${nameZh} 种族${r.baseSpe} 无努力${c.zero} 满速${c.neutral32} 极速${c.maxPlus}`
+      }
+      // 顶部一节：特性 ×2 组（四数 = 种族值 / 无努力×2 / 满速×2 / 极速×2，
+      // 原图留空的三只无努力格照做）+ 常见围巾组（两数 = 满速×围巾 / 极速×围巾）。
+      const boostCells = SPEED_TIER_BOOST_KEYS.map((k) => byKey.get(k))
+        .filter((r): r is SpeedTierRow => !!r)
+        .map((r) => {
+          const c = speedTierColumns(r.baseSpe)
+          const nameZh = SPEED_TIER_TOP_NAME_ZH[r.key] ?? r.nameZh
+          return cell(
+            r,
+            [
+              { v: r.baseSpe, cls: 'is-base' },
+              { v: SPEED_TIER_BOOST_NO_ZERO.has(r.key) ? null : c.zero * 2 },
+              { v: c.neutral32 * 2 },
+              { v: c.maxPlus * 2, cls: 'is-max' },
+            ],
+            `${nameZh} 种族${r.baseSpe} 特性提速后 无努力${c.zero * 2} 满速${c.neutral32 * 2} 极速${c.maxPlus * 2}`,
+            nameZh,
+          )
+        })
+        .join('')
+      const scarfCells = SPEED_TIER_SCARF_KEYS.map((k) => byKey.get(k))
+        .filter((r): r is SpeedTierRow => !!r)
+        .map((r) => {
+          const c = speedTierColumns(r.baseSpe)
+          const nameZh = SPEED_TIER_TOP_NAME_ZH[r.key] ?? r.nameZh
+          return cell(
+            r,
+            [
+              { v: c.scarfNeutral },
+              { v: c.scarfMax, cls: 'is-max' },
+            ],
+            `${nameZh} 种族${r.baseSpe} 围巾满速${c.scarfNeutral} 围巾极速${c.scarfMax}`,
+            nameZh,
+          )
+        })
+        .join('')
+      // 主表分档：档内按种族值降序，同值按名字。
+      const bandRows = new Map<number, SpeedTierRow[]>()
+      for (const r of st.rows) {
+        const band = speedTierBand(r.baseSpe)
+        const list = bandRows.get(band.min) ?? []
+        list.push(r)
+        bandRows.set(band.min, list)
+      }
+      const bandsHtml = SPEED_TIER_BANDS.filter((b) => (bandRows.get(b.min)?.length ?? 0) > 0)
+        .map((b, bi) => {
+          const list = (bandRows.get(b.min) ?? []).sort(
+            (a, c) =>
+              c.baseSpe - a.baseSpe || a.nameZh.localeCompare(c.nameZh, 'zh-Hans-CN'),
+          )
+          return `
+          <div class="calc-speed-band" data-speed-band="${b.label}" style="--band:${SPEED_TIER_BAND_COLORS[bi]}">
+            <div class="calc-speed-band-head"><span>${b.label}</span><span class="calc-speed-band-tier">${b.tier}</span><span class="calc-speed-band-count">${list.length} 只</span></div>
+            <div class="calc-speed-grid">${list.map((r) => cell(r, handyNums(r), handyTitle(r))).join('')}</div>
+          </div>`
+        })
+        .join('')
       speedTiersEl.innerHTML = `
         <div class="calc-speed-tiers" data-speed-tiers data-total="${st.total}" data-loaded="${st.loaded}" data-failed="${st.failed.length}">
-          <h3 class="calc-cov-title">M-D 速度线速查表</h3>
+          <h3 class="calc-cov-title">M-D 速度线速查表 · ${st.rows.length} 只</h3>
           <p class="calc-note" data-speed-tiers-mine></p>
-          <p class="calc-note">共 ${st.rows.length} 只 · 0努力 = 种族值 + 20；满速 = ⌊(种族值 + 52) × 1.1⌋（加速性格 + 32 点）；极速 = ⌊满速 × 1.5⌋（讲究围巾）。M-D 名单取 champions-learnsets，种族值取 PokeAPI，运行时算出。</p>
+          <div class="calc-speed-legend" data-speed-legend aria-label="每格四数位置：左上种族值，右上无努力，左下满速，右下极速">
+            <span class="calc-speed-legend-title">每格</span>
+            <span class="calc-speed-legend-grid" aria-hidden="true">
+              <span class="is-base">种族值</span><span>无努力</span>
+              <span>满速</span><span class="is-max">极速</span>
+            </span>
+            <span class="calc-speed-legend-note">满速 中性+32 · 极速 加速+32<br>黄底 mega 前后不变</span>
+          </div>
           ${
             st.failed.length > 0
               ? `<p class="calc-error" data-speed-tiers-failed>${st.failed.length} 只加载失败：${st.failed.map(esc).join('、')}。<button type="button" class="secondary" data-speed-tiers-retry>重试</button></p>`
               : ''
           }
-          ${bandMins
-            .map((min) => {
-              const label = SPEED_TIER_BANDS.find((b) => b.min === min)?.label ?? String(min)
-              const rows = groups.get(min) ?? []
-              return `<h4 class="calc-speed-band" data-speed-band="${min}">满速 ${label}（${rows.length} 只）</h4>
-              <div class="calc-speed-grid">
-                  ${rows
-                    .map(
-                      (r) => `<figure class="calc-speed-cell" data-key="${esc(r.key)}" data-base-spe="${r.baseSpe}" data-zero="${r.zero}" data-full="${r.full}" data-scarf="${r.scarf}">
-                        <img class="calc-speed-art" src="${dexArtworkUrl(r.artworkId)}" alt="" loading="lazy" decoding="async" width="96" height="96" onerror="this.style.display='none'">
-                        <figcaption class="calc-speed-name">${esc(r.nameZh)}</figcaption>
-                        <span class="calc-speed-nums"><span><i>0努力</i><b>${r.zero}</b></span><span><i>满速</i><b>${r.full}</b></span><span><i>极速</i><b>${r.scarf}</b></span></span>
-                      </figure>`,
-                    )
-                    .join('')}
-              </div>`
-            })
-            .join('')}
+          <div class="calc-speed-band calc-speed-band--top" style="--band:#1f7ac0">
+            <div class="calc-speed-band-head"><span>会受特性影响提速的宝可梦</span><span class="calc-speed-band-tier">后三数已 ×2</span></div>
+            <div class="calc-speed-grid">${boostCells}</div>
+            <div class="calc-speed-band-head calc-speed-band-head--sub"><span>常见围巾</span><span class="calc-speed-band-tier">左满速 · 右极速（已乘围巾）</span></div>
+            <div class="calc-speed-grid">${scarfCells}</div>
+          </div>
+          <h4 class="calc-speed-main-title">双打对战中可能会登场的宝可梦</h4>
+          ${bandsHtml}
         </div>`
       st.tableBuilt = true
       speedTiersEl
@@ -2375,12 +2834,13 @@ export function mountCalculator(el: HTMLElement): void {
     updateSpeedTiersMarker()
   }
 
-  /** 只更新“我的速度”标记：汇总行 + 所在速度段的徽标，不重建表格。 */
+  /** 只更新“我的速度”标记：汇总行 + 极速等于我的速度的格子描边，不重建表格。 */
   function updateSpeedTiersMarker(): void {
     const summary = speedTiersEl.querySelector('[data-speed-tiers-mine]')
     speedTiersEl
-      .querySelectorAll('[data-speed-tiers-band-badge]')
-      .forEach((el) => el.remove())
+      .querySelectorAll('.calc-speed-cell--mine')
+      .forEach((el) => el.classList.remove('calc-speed-cell--mine'))
+    speedTiersEl.querySelectorAll('[data-speed-mine-badge]').forEach((el) => el.remove())
     const mySpeed = currentSpeed()
     if (!summary) return
     if (mySpeed === null) {
@@ -2389,16 +2849,24 @@ export function mountCalculator(el: HTMLElement): void {
     }
     const slower = speedTierState.rows.filter((r) => r.full < mySpeed).length
     const equal = speedTierState.rows.filter((r) => r.full === mySpeed).length
-    summary.textContent = `我的速度 ${mySpeed}：${slower} 只的满速比你慢（你先出手），${equal} 只满速和你相同。`
-    const band = speedTierBand(mySpeed)
-    const bandHead = speedTiersEl.querySelector(`[data-speed-band="${band.min}"]`)
-    if (bandHead) {
-      const badge = document.createElement('span')
-      badge.className = 'calc-speed-mine'
-      badge.setAttribute('data-speed-tiers-band-badge', '')
-      badge.textContent = `▲ 我的速度 ${mySpeed} 在这段`
-      bandHead.appendChild(badge)
-    }
+    summary.textContent = `我的速度 ${mySpeed}：${slower} 只的极速比你慢（你先出手），${equal} 只极速和你相同。`
+    const badge = document.createElement('span')
+    badge.className = 'calc-speed-mine'
+    badge.setAttribute('data-speed-mine-badge', '')
+    badge.textContent = '▲ 我的速度'
+    summary.appendChild(badge)
+    // 主表格里极速（第四数）等于我的速度的描边标出；顶部一节是 ×2 / 围巾
+    // 后的数，不参与标记。
+    const mineKeys = new Set(
+      speedTierState.rows.filter((r) => r.full === mySpeed).map((r) => r.key),
+    )
+    speedTiersEl
+      .querySelectorAll<HTMLElement>('.calc-speed-band:not(.calc-speed-band--top) .calc-speed-cell')
+      .forEach((el) => {
+        if (el.dataset.key && mineKeys.has(el.dataset.key)) {
+          el.classList.add('calc-speed-cell--mine')
+        }
+      })
   }
 
   /* ---------------- 数据对比 ---------------- */

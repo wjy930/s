@@ -840,6 +840,11 @@ export interface DexFormData {
   /** 该形态的习得表（主系列；调用方必须标注来源）。 */
   learnset: LearnsetGroup[]
   /**
+   * 全部版本组习得表的并集（v1.3.9：宝冠军分流的输入；见 buildLearnsetUnion）。
+   * 只取最新组会漏掉老游戏才有的招式，分流后“宝冠军不可学”就不全。
+   */
+  learnsetUnion: LearnsetUnionEntry[]
+  /**
    * 按版本组分的习得表（v1.3.5：图鉴招式区版本切换用；目前只建朱/紫与
    * 剑/盾两组）。数据与 learnset 同源（PokeAPI version_group_details），
    * 不多发请求；某组为空表示该宝可梦在该版本里没有习得表。
@@ -932,6 +937,8 @@ const METHOD_ZH: Record<string, string> = {
   'light-ball-egg': '蛋招式',
   'stadium-surfing-pikachu': '特殊',
   'unique': '特殊',
+  // PokeAPI 新增的 champions 版本组里的习得方式（宝冠军里通过训练学招式）。
+  train: '训练',
 }
 
 /** 版本组由新到旧；取宝可梦出现过的最新一组作为“最新登场作品”。 */
@@ -1105,6 +1112,43 @@ function buildLearnset(
     }
   }
   return { groups: buildLearnsetForGroup(moves, bestGroup), versionGroupZh: VERSION_GROUP_ZH[bestGroup] ?? bestGroup }
+}
+
+/** 全部版本组习得表并集里的一条（与 dex.ts 里宝冠军视图 flat 的元素同形）。 */
+export interface LearnsetUnionEntry {
+  moveEn: string
+  moveZh?: string
+  level?: number
+  methodZh: string
+}
+
+/**
+ * 全部版本组习得表的并集（v1.3.9：宝冠军分流的输入）。
+ * 只取最新版本组会漏招：老游戏能学、新游戏学不了的招式根本进不了表，
+ * “宝冠军不可学”就不全（伽勒尔泥巴鱼的捕兽夹只在剑/盾升级表里，
+ * 最新组传说 Z-A 里没有）。并集按组由新到旧覆盖，同一招式只留一条，
+ * 等级/方式取最新出现的那组；VERSION_GROUP_ORDER 里没有的组（如
+ * PokeAPI 新增的 champions 组）视为最新，排在最前。
+ */
+export function buildLearnsetUnion(moves: ApiPokemon['moves']): LearnsetUnionEntry[] {
+  const orderIdx = (g: string): number => {
+    const i = VERSION_GROUP_ORDER.indexOf(g)
+    return i === -1 ? -1 : i
+  }
+  const groups = [...new Set(moves.flatMap((m) => m.version_group_details.map((d) => d.version_group.name)))].sort(
+    (a, b) => orderIdx(a) - orderIdx(b),
+  )
+  const byMove = new Map<string, LearnsetUnionEntry>()
+  for (const g of groups) {
+    for (const grp of buildLearnsetForGroup(moves, g)) {
+      for (const e of grp.entries) {
+        if (!byMove.has(e.moveEn)) {
+          byMove.set(e.moveEn, { moveEn: e.moveEn, moveZh: e.moveZh, level: e.level, methodZh: grp.methodZh })
+        }
+      }
+    }
+  }
+  return [...byMove.values()]
 }
 
 /** PokeAPI 招式 slug 转展示英文名（wood-hammer → Wood Hammer 近似；详情以 move 接口为准）。
@@ -1648,8 +1692,9 @@ function notifyDetailProgress(key: string, d: DexDetail, complete: boolean): voi
 /* 二次打开（跨会话）零请求直接渲染。宝可梦本体约 350KB 不适合进磁盘，   */
 /* 建好的详情只有约 10–15KB。24h TTL，总量约 2MB、按时间淘汰最旧的。     */
 /* v2：详情结构加了 learnsetByGroup（v1.3.5 招式区版本切换），旧缓存直接作废。 */
+/* v3：详情结构加了 learnsetUnion（v1.3.9 宝冠军分流改全部版本组并集），旧缓存直接作废。 */
 /* ------------------------------------------------------------------ */
-const DETAIL_DISK_KEY = 'pca:dex-detail-cache:v2'
+const DETAIL_DISK_KEY = 'pca:dex-detail-cache:v3'
 const DETAIL_DISK_BUDGET_BYTES = 2 * 1024 * 1024
 
 interface DetailDiskEntry {
@@ -1806,6 +1851,8 @@ async function buildVarietyForms(mon: ApiPokemon, species: ApiSpecies): Promise<
   const shinySpritePixel = toJsDelivr(mon.sprites.front_shiny ?? '')
   const hasShiny = Boolean(oa?.front_shiny ?? mon.sprites.front_shiny)
   const { groups, versionGroupZh } = buildLearnset(mon.moves)
+  // 宝冠军分流输入（v1.3.9）：全部版本组习得表的并集。
+  const learnsetUnion = buildLearnsetUnion(mon.moves)
   // 图鉴招式区版本切换用（v1.3.5）：朱/紫、剑/盾各一份，同源数据、不多发请求。
   const learnsetByGroup: Record<string, LearnsetGroup[]> = {
     'scarlet-violet': buildLearnsetForGroup(mon.moves, 'scarlet-violet'),
@@ -1827,6 +1874,7 @@ async function buildVarietyForms(mon: ApiPokemon, species: ApiSpecies): Promise<
     shinySpritePixel,
     hasShiny,
     learnset: groups,
+    learnsetUnion,
     learnsetByGroup,
     versionGroupZh,
     baseExperience: typeof mon.base_experience === 'number' ? mon.base_experience : null,

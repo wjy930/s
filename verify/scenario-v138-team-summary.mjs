@@ -1,7 +1,8 @@
-// jsdom verification for the v1.3.8 team-summary card titles (dev tool, not shipped).
-// 主列表 / 赛事卡片标题从六只队员名改成配队总结“{类型}队 · 围绕{核心名}”
-// （空间 > 天气 > 顺风；定不出回落原来的六只名标题）；六只名仍在队员行里。
-// 总结词进搜索词库，搜“雨天”能命中雨天队。
+// jsdom verification for the v1.3.9 two-name card titles (dev tool, not shipped).
+// 主列表 / 赛事卡片标题从 v1.3.8 的配队总结“{类型}队 · 围绕{核心名}”改成
+// 只写两只宝可梦“{发动机} + {受益打手}队”（空间 > 天气 > 顺风，v1.3.9 扩宽到
+// 场地 / 屏障+强化 / 天气招式受益；定不出核心用前两只队员兜底，不再回落六只名）；
+// 六只名仍在队员行里。总结词仍进搜索词库，搜“雨天”能命中雨天队。
 // Harness adapted from verify/scenario-v138-tm-label.mjs (esbuild bundle of
 // src/main.ts into JSDOM; local server serves seed JSON; do NOT use the 8931
 // vite + drive setup — another drive is running there).
@@ -12,6 +13,7 @@
 //   顺风：metapulse-heatran-... 暴飞龙顺风
 //   沙暴：pokefeed-arenas 班基拉斯扬沙 + 龙头地鼠拨沙
 //   回落：metapulse-basculegion-floette-eternal-... 无天气/空间/顺风证据
+//     → v1.3.9 前两只兜底：轰擂金刚猩 + 幽尾玄鱼队
 // Usage: node verify/scenario-v138-team-summary.mjs
 import * as esbuild from '/home/hatch/workspace/pokemon-champions-app/node_modules/esbuild/lib/main.js';
 
@@ -131,11 +133,12 @@ for (let i = 0; i < 3; i++) {
 }
 
 const EXPECTED = [
-  ['metapulse-archaludon-basculegion-f-golisopod-pelipper-raichu-sneasler', '雨天队 · 围绕大嘴鸥'],
-  ['metapulse-camerupt-farigiraf-incineroar-primarina-raichu-rillaboom', '空间队 · 围绕奇麒麟'],
-  ['metapulse-heatran-primarina-raichu-rillaboom-salamence-sneasler', '顺风队 · 围绕暴飞龙'],
-  ['pokefeed-arenas', '沙暴队 · 围绕班基拉斯'],
-  ['metapulse-basculegion-floette-eternal-incineroar-raichu-regirock-rillaboom', '轰擂金刚猩、幽尾玄鱼、炽焰咆哮虎、雷丘、花叶蒂、雷吉洛克'],
+  // 2026-12-11 v1.3.9：总结标题改成只写两只宝可梦名（item 1），期望值同步改。
+  ['metapulse-archaludon-basculegion-f-golisopod-pelipper-raichu-sneasler', '大嘴鸥 + 幽尾玄鱼队'],
+  ['metapulse-camerupt-farigiraf-incineroar-primarina-raichu-rillaboom', '奇麒麟 + 炽焰咆哮虎队'],
+  ['metapulse-heatran-primarina-raichu-rillaboom-salamence-sneasler', '超级暴飞龙 + 超级雷丘队'],
+  ['pokefeed-arenas', '超级班基拉斯 + 龙头地鼠队'],
+  ['metapulse-basculegion-floette-eternal-incineroar-raichu-regirock-rillaboom', '轰擂金刚猩 + 幽尾玄鱼队'],
 ];
 for (const [id, title] of EXPECTED) {
   check(`标题精确匹配 ${title}`, cardTitle(id) === title, `got=${JSON.stringify(cardTitle(id))}`);
@@ -158,7 +161,7 @@ await typeSearch('雨天');
 check('搜“雨天”命中雨天队', !!q('[data-team-id="metapulse-archaludon-basculegion-f-golisopod-pelipper-raichu-sneasler"]'), `${qa('.team-card').length} cards`);
 check('搜“雨天”命中不止一支雨天队', qa('.team-card').length > 1, `${qa('.team-card').length} cards`);
 await typeSearch('雷吉洛克');
-check('搜队员名“雷吉洛克”仍命中回落队', !!q('[data-team-id="metapulse-basculegion-floette-eternal-incineroar-raichu-regirock-rillaboom"]'), `${qa('.team-card').length} cards`);
+check('搜队员名“雷吉洛克”仍命中兜底队', !!q('[data-team-id="metapulse-basculegion-floette-eternal-incineroar-raichu-regirock-rillaboom"]'), `${qa('.team-card').length} cards`);
 await typeSearch('');
 await waitFor(() => qa('.team-card').length > 0, 15000, 200);
 

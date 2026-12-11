@@ -16,7 +16,7 @@ import {
 } from '../lib/premium'
 import { bestNameTier } from '../lib/search'
 import { bindComposingSearch } from '../lib/composition'
-import { displayTitle } from '../lib/title'
+import { displayTitle, hasLeftoverEnglish, localizeTitle } from '../lib/title'
 import { getFavorites, toggleFavorite } from '../lib/store'
 import { getCopyCounts, getPendingCopyCount, logRentalCodeCopy } from '../lib/cloudbase'
 import { consumeTeamsQuery, consumeTeamsReturn, requestDexJump } from '../lib/nav-handoff'
@@ -280,6 +280,8 @@ interface WeatherKind {
   abilities: string[]
   moves: string[]
   beneficiaries: string[]
+  /** 该天气下直接受益的招式（如雨天打雷/暴风必中、晴天日光束免蓄力、雪天暴风雪必中）。 */
+  beneficiaryMoves: string[]
 }
 
 const WEATHER_KINDS: WeatherKind[] = [
@@ -288,29 +290,77 @@ const WEATHER_KINDS: WeatherKind[] = [
     abilities: ['Drizzle', '降雨'],
     moves: ['Rain Dance', '求雨'],
     beneficiaries: ['Swift Swim', '悠游自如', 'Rain Dish', '雨盘', 'Dry Skin', '干燥皮肤', 'Hydration', '湿润之躯', 'Storm Drain', '引水'],
+    beneficiaryMoves: ['Thunder', '打雷', 'Hurricane', '暴风'],
   },
   {
     kind: '晴天',
     abilities: ['Drought', '干旱'],
     moves: ['Sunny Day', '大晴天'],
     beneficiaries: ['Chlorophyll', '叶绿素', 'Solar Power', '太阳之力', 'Flower Gift', '花之礼'],
+    beneficiaryMoves: ['Solar Beam', '日光束', 'Weather Ball', '气象球'],
   },
   {
     kind: '沙暴',
     abilities: ['Sand Stream', '扬沙'],
     moves: ['Sandstorm', '沙暴'],
     beneficiaries: ['Sand Rush', '拨沙', 'Sand Veil', '沙隐', 'Sand Force', '沙之力'],
+    beneficiaryMoves: [],
   },
   {
     kind: '雪天',
     abilities: ['Snow Warning', '降雪'],
     moves: ['Snowscape', '雪景', 'Hail', '冰雹'],
     beneficiaries: ['Slush Rush', '拨雪', 'Snow Cloak', '雪隐'],
+    beneficiaryMoves: ['Blizzard', '暴风雪'],
   },
 ]
 
+/** 场地：开场地者（特性 / 招式）+ 吃场地加成的打手（场地强化招式）。 */
+interface TerrainKind {
+  kind: string
+  abilities: string[]
+  moves: string[]
+  beneficiaryMoves: string[]
+}
+
+const TERRAIN_KINDS: TerrainKind[] = [
+  {
+    kind: '青草场地',
+    abilities: ['Grassy Surge', '青草制造者'],
+    moves: ['Grassy Terrain', '青草场地'],
+    beneficiaryMoves: ['Grassy Glide', '青草滑梯', 'Wood Hammer', '木槌', 'Leaf Blade', '叶刃', 'Power Whip', '强力鞭打', 'Seed Bomb', '种子炸弹', 'Energy Ball', '能量球', 'Leaf Storm', '飞叶风暴', 'Giga Drain', '超级吸取', 'Horn Leech', '木角', 'Solar Blade', '日光刃'],
+  },
+  {
+    kind: '电气场地',
+    abilities: ['Electric Surge', '电气制造者'],
+    moves: ['Electric Terrain', '电气场地'],
+    beneficiaryMoves: ['Rising Voltage', '上升电压', 'Thunderbolt', '十万伏特', 'Volt Switch', '伏特替换', 'Electroweb', '电网', 'Thunder', '打雷'],
+  },
+  {
+    kind: '精神场地',
+    abilities: ['Psychic Surge', '精神制造者'],
+    moves: ['Psychic Terrain', '精神场地'],
+    beneficiaryMoves: ['Expanding Force', '广域战力', 'Psychic', '精神强念', 'Psyshock', '精神冲击'],
+  },
+  {
+    kind: '薄雾场地',
+    abilities: ['Misty Surge', '薄雾制造者'],
+    moves: ['Misty Terrain', '薄雾场地'],
+    beneficiaryMoves: ['Misty Explosion', '薄雾炸裂'],
+  },
+]
+
+/** 屏障手招式：极光幕 / 光墙 / 反射壁。 */
+const SCREEN_MOVES = ['Aurora Veil', '极光幕', 'Light Screen', '光墙', 'Reflect', '反射壁']
+
+/** 强化招式：屏障掩护下站场强化的打手。 */
+const SETUP_MOVES = ['Swords Dance', '剑舞', 'Dragon Dance', '龙之舞', 'Calm Mind', '冥想', 'Nasty Plot', '诡计', 'Quiver Dance', '蝶舞', 'Shell Smash', '破壳', 'Bulk Up', '健美', 'Agility', '高速移动', 'Iron Defense', '铁壁', 'Cosmic Power', '宇宙力量', 'Coil', '盘蜷', 'Curse', '诅咒']
+
 /** 降速性格：空间队要求至少一只队员是以下性格。 */
 const SLOW_NATURES = ['Brave', '勇敢', 'Quiet', '冷静', 'Relaxed', '悠闲', 'Sassy', '慎重']
+
+/** 加速性格：顺风队受益打手的性格。 */
+const FAST_NATURES = ['Timid', '胆小', 'Jolly', '开朗', 'Hasty', '急躁', 'Naive', '天真']
 
 function fieldHas(value: string | string[] | undefined, candidates: string[]): boolean {
   if (!value) return false
@@ -320,6 +370,12 @@ function fieldHas(value: string | string[] | undefined, candidates: string[]): b
 function weatherKindOf(m: TeamMember): WeatherKind | undefined {
   return WEATHER_KINDS.find(
     (w) => fieldHas(m.abilityZh, w.abilities) || fieldHas(m.abilityEn, w.abilities) || fieldHas(m.movesZh, w.moves) || fieldHas(m.movesEn, w.moves),
+  )
+}
+
+function terrainKindOf(m: TeamMember): TerrainKind | undefined {
+  return TERRAIN_KINDS.find(
+    (t) => fieldHas(m.abilityZh, t.abilities) || fieldHas(m.abilityEn, t.abilities) || fieldHas(m.movesZh, t.moves) || fieldHas(m.movesEn, t.moves),
   )
 }
 
@@ -356,9 +412,104 @@ export function teamSummary(team: Team): string | null {
   return null
 }
 
-/** 卡片标题：有配队总结用总结，定不出回落原来的六只名标题。 */
+/** 卡片标题（v1.3.9）：来源标题已是干净中文两只名时原样显示；
+ * 否则用两只核心名（发动机 + 受益打手）；定不出核心时用队伍前两只
+ * 队员兜底，不再回落六只名标题（v1.3.9 修复：#17 内测反馈）。 */
 export function teamSummaryTitle(team: Team): string {
-  return teamSummary(team) ?? displayTitle(team.title, team.members)
+  const loc = localizeTitle(team.title)
+  if (!hasLeftoverEnglish(loc) && CLEAN_TWO_NAME_TITLE_RE.test(loc)) return loc
+  return teamTwoNameTitle(team) ?? displayTitle(team.title, team.members)
+}
+
+/** 来源标题本身就是干净中文两只名（“千针鱼 + 肯泰罗队”）时原样保留。 */
+const CLEAN_TWO_NAME_TITLE_RE = /^\S+ \+ \S+队$|^\S+＋\S+队$/
+
+/** 核心队员名：沿用 memberTitle 的“超级”前缀规则。 */
+function coreMemberName(m: TeamMember): string {
+  const base = (m.speciesZh ?? m.speciesEn ?? '').trim()
+  return base ? `${m.isMega ? '超级' : ''}${base}` : ''
+}
+
+/**
+ * 两只核心（v1.3.9）：[体系发动机，主要受益打手]，检测复用 teamSummary
+ * 的优先级与逻辑（空间 > 天气 > 顺风），受益打手排除发动机本身。
+ * 某类配不出对子时继续试下一类（与 teamSummary 的贯通逻辑一致）；
+ * 之后再试扩宽的体系：天气（招式受益，如雨天打雷）> 场地 >
+ * 屏障 + 强化手（极光幕/光墙/反射壁 + 剑舞/冥想等强化打手）。
+ * 全都配不出返回 null、调用方（teamTwoNameTitle）用前两只队员兜底，
+ * 绝不编造、绝不回落六只名。
+ * 根因（#17 实测）：旧判定只认空间/天气（特性受益）/顺风三类，
+ * 雪妖女极光幕 + 拉帝亚斯冥想、轰擂金刚猩青草场地这类队没有任何一类
+ * 命中，566 支队回落六只名。
+ */
+export function teamTwoNameCore(team: Team): [TeamMember, TeamMember] | null {
+  const members = team.members ?? []
+  // 空间：戏法空间手 + 队员顺序里第一只降速性格队员（排除自身）。
+  const trickRoomer = members.find((m) => fieldHas(m.movesZh, ['Trick Room', '戏法空间']) || fieldHas(m.movesEn, ['Trick Room', '戏法空间']))
+  if (trickRoomer) {
+    const bene = members.find((m) => m !== trickRoomer && (fieldHas(m.natureZh, SLOW_NATURES) || fieldHas(m.natureEn, SLOW_NATURES)))
+    if (bene) return [trickRoomer, bene]
+  }
+  // 天气：按队员顺序看开天气者，每种天气只看第一次出现；有受益打手才定。
+  const seenKinds = new Set<string>()
+  for (const m of members) {
+    const w = weatherKindOf(m)
+    if (!w || seenKinds.has(w.kind)) continue
+    seenKinds.add(w.kind)
+    const bene = members.find((x) => x !== m && (fieldHas(x.abilityZh, w.beneficiaries) || fieldHas(x.abilityEn, w.beneficiaries)))
+    if (bene) return [m, bene]
+  }
+  // 顺风：顺风手 + 队员顺序里第一只加速性格队员（排除自身）。
+  const tailwinder = members.find((m) => fieldHas(m.movesZh, ['Tailwind', '顺风']) || fieldHas(m.movesEn, ['Tailwind', '顺风']))
+  if (tailwinder) {
+    const bene = members.find((m) => m !== tailwinder && (fieldHas(m.natureZh, FAST_NATURES) || fieldHas(m.natureEn, FAST_NATURES)))
+    if (bene) return [tailwinder, bene]
+  }
+  // 天气（招式受益）：开天气者 + 带该天气受益招式的队员（排除自身），
+  // 如雨天打雷/暴风、晴天日光束、雪天暴风雪。特性受益已在上面试过，
+  // 这里只补招式受益，不改已有 523 支的配对结果。
+  const seenMoveKinds = new Set<string>()
+  for (const m of members) {
+    const w = weatherKindOf(m)
+    if (!w || seenMoveKinds.has(w.kind) || !w.beneficiaryMoves.length) continue
+    seenMoveKinds.add(w.kind)
+    const bene = members.find((x) => x !== m && (fieldHas(x.movesZh, w.beneficiaryMoves) || fieldHas(x.movesEn, w.beneficiaryMoves)))
+    if (bene) return [m, bene]
+  }
+  // 场地：开场地者 + 带场地强化招式的队员（排除自身），如青草场地
+  // 轰擂金刚猩 + 青草滑梯/木槌手、精神场地爱管侍 + 广域战力手。
+  for (const m of members) {
+    const t = terrainKindOf(m)
+    if (!t) continue
+    const bene = members.find((x) => x !== m && (fieldHas(x.movesZh, t.beneficiaryMoves) || fieldHas(x.movesEn, t.beneficiaryMoves)))
+    if (bene) return [m, bene]
+  }
+  // 屏障 + 强化手：极光幕/光墙/反射壁手 + 带强化招式的队员（排除自身），
+  // 如 #17 雪妖女极光幕 + 拉帝亚斯冥想。
+  const screener = members.find((m) => fieldHas(m.movesZh, SCREEN_MOVES) || fieldHas(m.movesEn, SCREEN_MOVES))
+  if (screener) {
+    const bene = members.find((m) => m !== screener && (fieldHas(m.movesZh, SETUP_MOVES) || fieldHas(m.movesEn, SETUP_MOVES)))
+    if (bene) return [screener, bene]
+  }
+  return null
+}
+
+/** 两只名标题（v1.3.9）：“{发动机} + {受益打手}队”，配不出核心时
+ * 用队伍前两只队员兜底；只有队员不足两只有名队员时才返回 null、
+ * 调用方回落 displayTitle。六只名标题不再出现。 */
+export function teamTwoNameTitle(team: Team): string | null {
+  const core = teamTwoNameCore(team) ?? firstTwoNamedMembers(team.members ?? [])
+  if (!core) return null
+  const [engine, bene] = core
+  const a = coreMemberName(engine)
+  const b = coreMemberName(bene)
+  return a && b ? `${a} + ${b}队` : null
+}
+
+/** 兜底对子：队员顺序里前两只有名字的队员（超级进化沿用“超级”前缀）。 */
+function firstTwoNamedMembers(members: TeamMember[]): [TeamMember, TeamMember] | null {
+  const named = members.filter((m) => (m.speciesZh ?? m.speciesEn ?? '').trim())
+  return named.length >= 2 ? [named[0], named[1]] : null
 }
 
 function teamMatches(team: Team, query: string): boolean {
@@ -478,7 +629,7 @@ function teamCardHtml(
   const top1Banner = opts?.top1
     ? `<div class="team-top1">🏆 当前胜率第一 · ${escapeHtml(team.regulation ?? '')} ${team.format === 'single' ? '单打' : '双打'}</div>`
     : ''
-  // 赛事入口卡片（poch / Pikalytics）选手+赛事行（v1.3.8）：标题走 displayTitle
+  // 赛事入口卡片（poch / Pikalytics）选手+赛事行（v1.3.8）：标题走 teamSummaryTitle
   // 时选手/赛事名常因未进映射表被回落成队员名而藏起来，这里单独一行显示。
   // 主列表（MetaPulse/pokemonchamp/PokeFeed/user）绝不加这一行。
   const tourneyLine = isTournamentTeam(team) ? tourneyLineText(team) : ''

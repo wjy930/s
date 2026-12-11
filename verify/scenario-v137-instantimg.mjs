@@ -212,11 +212,11 @@ const PIKA = 'https://cdn.pikalytics.com/images/championssprites/rillaboom.png'
   )
 }
 
-/* 1e. 源码锁：图片缓存名不跟版本走（pca-img-v1 固定）；CACHE_VERSION 随发版升到 v1.3.8 */
+/* 1e. 源码锁：图片缓存名不跟版本走（pca-img-v1 固定）；CACHE_VERSION 随发版升到 v1.3.9 */
 check(
-  'SW：图片缓存仍是 pca-img-v1（不跟版本走），CACHE_VERSION 已随发版升到 v1.3.8',
+  'SW：图片缓存仍是 pca-img-v1（不跟版本走），CACHE_VERSION 已随发版升到 v1.3.9',
   /const IMG_CACHE_NAME = 'pca-img-v1'/.test(swSrc) &&
-    /const CACHE_VERSION = 'v1\.3\.8'/.test(swSrc),
+    /const CACHE_VERSION = 'v1\.3\.9'/.test(swSrc),
 )
 check(
   'SW：Pikalytics 仍走 no-referrer cors 重验（绝不改成 CORS 重拉之外的透传）',

@@ -518,11 +518,14 @@
   object-fit: contain;
 }
 
-/* 队员携带物图标（v1.3.5）：叠在立绘左下角的小图标，不占布局、
-   不撑高 chip；外层 wrap 与立绘同尺寸，图标纯覆盖。
-   v1.3.6：往左挪 4px（left:-4px），少挡一点立绘；chip 不裁剪
-   （.member-chip / .team-members 都没有 overflow:hidden），
-   图标左缘只探进 4px 间隙，不碰隔壁 chip 的立绘。 */
+/* 队员携带物图标：叠在立绘左下角，不占布局、不撑高 chip；外层 wrap
+   与立绘同尺寸，图标纯覆盖。v1.3.9 beta.3 反馈后回到原来的左下角位置，
+   只比旧版（20px、left:-4px、bottom:0）略小并再左移 3px、下沉 2px：
+   17px、left:-7px、bottom:-2px。图标底边只到名字行上沿，不进名字行；
+   390px 逐像素量测（图标实际不透明像素 × 立绘 alpha）雷丘 0、隔壁 0、
+   名字 0。宽体宝可梦左下角本身有身体像素，图标压角时仍可能盖住少量
+   角部像素；这是回到立绘上后与零遮挡挂角之间的取舍，量测见
+   drive-v139d-feedback。手机/桌面同款，媒体查询里再声明一次防旧规则回潮。 */
 .member-sprite-wrap {
   position: relative;
   width: 52px;
@@ -532,10 +535,10 @@
 
 .member-item-icon {
   position: absolute;
-  left: -4px;
-  bottom: 0;
-  width: 20px;
-  height: 20px;
+  left: -7px;
+  bottom: -2px;
+  width: 17px;
+  height: 17px;
   object-fit: contain;
   pointer-events: none;
 }
@@ -782,35 +785,17 @@
     height: 100%;
   }
 
-  /* v1.3.8：窄屏队员行道具图标不再压立绘。之前（v1.3.6）图标 absolute
-   * 叠在立绘左下角（left:-4px、20px），360px 下轨道只剩约 43px，图标占
-   * 去近一半宽；雷丘立绘本身小，图标直接盖住身体。修法只在窄屏生效：
-   * wrap 改 display:contents，立绘 <img>、名字、图标都成 chip（column
-   * flex）的直接子项，用 order 排成立绘 → 名字 → 图标三行；图标改
-   * static、16px，居中落在名字下方，不占横向空间，六只队员行不挤、
-   * 不换行、不溢出卡片。桌面端（≥768px）不在此媒体查询里，不动。 */
-  .team-members .member-sprite-wrap {
-    display: contents;
-  }
-
-  .team-members .member-sprite-wrap > .member-sprite {
-    height: auto;
-    aspect-ratio: 1;
-    order: 0;
-  }
-
-  .team-members .member-name {
-    order: 1;
-  }
-
+  /* v1.3.9 beta.3 反馈：道具图标回立绘左下角（不再挂到名字行）。
+   * 17px、left:-7px、bottom:-2px，与桌面同款；底边只到名字行上沿。
+   * wrap 是实盒（v1.3.7 的 width:100% + aspect-ratio:1），图标
+   * absolute 相对它定位。逐像素量测见 drive-v139d-feedback。 */
   .team-members .member-item-icon {
-    position: static;
-    left: auto;
-    bottom: auto;
-    width: 16px;
-    height: 16px;
-    margin-top: 2px;
-    order: 2;
+    position: absolute;
+    left: -7px;
+    top: auto;
+    bottom: -2px;
+    width: 17px;
+    height: 17px;
   }
 }
 
@@ -823,6 +808,44 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
+  /* v1.3.9：桌面端队员行防溢出（与 v1.3.7 窄屏修法同路，只在 ≥768px 生效）。
+   * 根因：队员行是 repeat(6, 1fr)（= minmax(auto, 1fr)），每轨最小内容宽
+   * 由定宽 52px 的 .member-sprite-wrap 决定，六只最小要 6×52 + 5×4 + 16
+   * = 348px；1280px 下卡片内容宽只有 306.7px、1440px 四列下只有 264px，
+   * 卡片本身被列表列宽卡死（minmax(0, 1fr)），行只能溢出卡片右沿、
+   * 第六只（1440px 下第五只起）被切掉。修法：轨道改 minmax(0, 1fr) 允许
+   * 缩到 52px 以下，立绘 wrap 随轨道等比缩放（max-width 52px 封顶，
+   * 1440px 三列下轨道约 56px，仍是满 52px；1280px 三列下轨道约 45px，
+   * 立绘 45px、名字 9px 五字约 45px，刚好放得下）；chip 加 min-width:0
+   * 兜底，不让名字最小内容宽再把轨撑宽。手机端（<768px）不在此块里，不动。 */
+  .team-members {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+
+  .member-chip {
+    min-width: 0;
+  }
+
+  .member-sprite-wrap {
+    width: 100%;
+    max-width: 52px;
+    height: auto;
+    aspect-ratio: 1;
+  }
+
+  .member-sprite {
+    height: 100%;
+  }
+
+  /* v1.3.9 beta.3 反馈：桌面端道具图标回立绘左下角，与手机同款：
+   * 17px、left:-7px、bottom:-2px，不进名字行。量测见 drive-v139d-feedback。 */
+  .team-members .member-item-icon {
+    left: -7px;
+    top: auto;
+    bottom: -2px;
+    width: 17px;
+    height: 17px;
+  }
   /* 全局 .card + .card 的 margin-top:12px 在 grid 里会让除首卡外的每张卡
    * 都下沉 12px——首行右卡比左卡低 12px，其余行左右对齐但行距变成
    * 12（gap）+12（margin）。两列时清掉它，间距只留 grid 的 12px gap。 */
@@ -866,11 +889,14 @@
   }
 }
 
-/* ---------- v1.3.7：超宽屏队伍四列（F2） ----------
- * 只在 ≥1440px 生效：1360px 容器下每列约 320px——卡片最小宽守住，
- * 队员行（6 只 × 约 44px + 间隙）与标题都不挤；三列档的工具栏并排不变。 */
+/* ---------- v1.3.9：超宽屏队伍改回三列（F5） ----------
+ * v1.3.7 的四列在 1440px 下是溢出的直接原因：1360px 容器下每列 312px、
+ * 卡片内容宽 264px，队员行最小 348px——第五只起就被切掉（实测 1440px
+ * 基线：第五只立绘右沿超内容区 21px、第六只超 77px）。三列下每列约
+ * 421px、内容宽 373px、队员行轨道约 56px，六只 52px 立绘 + 名字全放得下，
+ * 卡片也更接近手机端单列卡的观感。768px 档两列与 1024px 档三列不变。 */
 @media (min-width: 1440px) {
   .teams-list {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
