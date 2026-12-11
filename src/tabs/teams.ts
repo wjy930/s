@@ -210,6 +210,157 @@ function pointsText(m: TeamMember): string {
     .join(' ')
 }
 
+/**
+ * 赛事卡片选手/赛事/战绩（v1.3.8）：优先读 Team 新字段（player/tournament/record），
+ * 老种子缺字段时回落解析原 title 按 " · " 切分——
+ * Pikalytics 三段：选手 · 赛事 · 战绩（如 "TKL · HeroicTitan's VGC Battle Arena · 9-1"）；
+ * poch 天梯两段：选手 · 段位（如 "glacy · Master Ball单打"，段位借 record 位）；
+ * poch 赛事两段：赛事 · 第N名（选手）（如 "Pre-Vegas Reg MC #2 · 第1名（spudspud）"），
+ * 选手在括号里、赛事在第一段。
+ * 新字段与回落解析按位合并：字段只填了其中几项时，缺的位仍用解析结果补。
+ */
+interface TourneyInfo {
+  player?: string
+  tournament?: string
+  record?: string
+}
+
+function tourneyInfo(team: Team): TourneyInfo {
+  const fromFields: TourneyInfo = {
+    player: team.player?.trim() || undefined,
+    tournament: team.tournament?.trim() || undefined,
+    record: team.record?.trim() || undefined,
+  }
+  const parts = team.title.split(' · ').map((s) => s.trim()).filter(Boolean)
+  let fallback: TourneyInfo = {}
+  if (team.source === 'pikalytics') {
+    if (parts.length >= 3) fallback = { player: parts[0], tournament: parts[1], record: parts[2] }
+  } else if (team.source === 'poch') {
+    if (parts.length >= 2) {
+      // 赛事名次形："赛事名 · 第N名（选手）"
+      const m = parts[1].match(/^第(\d+)名[（(](.+)[）)]$/)
+      if (m) fallback = { player: m[2].trim(), tournament: parts[0], record: `第${m[1]}名` }
+      // 天梯形："选手 · 段位"，段位借 record 位（显示时就是第二段）。
+      else fallback = { player: parts[0], record: parts[1] }
+    }
+  }
+  return {
+    player: fromFields.player ?? fallback.player,
+    tournament: fromFields.tournament ?? fallback.tournament,
+    record: fromFields.record ?? fallback.record,
+  }
+}
+
+/**
+ * 赛事卡片上那一行要显示的文字：
+ * Pikalytics：选手 · 赛事 · 战绩（无战绩时用名次，如第1名）；
+ * poch 赛事队：选手 · 赛事 · 第N名；poch 天梯队：选手 · 段位。
+ * 拼不出任何一段时返回 ''，卡片不渲染这一行。
+ */
+function tourneyLineText(team: Team): string {
+  const info = tourneyInfo(team)
+  const parts =
+    team.source === 'pikalytics'
+      ? [info.player, info.tournament, info.record ?? (team.rank != null ? `第${team.rank}名` : undefined)]
+      : [info.player, info.tournament, info.record]
+  return parts.filter(Boolean).join(' · ')
+}
+
+/**
+ * 配队总结（v1.3.8）：卡片标题从六只队员名改成“{类型}队 · 围绕{核心名}”，
+ * 六只名仍留在下面的队员行里，卡片不丢信息。
+ * 只写队伍本身有证据的类型，定不出就返回 null、调用方回落 displayTitle，
+ * 绝不让卡片没标题、绝不编造。优先级：空间 > 天气 > 顺风。
+ * 天气种类由队员顺序里第一个开天气者定；该种类没有受益打手时再看
+ * 下一个开天气者——都没有受益打手就不定天气类型。
+ * 核心就是开天气 / 开空间 / 开顺风的那只（队员顺序里第一只）。
+ */
+interface WeatherKind {
+  kind: string
+  abilities: string[]
+  moves: string[]
+  beneficiaries: string[]
+}
+
+const WEATHER_KINDS: WeatherKind[] = [
+  {
+    kind: '雨天',
+    abilities: ['Drizzle', '降雨'],
+    moves: ['Rain Dance', '求雨'],
+    beneficiaries: ['Swift Swim', '悠游自如', 'Rain Dish', '雨盘', 'Dry Skin', '干燥皮肤', 'Hydration', '湿润之躯', 'Storm Drain', '引水'],
+  },
+  {
+    kind: '晴天',
+    abilities: ['Drought', '干旱'],
+    moves: ['Sunny Day', '大晴天'],
+    beneficiaries: ['Chlorophyll', '叶绿素', 'Solar Power', '太阳之力', 'Flower Gift', '花之礼'],
+  },
+  {
+    kind: '沙暴',
+    abilities: ['Sand Stream', '扬沙'],
+    moves: ['Sandstorm', '沙暴'],
+    beneficiaries: ['Sand Rush', '拨沙', 'Sand Veil', '沙隐', 'Sand Force', '沙之力'],
+  },
+  {
+    kind: '雪天',
+    abilities: ['Snow Warning', '降雪'],
+    moves: ['Snowscape', '雪景', 'Hail', '冰雹'],
+    beneficiaries: ['Slush Rush', '拨雪', 'Snow Cloak', '雪隐'],
+  },
+]
+
+/** 降速性格：空间队要求至少一只队员是以下性格。 */
+const SLOW_NATURES = ['Brave', '勇敢', 'Quiet', '冷静', 'Relaxed', '悠闲', 'Sassy', '慎重']
+
+function fieldHas(value: string | string[] | undefined, candidates: string[]): boolean {
+  if (!value) return false
+  return Array.isArray(value) ? value.some((v) => candidates.includes(v)) : candidates.includes(value)
+}
+
+function weatherKindOf(m: TeamMember): WeatherKind | undefined {
+  return WEATHER_KINDS.find(
+    (w) => fieldHas(m.abilityZh, w.abilities) || fieldHas(m.abilityEn, w.abilities) || fieldHas(m.movesZh, w.moves) || fieldHas(m.movesEn, w.moves),
+  )
+}
+
+function summaryWithCore(kind: string, core: TeamMember | undefined): string {
+  const name = core?.speciesZh?.trim()
+  return name ? `${kind}队 · 围绕${name}` : `${kind}队`
+}
+
+export function teamSummary(team: Team): string | null {
+  const members = team.members ?? []
+  // 空间：有戏法空间招式 + 至少一只降速性格队员。
+  const trickRoomer = members.find((m) => fieldHas(m.movesZh, ['Trick Room', '戏法空间']) || fieldHas(m.movesEn, ['Trick Room', '戏法空间']))
+  if (
+    trickRoomer &&
+    members.some((m) => fieldHas(m.natureZh, SLOW_NATURES) || fieldHas(m.natureEn, SLOW_NATURES))
+  ) {
+    return summaryWithCore('空间', trickRoomer)
+  }
+  // 天气：按队员顺序看开天气者，每种天气只看第一次出现；有受益打手才定。
+  const seenKinds = new Set<string>()
+  for (const m of members) {
+    const w = weatherKindOf(m)
+    if (!w || seenKinds.has(w.kind)) continue
+    seenKinds.add(w.kind)
+    if (
+      members.some((x) => fieldHas(x.abilityZh, w.beneficiaries) || fieldHas(x.abilityEn, w.beneficiaries))
+    ) {
+      return summaryWithCore(w.kind, m)
+    }
+  }
+  // 顺风：有顺风招式即可。
+  const tailwinder = members.find((m) => fieldHas(m.movesZh, ['Tailwind', '顺风']) || fieldHas(m.movesEn, ['Tailwind', '顺风']))
+  if (tailwinder) return summaryWithCore('顺风', tailwinder)
+  return null
+}
+
+/** 卡片标题：有配队总结用总结，定不出回落原来的六只名标题。 */
+export function teamSummaryTitle(team: Team): string {
+  return teamSummary(team) ?? displayTitle(team.title, team.members)
+}
+
 function teamMatches(team: Team, query: string): boolean {
   const q = query.trim().toLowerCase()
   if (!q) return true
@@ -218,9 +369,21 @@ function teamMatches(team: Team, query: string): boolean {
   if (team.members.some((m) => bestNameTier(q, m.speciesZh, m.speciesEn) >= 0)) {
     return true
   }
+  const info = tourneyInfo(team)
   const haystacks = [
     team.title,
     displayTitle(team.title, team.members),
+    // 配队总结（v1.3.8）：搜“雨天”“空间”“顺风”等能命中对应队。
+    teamSummary(team) ?? '',
+    teamSummaryTitle(team),
+    // 选手/赛事/战绩：新字段（title 里不一定有）与回落解析出的分段都进搜索，
+    // 搜 "vegas"、选手名、赛事名都能命中对应队伍。
+    team.player ?? '',
+    team.tournament ?? '',
+    team.record ?? '',
+    info.player ?? '',
+    info.tournament ?? '',
+    info.record ?? '',
     ...team.members.flatMap((m) => [
       m.itemZh ?? '',
       m.itemEn ?? '',
@@ -315,17 +478,22 @@ function teamCardHtml(
   const top1Banner = opts?.top1
     ? `<div class="team-top1">🏆 当前胜率第一 · ${escapeHtml(team.regulation ?? '')} ${team.format === 'single' ? '单打' : '双打'}</div>`
     : ''
+  // 赛事入口卡片（poch / Pikalytics）选手+赛事行（v1.3.8）：标题走 displayTitle
+  // 时选手/赛事名常因未进映射表被回落成队员名而藏起来，这里单独一行显示。
+  // 主列表（MetaPulse/pokemonchamp/PokeFeed/user）绝不加这一行。
+  const tourneyLine = isTournamentTeam(team) ? tourneyLineText(team) : ''
   return `
     <article class="card team-card${opts?.top1 ? ' team-card-top1' : ''}" data-team-id="${escapeHtml(team.id)}">
       ${top1Banner}
       <div class="team-card-head">
         ${rankBlock}
         <div class="team-card-title">
-          <h3>${highlight(displayTitle(team.title, team.members), query)} ${favBtnHtml}</h3>
+          <h3>${highlight(teamSummaryTitle(team), query)} ${favBtnHtml}</h3>
           <div class="team-meta">
             <span class="source-badge source-${escapeHtml(team.source)}">${escapeHtml(sourceLabel)}</span>
             ${regulationChip}${formatChip}
           </div>
+          ${tourneyLine ? `<div class="team-tourney-line" data-tourney-line>${highlight(tourneyLine, query)}</div>` : ''}
         </div>
         ${rentalHeadHtml}
       </div>
@@ -498,7 +666,9 @@ export function mountTeams(el: HTMLElement): void {
     if (!matchesBase(t)) return false
     if (view === 'teams' && !matchesPick(t)) return false
     // 规则筛选（v1.3.5）：默认只看最新规则；'all' 不筛。
-    if (!matchesRegulation(t)) return false
+    // v1.3.8：有搜索词时放宽到全部规则——搜 "vegas" 要能找到 M-C 的 Pre-Vegas 队；
+    // 计数口径（viewTeamsList / 顶部计数）不动，仍按所选规则算；清空搜索即恢复。
+    if (query.trim() === '' && !matchesRegulation(t)) return false
     return formatFilter === 'all' || t.format === formatFilter
   }
 

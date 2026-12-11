@@ -939,7 +939,7 @@ export function mountDex(el: HTMLElement): void {
                 .get(type)!
                 .map(
                   (e) =>
-                    `<button type="button" data-move="${esc(e.moveEn)}"><span class="dex-move-name">${e.level !== undefined ? `<span class="dex-move-lv">${e.level === 0 ? '进化时' : `Lv.${e.level}`}</span> ` : ''}${esc(e.moveZh ?? e.moveEn)}</span>${e.methodZh !== '升级' ? `<span class="dex-move-method">${esc(e.methodZh)}</span>` : ''}<span class="dex-move-meta" data-meta></span></button>`,
+                    `<button type="button" data-move="${esc(e.moveEn)}"><span class="dex-move-name">${e.level !== undefined ? `<span class="dex-move-lv">${e.level === 0 ? '进化时' : `Lv.${e.level}`}</span> ` : ''}${esc(e.moveZh ?? e.moveEn)}</span>${e.methodZh !== '升级' && e.methodZh !== '招式学习器' ? `<span class="dex-move-method">${esc(e.methodZh)}</span>` : ''}<span class="dex-move-meta" data-meta></span></button>`,
                 )
                 .join('')}
             </div>
@@ -1002,6 +1002,8 @@ export function mountDex(el: HTMLElement): void {
    * （enrichMoveRows 补）。数据是 form.learnsetByGroup（PokeAPI
    * version_group_details 已随详情拉回本地，不现网拉）；某版本无表时
    * 一句短句说明，不留空、不编招式。
+   * v1.3.8：宝冠军没有招式学习器系统，“招式学习器”分组名是误导——
+   * 该组只去标题，招式行原样保留，集合与顺序前后一致。
    */
   function renderLearnsetVersion(form: DexFormData, container: HTMLElement): void {
     const group = learnsetVersion === 'sword-shield' ? 'sword-shield' : 'scarlet-violet'
@@ -1022,7 +1024,7 @@ export function mountDex(el: HTMLElement): void {
       .map(
         (g) => `
         <div class="dex-learnset-group">
-          <h3>${esc(g.methodZh)}</h3>
+          ${g.methodZh !== '招式学习器' ? `<h3>${esc(g.methodZh)}</h3>` : ''}
           <div class="dex-move-list">
             ${g.entries
               .map((e) => {

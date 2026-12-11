@@ -62,6 +62,12 @@ export interface Team {
   rentalCode?: string
   /** 规则版本，如 "M-D" / "M-C"，来源公布时才有。 */
   regulation?: string
+  /** 赛事入口选手名（Pikalytics / poch 种子标题里有；老种子缺字段时 UI 从 title 回落解析）。 */
+  player?: string
+  /** 赛事名（同上；poch 天梯队没有赛事名，只有段位，见 record）。 */
+  tournament?: string
+  /** 战绩原文：Pikalytics 如 "9-1"；poch 赛事名次如 "第1名"、天梯段位如 "Master Ball单打"。 */
+  record?: string
   members: [TeamMember, TeamMember, TeamMember, TeamMember, TeamMember, TeamMember]
   /** ISO 8601 时间戳。 */
   updatedAt: string

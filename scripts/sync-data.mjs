@@ -485,7 +485,7 @@ async function buildMember(raw) {
  * points 只在来源公布时校验；公布值无效（合计 ≠66）时该只按“未公布”处理，
  * 队伍本身保留——招式/道具/特性/性格仍是有效信息。
  */
-async function buildTeam({ id, title, format, source, rank, winRate, battles, players, rating, rentalCode, regulation, updatedAt, rawMembers }) {
+async function buildTeam({ id, title, format, source, rank, winRate, battles, players, rating, rentalCode, regulation, updatedAt, rawMembers, player, tournament, record }) {
   if (!Array.isArray(rawMembers) || rawMembers.length !== 6) {
     fail(source, `${id}：成员数不是 6（${rawMembers?.length}），跳过`)
     return null
@@ -522,6 +522,10 @@ async function buildTeam({ id, title, format, source, rank, winRate, battles, pl
     ...(rating != null ? { rating } : {}),
     ...(rentalCode ? { rentalCode } : {}),
     ...(regulation ? { regulation } : {}),
+    // 选手 / 赛事 / 战绩原文（展示侧按此约定读；缺字段时回落解析原标题）。
+    ...(player ? { player } : {}),
+    ...(tournament ? { tournament } : {}),
+    ...(record ? { record } : {}),
     members,
     updatedAt,
   }
@@ -826,11 +830,16 @@ async function fetchPoch() {
     const updatedAt = entry.date ? new Date(entry.date).toISOString() : generatedAt
     // 规则：来源给了（entry.format）以来源为准；没给的按日期推断（见 inferPochRegulation）。
     const regulation = entry.format ? String(entry.format) : inferPochRegulation(updatedAt)
+    // 选手：锦标赛队伍用 entry.player，天梯队伍用 displayName/handle。
+    const player = isTournament
+      ? entry.player
+      : (entry.displayName ?? entry.handle)
     descriptors.push({
       id: `poch-${entry.id}`,
       title: title.slice(0, 80),
       format: rule,
       source: 'poch',
+      ...(player ? { player: String(player).trim() } : {}),
       ...(isTournament && entry.placement ? { rank: entry.placement } : {}),
       ...(!isTournament && typeof entry.rating === 'number' ? { rating: entry.rating } : {}),
       ...(entry.code ? { rentalCode: String(entry.code) } : {}),
@@ -1462,6 +1471,10 @@ async function fetchPikalytics() {
         title: `${author} · ${eventName} · ${team.record ?? ''}`.slice(0, 80),
         format: 'double', // VGC 锦标赛即双打
         source: 'pikalytics',
+        // 选手 / 赛事 / 战绩原文（展示侧按此约定读；缺字段时回落解析原标题）。
+        player: author,
+        tournament: eventName,
+        ...(team.record ? { record: String(team.record).trim() } : {}),
         ...(typeof team.ranking === 'number' && team.ranking > 0 ? { rank: team.ranking } : {}),
         ...record,
         regulation: 'M-D',

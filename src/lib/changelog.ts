@@ -12,6 +12,15 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.3.8',
+    notes: [
+      '赛事卡片显选手名，搜词时不限规则',
+      '图鉴去掉“招式学习器”标签',
+      '队伍卡片标题改成配队总结',
+      '道具图标不再盖住宝可梦立绘',
+    ],
+  },
+  {
     version: '1.3.7',
     notes: [
       '速度线速查表改成立绘格子，桌面端重做了',

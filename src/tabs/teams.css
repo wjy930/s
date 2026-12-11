@@ -293,6 +293,7 @@
 }
 
 .team-card h3 mark,
+.team-tourney-line mark,
 .member-chip mark,
 .member-detail-head mark,
 .move-chip mark {
@@ -364,6 +365,19 @@
   align-items: center;
   gap: 6px;
   margin-top: 8px;
+}
+
+/* 赛事卡片选手/赛事行（v1.3.8）：只在赛事入口（poch / Pikalytics）出现，
+ * 队员名标题之下、来源行之后。12px 紧凑；颜色用 --text 不用 --muted——
+ * v1.3.7 刚把使用率小标题从 --muted 改回 --text 才看清，这里不再用浅灰。
+ * 允许换行（overflow-wrap:anywhere），长赛事名在 390px 下折行、不溢出、不裁字。 */
+.team-tourney-line {
+  margin-top: 4px;
+  font-size: 12px;
+  line-height: 1.5;
+  font-weight: 600;
+  color: var(--text);
+  overflow-wrap: anywhere;
 }
 
 /* 队伍来源：只留彩色文字、不套药丸底（颜色本身就是来源区分）。 */
@@ -766,6 +780,37 @@
 
   .member-sprite {
     height: 100%;
+  }
+
+  /* v1.3.8：窄屏队员行道具图标不再压立绘。之前（v1.3.6）图标 absolute
+   * 叠在立绘左下角（left:-4px、20px），360px 下轨道只剩约 43px，图标占
+   * 去近一半宽；雷丘立绘本身小，图标直接盖住身体。修法只在窄屏生效：
+   * wrap 改 display:contents，立绘 <img>、名字、图标都成 chip（column
+   * flex）的直接子项，用 order 排成立绘 → 名字 → 图标三行；图标改
+   * static、16px，居中落在名字下方，不占横向空间，六只队员行不挤、
+   * 不换行、不溢出卡片。桌面端（≥768px）不在此媒体查询里，不动。 */
+  .team-members .member-sprite-wrap {
+    display: contents;
+  }
+
+  .team-members .member-sprite-wrap > .member-sprite {
+    height: auto;
+    aspect-ratio: 1;
+    order: 0;
+  }
+
+  .team-members .member-name {
+    order: 1;
+  }
+
+  .team-members .member-item-icon {
+    position: static;
+    left: auto;
+    bottom: auto;
+    width: 16px;
+    height: 16px;
+    margin-top: 2px;
+    order: 2;
   }
 }
 

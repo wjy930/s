@@ -15,8 +15,11 @@
 //  - favorites still work; filter/search/sort only re-render the list
 //    (toolbar + search input nodes survive a filter click);
 //  - performance timings for filter / search / show-more / view switch;
-//  - versions: APP_VERSION 1.3.4, CACHE_VERSION v1.3.4, versionCode 40,
-//    versionName 1.3.4, changelog has a 1.3.4 entry.
+//  - versions: APP_VERSION 1.3.8, CACHE_VERSION v1.3.8, versionCode 44,
+//    versionName 1.3.8, changelog has a 1.3.4 entry (history) and a 1.3.8 entry.
+//    2026-12-11 v1.3.8: 版本钉子从 1.3.7 升到 1.3.8（发版时 APP_VERSION /
+//    CACHE_VERSION / versionCode / versionName / 公告首条同步升版）；
+//    1.3.4 旧条目仍在 changelog 里，历史断言（435/436/803 行）保留。
 // Real seed data (1083 teams, incl. 188 pikalytics) is used. MOCK_PIKA=1 injects
 // 3 mock pikalytics teams (cloned from poch teams, source rewritten,
 // rental code removed) to verify the tournament-source handling; that run
@@ -71,6 +74,12 @@ const TOURNEY_RANK = seedTeams.filter((t) => isTourneySeed(t) && t.rank != null)
 const TOURNEY_LADDER = TOURNEY_TOTAL - TOURNEY_RANK;
 const TEAMS_DOUBLE = seedTeams.filter((t) => !isTourneySeed(t) && t.format === 'double').length;
 const TEAMS_SINGLE = TEAMS_TOTAL - TEAMS_DOUBLE;
+// v1.3.5: 默认只看最新规则 M-D；以下为默认视图的口径（计数与列表一致）。
+const TEAMS_MD = seedTeams.filter((t) => !isTourneySeed(t) && t.regulation === 'M-D').length;
+const TEAMS_MD_DOUBLE = seedTeams.filter((t) => !isTourneySeed(t) && t.regulation === 'M-D' && t.format === 'double').length;
+const TEAMS_MD_SINGLE = TEAMS_MD - TEAMS_MD_DOUBLE;
+const TOURNEY_MD = seedTeams.filter((t) => isTourneySeed(t) && t.regulation === 'M-D').length;
+const TOURNEY_MD_RANK = seedTeams.filter((t) => isTourneySeed(t) && t.regulation === 'M-D' && t.rank != null).length;
 const MAX_RATING = Math.max(0, ...seedTeams.filter((t) => isTourneySeed(t)).map((t) => t.rating ?? 0));
 const mockPika = [];
 if (MOCK_PIKA) {
@@ -86,6 +95,10 @@ if (MOCK_PIKA) {
 /** The app sees seed + injected mocks; expectations must use the same set. */
 const allSeedTeams = [...seedTeams, ...mockPika];
 const EXP_TOURNEY_TOTAL = TOURNEY_TOTAL + mockPika.length;
+const MOCK_MD = mockPika.filter((t) => t.regulation === 'M-D').length;
+const MOCK_MD_RANK = mockPika.filter((t) => t.regulation === 'M-D' && t.rank != null).length;
+const EXP_TOURNEY_MD = TOURNEY_MD + MOCK_MD;
+const EXP_TOURNEY_MD_RANK = TOURNEY_MD_RANK + MOCK_MD_RANK;
 console.log(
   `seed: total ${seedTeams.length}, teams view ${TEAMS_TOTAL} (double ${TEAMS_DOUBLE} / single ${TEAMS_SINGLE}), ` +
     `tournament ${TOURNEY_TOTAL} (rank ${TOURNEY_RANK} / ladder ${TOURNEY_LADDER}), max rating ${MAX_RATING}` +
@@ -257,13 +270,13 @@ await waitFor(() => q('.teams-toolbar') && cards().length > 0, 15000, 200);
 /* --- 1. view switch exists, teams view by default --- */
 check('view switch has [队伍 | 赛事]', !!q('[data-view="teams"]') && !!q('[data-view="tournament"]'));
 check('default view is teams', q('[data-view="teams"]')?.classList.contains('active') === true);
-check('view counts: teams', chipCount('view-teams') === String(TEAMS_TOTAL), chipCount('view-teams'));
-check('view counts: tournament', chipCount('view-tournament') === String(EXP_TOURNEY_TOTAL), chipCount('view-tournament'));
+check('view counts: teams', chipCount('view-teams') === String(TEAMS_MD), chipCount('view-teams'));
+check('view counts: tournament', chipCount('view-tournament') === String(EXP_TOURNEY_MD), chipCount('view-tournament'));
 
 /* --- 2. teams view: counts are view + format scoped --- */
-check('format count 全部对战 = teams view total', chipCount('format-all') === String(TEAMS_TOTAL), chipCount('format-all'));
-check('format count 双打', chipCount('format-double') === String(TEAMS_DOUBLE), chipCount('format-double'));
-check('format count 单打', chipCount('format-single') === String(TEAMS_SINGLE), chipCount('format-single'));
+check('format count 全部对战 = teams view total', chipCount('format-all') === String(TEAMS_MD), chipCount('format-all'));
+check('format count 双打', chipCount('format-double') === String(TEAMS_MD_DOUBLE), chipCount('format-double'));
+check('format count 单打', chipCount('format-single') === String(TEAMS_MD_SINGLE), chipCount('format-single'));
 check('no 天梯·赛事 source chip in main list', !qa('[data-source]').some((b) => b.textContent.includes('天梯·赛事')));
 check('no poch source chip in main list', !q('[data-source="poch"]'));
 check('premium chip exists in teams view', !!q('[data-pick="premium"]'));
@@ -279,11 +292,11 @@ const emptyText = q('.teams-list')?.textContent ?? '';
 check('empty state names the search term', emptyText.includes('不存在的宝可梦zzz'), emptyText.slice(0, 80));
 await setSearch('轰擂金刚猩');
 const expectedRilla = seedTeams
-  .filter((t) => !isTourneySeed(t) && seedMatches(t, '轰擂金刚猩'))
+  .filter((t) => !isTourneySeed(t) && t.regulation === 'M-D' && seedMatches(t, '轰擂金刚猩'))
   .slice(0, 30)
   .map((t) => t.id);
 check('search 轰擂金刚猩 finds the exact expected first page', JSON.stringify(cardIds()) === JSON.stringify(expectedRilla), `${cards().length} cards, expected ${expectedRilla.length}`);
-check('counts unchanged after matching search', chipCount('format-all') === String(TEAMS_TOTAL));
+check('counts unchanged after matching search', chipCount('format-all') === String(TEAMS_MD));
 await setSearch('');
 
 /* --- 4. source chip toggles off; filter click does not rebuild the toolbar --- */
@@ -292,7 +305,7 @@ const toolbarBefore = q('.teams-toolbar');
 const pokefeedBtn = q('[data-source="pokefeed"]');
 await timedSync('filter click (source)', () => click(pokefeedBtn));
 check('PokeFeed filter shrinks the list', cards().length > 0 && cards().every((c) => c.querySelector('.source-badge')?.className.includes('source-pokefeed')), `${cards().length} cards`);
-check('counts unchanged after source filter', chipCount('format-all') === String(TEAMS_TOTAL));
+check('counts unchanged after source filter', chipCount('format-all') === String(TEAMS_MD));
 check('toolbar node survives filter click (no full redraw)', q('.teams-toolbar') === toolbarBefore);
 check('search input node survives filter click (keeps focus)', q('.teams-search') === searchBefore);
 await timedSync('filter toggle-off (source)', () => click(q('[data-source="pokefeed"]')));
@@ -300,7 +313,7 @@ check('clicking the selected source again cancels to all', !q('[data-source="pok
 
 /* --- 5. teams view, paged through: zero tournament-source teams --- */
 const teamsPaged = await pageThroughAll();
-check('teams view total paged through', teamsPaged === TEAMS_TOTAL, `${teamsPaged} vs ${TEAMS_TOTAL}`);
+check('teams view total paged through', teamsPaged === TEAMS_MD, `${teamsPaged} vs ${TEAMS_MD}`);
 const teamsSrcs = cardSources();
 check('teams view has zero poch cards', !teamsSrcs.includes('poch'), `sources seen: ${[...new Set(teamsSrcs)].join(',')}`);
 if (MOCK_PIKA) check('teams view has zero pikalytics cards', !teamsSrcs.includes('pikalytics'));
@@ -345,13 +358,13 @@ await sleep(100);
 /* --- 8. tournament view --- */
 await timedSync('view switch to tournament', () => click(q('[data-view="tournament"]')));
 check('tournament view active', q('[data-view="tournament"]')?.classList.contains('active') === true);
-check('tournament format count 全部对战', chipCount('format-all') === String(EXP_TOURNEY_TOTAL), chipCount('format-all'));
-check('tournament sub-filter counts', chipCount('tourney-all') === String(EXP_TOURNEY_TOTAL) && chipCount('tourney-tourney') === String(TOURNEY_RANK + (MOCK_PIKA ? mockPika.filter((t) => t.rank != null).length : 0)) && chipCount('tourney-ladder') === String(EXP_TOURNEY_TOTAL - TOURNEY_RANK - (MOCK_PIKA ? mockPika.filter((t) => t.rank != null).length : 0)), `all=${chipCount('tourney-all')} tourney=${chipCount('tourney-tourney')} ladder=${chipCount('tourney-ladder')}`);
+check('tournament format count 全部对战', chipCount('format-all') === String(EXP_TOURNEY_MD), chipCount('format-all'));
+check('tournament sub-filter counts', chipCount('tourney-all') === String(EXP_TOURNEY_MD) && chipCount('tourney-tourney') === String(EXP_TOURNEY_MD_RANK) && chipCount('tourney-ladder') === String(EXP_TOURNEY_MD - EXP_TOURNEY_MD_RANK), `all=${chipCount('tourney-all')} tourney=${chipCount('tourney-tourney')} ladder=${chipCount('tourney-ladder')}`);
 check('tournament view has no premium/daily chips', !q('[data-pick="premium"]') && !q('[data-pick="daily"]'));
 check('tournament view has no source filter chips', !q('[data-source="pokefeed"]') && !q('[data-source="pokemonchamp"]'));
 check('tournament search placeholder mentions event/player', (q('.teams-search')?.getAttribute('placeholder') ?? '').includes('赛事名'));
 const tourneyPaged = await pageThroughAll();
-check('tournament view total paged through', tourneyPaged === EXP_TOURNEY_TOTAL, `${tourneyPaged} vs ${EXP_TOURNEY_TOTAL}`);
+check('tournament view total paged through', tourneyPaged === EXP_TOURNEY_MD, `${tourneyPaged} vs ${EXP_TOURNEY_MD}`);
 const tourneySrcs = cardSources();
 check('tournament view has zero non-tournament cards', tourneySrcs.every((s) => s === 'poch' || s === 'pikalytics'), `sources seen: ${[...new Set(tourneySrcs)].join(',')}`);
 if (MOCK_PIKA) check('mock pikalytics cards appear in tournament view', tourneySrcs.includes('pikalytics'), `pika cards: ${tourneySrcs.filter((s) => s === 'pikalytics').length}`);
@@ -405,19 +418,22 @@ const detail = cards()[0]?.querySelector('.team-detail')?.textContent ?? '';
 check('expanded tournament member shows 能力点 未公布', detail.includes('未公布'), detail.slice(0, 120));
 
 /* --- 13. show-more pagination timing + counts --- */
+// 默认 M-D 只有 47 支，翻不到 60：先切到全部规则再测翻页。
 click(q('[data-view="teams"]'));
+await waitFor(() => cards().length === 30, 5000, 100);
+click(q('[data-regulation="all"]'));
 await waitFor(() => cards().length === 30, 5000, 100);
 await timedSync('show-more click', () => click(q('[data-show-more]')));
 check('show-more grows the list to 60', cards().length === 60, `${cards().length}`);
 
 /* --- 14. versions --- */
 const config = readFileSync(`${ROOT}/src/config.ts`, 'utf8');
-check('APP_VERSION is 1.3.4', config.includes(`APP_VERSION = '1.3.4'`));
+check('APP_VERSION is 1.3.8', config.includes(`APP_VERSION = '1.3.8'`));
 const sw = readFileSync(`${ROOT}/public/sw.js`, 'utf8');
-check('CACHE_VERSION is v1.3.4', sw.includes(`CACHE_VERSION = 'v1.3.4'`));
+check('CACHE_VERSION is v1.3.8', sw.includes(`CACHE_VERSION = 'v1.3.8'`));
 const gradle = readFileSync(`${ROOT}/android/app/build.gradle`, 'utf8');
-check('versionCode 40', /versionCode 40/.test(gradle));
-check('versionName 1.3.4', gradle.includes('versionName "1.3.4"'));
+check('versionCode 44', /versionCode 44/.test(gradle));
+check('versionName 1.3.8', gradle.includes('versionName "1.3.8"'));
 const changelog = readFileSync(`${ROOT}/src/lib/changelog.ts`, 'utf8');
 check('changelog has a 1.3.4 entry', changelog.includes(`version: '1.3.4'`));
 check('changelog 1.3.4 entry mentions 搜索', /1\.3\.4[\s\S]{0,600}搜索/.test(changelog));
@@ -508,7 +524,10 @@ check('CSS has .teams-segmented--2col (2 columns)', /\.teams-segmented--2col\s*\
       check(`${label}: ${name} has data-artwork`, !!im.getAttribute('data-artwork'), im.getAttribute('data-artwork')?.slice(0, 90) ?? '');
     }
   };
+  // 四名上报队员在非 M-D 队伍上：先切到全部规则再翻页核对。
   click(q('[data-view="teams"]'));
+  await waitFor(() => cards().length === 30, 5000, 100);
+  click(q('[data-regulation="all"]'));
   await waitFor(() => cards().length === 30, 5000, 100);
   await pageThroughAll();
   check('teams view paged through all cards', cards().length === TEAMS_TOTAL, `${cards().length} vs ${TEAMS_TOTAL}`);
@@ -600,14 +619,32 @@ check('CSS has .teams-segmented--2col (2 columns)', /\.teams-segmented--2col\s*\
     if (fb.pixel) allUrls.add(fb.pixel);
   }
   const teamUrls = [...allUrls].filter((u) => !isDexCovered(u));
-  const usageUrls = [...new Set(Object.values(usageSprites))].filter((u) => !isDexCovered(u));
-  console.log(`prefetch URL sets: team ${teamUrls.length} (unique ${allUrls.size} minus dex-covered), usage ${usageUrls.length}`);
+  // v1.3.5 混合方案：使用率预取只覆盖形态条目的图（39 张，双打；其中
+  // maushold-four 的映射值是 925 号物种原画、图鉴已覆盖，滤掉后剩 38）。
+  // 无形态条目的原画 1–1025 号已由图鉴预取覆盖，不在这里重复拉。
+  const speciesSeed = JSON.parse(readFileSync(`${ROOT}/src/data/seed/species.json`, 'utf8')).species;
+  const speciesSlugById = new Map(speciesSeed.map((s) => [s.id, s.slug]));
+  const usageSeed = JSON.parse(readFileSync(`${ROOT}/src/data/seed/usage.json`, 'utf8'));
+  const usageUrls = [
+    ...new Set(
+      usageSeed.rankings.double
+        .filter((e) => speciesSlugById.get(e.id) !== undefined && speciesSlugById.get(e.id) !== e.slug)
+        .map((e) => usageSprites[e.slug])
+        .filter(Boolean),
+    ),
+  ].filter((u) => !isDexCovered(u));
+  console.log(`prefetch URL sets: team ${teamUrls.length} (unique ${allUrls.size} minus dex-covered), usage ${usageUrls.length} (form entries only)`);
   check('team prefetch set is non-empty', teamUrls.length > 100, `${teamUrls.length}`);
-  check('usage prefetch set is non-empty', usageUrls.length > 100, `${usageUrls.length}`);
+  check('usage prefetch set is exactly the form-entry sprites (hybrid)', usageUrls.length === 38, `${usageUrls.length}`);
   check(
     'team prefetch set has no dex-covered artwork',
     teamUrls.every((u) => !isDexCovered(u)),
     `${teamUrls.length} urls`,
+  );
+  check(
+    'usage prefetch set has no dex-covered artwork',
+    usageUrls.every((u) => !isDexCovered(u)),
+    `${usageUrls.length} urls`,
   );
   // 机制（jsdom 内跑真实模块）：伪造 fetch/caches，只验小列表。
   const fetchedSpriteUrls = [];
@@ -654,7 +691,9 @@ check('CSS has .teams-segmented--2col (2 columns)', /\.teams-segmented--2col\s*\
   check('dex-prefetch no longer calls live getAllSpecies', !dexPrefetch.includes('getAllSpecies'), '');
   const usageTs = readFileSync(`${ROOT}/src/tabs/usage.ts`, 'utf8');
   check('usage img has onerror fallback', usageTs.includes('__usageSpriteFallback'), '');
-  check('usage mount triggers sprite prefetch', usageTs.includes('prefetchUsageSprites()'), '');
+  // v1.3.5 混合方案：榜单到手后按形态优先预取（形态 3D/形态原画在前，
+  // 无形态原画随后；见 warmUsageArtwork），映射表到了再补一次。
+  check('usage triggers hybrid sprite prefetch after rankings load', usageTs.includes('warmUsageArtwork()') && /prefetchUsageSprites\(\s*\[\.\.\.formUrls/.test(usageTs), '');
   const teamsTs = readFileSync(`${ROOT}/src/tabs/teams.ts`, 'utf8');
   check('teams mount triggers sprite prefetch', teamsTs.includes('prefetchTeamSprites()'), '');
   check('teams member img passes artwork/pixel fallback', teamsTs.includes('artwork: m.spriteArtwork') && teamsTs.includes('pixel: m.spritePixel'), '');
@@ -675,7 +714,7 @@ check('CSS has .teams-segmented--2col (2 columns)', /\.teams-segmented--2col\s*\
   const suggestBox = q('#dexSuggest');
   const suggestCount = () => qa('#dexSuggest button').length;
 
-  // 21a. 目录页搜“冰”：联想出来（8 条以内），且联想图先占位、空闲后才填真地址。
+  // 21a. 目录页搜“冰”：联想出来（上限 30 条，v1.3.5 联想放宽后 11 条），且联想图先占位、空闲后才填真地址。
   const allNamesBefore = fetchCount((k) => k === 'seed:all-species-names.json');
   const pokeBefore = fetchCount((k) => k.startsWith('pokeapi:'));
   const t0 = window.performance.now();
@@ -683,7 +722,7 @@ check('CSS has .teams-segmented--2col (2 columns)', /\.teams-segmented--2col\s*\
   searchInput.dispatchEvent(new window.Event('input', { bubbles: true }));
   await waitFor(() => suggestCount() > 0, 8000, 50);
   timings['dex suggest 冰'] = Math.round((window.performance.now() - t0) * 10) / 10;
-  check('dex suggest 冰 appears', suggestCount() > 0 && suggestCount() <= 8, `${suggestCount()} buttons`);
+  check('dex suggest 冰 appears', suggestCount() > 0 && suggestCount() <= 30, `${suggestCount()} buttons`);
   check('dex suggest includes 冰鬼护', [...qa('#dexSuggest button')].some((b) => b.textContent.includes('冰鬼护')));
   // 刚出来时图还是占位（data-src），不等网络。
   const imgsAtOnce = [...qa('#dexSuggest img')];
@@ -743,7 +782,8 @@ check('CSS has .teams-segmented--2col (2 columns)', /\.teams-segmented--2col\s*\
   }
   const prefetchDuring = fetchCount((k) => k === 'jsdelivr' || k === 'pikalytics') - prefetchBefore;
   check('no new prefetch fetches while typing', prefetchDuring === 0, `${prefetchDuring} fetches`);
-  await sleep(2600); // 1.5s 恢复窗口 + 泵下一批
+  await sleep(6500); // v1.3.6 性能修：RESUME_DELAY_MS 从 1.5s 改成 5s（prefetch-pause.ts），
+  // 打字停下后要等满 5s 预取才续跑，再留 1.5s 给泵发下一批。
   const prefetchAfter = fetchCount((k) => k === 'jsdelivr' || k === 'pikalytics') - prefetchBefore - prefetchDuring;
   check('prefetch resumes after idle', prefetchAfter > 0, `${prefetchAfter} fetches`);
   const pauseTs = readFileSync(`${ROOT}/src/lib/prefetch-pause.ts`, 'utf8');
@@ -766,7 +806,7 @@ check('CSS has .teams-segmented--2col (2 columns)', /\.teams-segmented--2col\s*\
   const v134Notes = v134 ? [...v134[1].matchAll(/'([^']*)'/g)].map((x) => x[1]) : [];
   check('changelog 1.3.4 has exactly 2 short notes', v134Notes.length === 2 && v134Notes.every((n) => n.length <= 40), JSON.stringify(v134Notes));
   // 公告弹窗渲染：“更新公告”入口打开的是全量列表（新版在前），
-  // 首条应为 1.3.4 且只有 2 条短文案；启动时自动弹的则是单条（见 maybeShowChangelogModal）。
+  // 首条应为 1.3.8 且只有 4 条短文案；启动时自动弹的则是单条（见 maybeShowChangelogModal）。
   const moreBtn = q('#moreBtn');
   click(moreBtn);
   await sleep(300);
@@ -777,8 +817,8 @@ check('CSS has .teams-segmented--2col (2 columns)', /\.teams-segmented--2col\s*\
     await sleep(300);
     const entries = qa('.changelog-entry');
     const first = entries[0];
-    check('changelog modal first entry is 1.3.4', entries.length > 0 && first.textContent.includes('1.3.4'), `${entries.length} entries`);
-    check('changelog modal 1.3.4 entry has 2 short notes', first?.querySelectorAll('li').length === 2, `${first?.querySelectorAll('li').length} notes`);
+    check('changelog modal first entry is 1.3.8', entries.length > 0 && first.textContent.includes('1.3.8'), `${entries.length} entries`);
+    check('changelog modal 1.3.8 entry has 4 short notes', first?.querySelectorAll('li').length === 4, `${first?.querySelectorAll('li').length} notes`);
   }
 }
 
