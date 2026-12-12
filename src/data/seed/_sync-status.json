@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-11T09:31:31.814Z",
+  "generatedAt": "2026-12-12T09:59:27.686Z",
   "season": "M9",
   "regulation": "M-D",
   "status": "partial",
@@ -9,24 +9,24 @@
       "failures": []
     },
     "poch": {
-      "teams": 303,
-      "rawEntries": 354,
+      "teams": 285,
+      "rawEntries": 356,
       "deduped": 3,
-      "rosterOnlySkipped": 48,
+      "rosterOnlySkipped": 68,
       "regulationInferred": {
-        "M-D": 178,
+        "M-D": 176,
         "M-C": 0
       },
       "failures": []
     },
     "pokemonchamp": {
-      "teams": 338,
-      "pages": 15,
-      "ids": 353,
+      "teams": 352,
+      "pages": 16,
+      "ids": 367,
       "failures": [
         "16：赛制未公布（站内标注待核验），跳过",
-        "13：赛制未公布（站内标注待核验），跳过",
         "14：赛制未公布（站内标注待核验），跳过",
+        "13：赛制未公布（站内标注待核验），跳过",
         "12：赛制未公布（站内标注待核验），跳过",
         "11：赛制未公布（站内标注待核验），跳过",
         "10：赛制未公布（站内标注待核验），跳过",
@@ -34,28 +34,28 @@
         "8：赛制未公布（站内标注待核验），跳过",
         "7：赛制未公布（站内标注待核验），跳过",
         "6：赛制未公布（站内标注待核验），跳过",
-        "4：赛制未公布（站内标注待核验），跳过",
         "5：赛制未公布（站内标注待核验），跳过",
-        "2：赛制未公布（站内标注待核验），跳过",
+        "4：赛制未公布（站内标注待核验），跳过",
         "3：赛制未公布（站内标注待核验），跳过",
+        "2：赛制未公布（站内标注待核验），跳过",
         "1：赛制未公布（站内标注待核验），跳过"
       ]
     },
     "pokefeed": {
-      "teams": 339,
+      "teams": 340,
       "byRegulation": {
-        "M-D": 42,
+        "M-D": 43,
         "M-C": 208,
         "M-B": 89
       },
       "failures": []
     },
     "pikalytics": {
-      "teams": 206,
+      "teams": 214,
       "tournamentsSeen": 50,
-      "qualifiedTournaments": 26,
-      "top8Candidates": 208,
-      "limitlessOk": 206,
+      "qualifiedTournaments": 27,
+      "top8Candidates": 216,
+      "limitlessOk": 214,
       "limitlessFail": 0,
       "mismatchSkipped": 2,
       "failures": [
@@ -65,15 +65,15 @@
     }
   },
   "deduped": {
-    "mergedRaw": 1206,
-    "byRentalCode": 6,
-    "byConfig": 49
+    "mergedRaw": 1211,
+    "byRentalCode": 7,
+    "byConfig": 46
   },
   "droppedNoPoints": {
-    "total": 90,
+    "total": 92,
     "bySource": {
-      "pokemonchamp": 38,
-      "pokefeed": 52
+      "pokemonchamp": 39,
+      "pokefeed": 53
     }
   },
   "droppedIllegal": {
@@ -83,26 +83,25 @@
     }
   },
   "ordering": "regulation desc, updatedAt desc",
-  "totalTeams": 1048,
+  "totalTeams": 1053,
   "rankedNames": 288,
   "invalidPointsMembers": {
     "metapulse": 0,
     "poch": 0,
-    "pokemonchamp": 77,
+    "pokemonchamp": 79,
     "pikalytics": 0,
     "pokefeed": null
   },
   "zhUnmapped": {
-    "count": 50,
+    "count": 51,
     "sample": [
       "Ace",
       "Aquabreak",
       "Baxcaliburite",
       "Charizard Mega StoneY",
-      "Charmingvoice",
+      "Charizardite",
       "Clefableite",
       "Copy",
-      "Dazzing Gleam",
       "Draft",
       "Dragalgeite",
       "Dragon",
@@ -110,6 +109,7 @@
       "Drain",
       "Fake",
       "Falinks Mega Stone",
+      "Fatalclaw",
       "Feraligatrite",
       "Find a Partner",
       "Flabébéite",
@@ -117,6 +117,7 @@
       "Glimmoraite",
       "Golisopodite",
       "Heatran Mega Stone",
+      "Heatwave",
       "Iron Treads",
       "Leek",
       "Magicalflame",
@@ -134,16 +135,16 @@
       "Revival Prayer",
       "Rumination",
       "Sableyeite",
+      "Schorching Sands",
       "Scolipedeite",
       "Seclusion",
       "Secret Sword: Thousand Waves",
-      "Selfsuggestion",
       "Soul Charge",
-      "Special Order",
       "Staraptorite",
       "Starmie Evolution Stone",
       "Surfing Tail",
       "Tail Shed",
+      "Tatsugiri Mega Stone",
       "Wide Destruction"
     ]
   }
