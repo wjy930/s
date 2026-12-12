@@ -12,6 +12,14 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.4.0',
+    notes: [
+      '招式列表只列宝冠军能学的',
+      '气象球按天气变属性和威力',
+      '日光束等天气招式修正',
+    ],
+  },
+  {
     version: '1.3.10',
     notes: [
       '速度线缓存修好，杀后台重进秒开',

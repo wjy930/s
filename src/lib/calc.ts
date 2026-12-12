@@ -12,7 +12,6 @@
 
 import type { BaseStats, EffortPoints } from './types'
 import {
-  CHAMPIONS_CORE_MOVE_SET,
   NATURE_MAP,
   STAT_STAGE_MULT,
   TYPE_EN_LIST,
@@ -135,6 +134,69 @@ export interface DamageResult {
   /** 16 档随机数里能一击击败的占比（0–1）：按每档实际伤害算，不是区间估算。 */
   koChance: number
   effectiveness: number
+}
+
+/** 计算器天气选项的取值（'' = 无天气）。 */
+export type WeatherKind = '' | 'sun' | 'rain' | 'sand' | 'snow'
+
+export interface WeatherMoveAdjust {
+  /** 按天气变化后的招式属性（气象球随天气变，其余不变）。 */
+  type: string
+  /** 按天气变化后的威力（气象球 50→100；日光束/日光刃非晴天减半）。 */
+  power: number
+  /** 按天气变化后的命中（暴风雪雪天必中；打雷/暴风雨天必中、晴天 50）。 */
+  accuracy: number | null
+  /** 天气对伤害的倍率（按变化后的属性算；蒸汽爆炸晴天不减反增 ×1.5）。 */
+  weatherMult: number
+}
+
+/**
+ * 天气对招式本身的影响（纯函数，可单独测）：
+ * - 气象球：无天气一般属性威力 50；晴天火 / 雨天水 / 沙暴岩石 / 雪天冰，
+ *   威力 100。变完属性再算天气倍率，所以晴天气象球是火系 ×1.5、
+ *   雨天气象球是水系 ×1.5，叠加在威力翻倍之上。
+ * - 日光束 / 日光刃：非晴天（雨/沙/雪）威力减半（向下取整，125→62）。
+ * - 蒸汽爆炸：晴天 ×1.5（普通水系招式晴天是 ×0.5，它反过来）。
+ * - 暴风雪雪天必中；打雷 / 暴风雨天必中、晴天命中 50。
+ *   命中只影响结果卡显示，伤害公式本身不算命中率。
+ * 回复类（晨光/月光/光合作用）计算器不算回复，不在这里处理。
+ */
+export function weatherAdjustedMove(
+  moveEn: string,
+  type: string,
+  power: number,
+  accuracy: number | null,
+  weather: string,
+): WeatherMoveAdjust {
+  const key = moveEn.toLowerCase().replace(/[^a-z0-9]/g, '')
+  let adjType = type
+  let adjPower = power
+  let adjAccuracy = accuracy
+  if (key === 'weatherball') {
+    const byWeather: Record<string, string> = {
+      sun: 'fire',
+      rain: 'water',
+      sand: 'rock',
+      snow: 'ice',
+    }
+    adjType = byWeather[weather] ?? 'normal'
+    adjPower = byWeather[weather] ? 100 : 50
+  } else if (key === 'solarbeam' || key === 'solarblade') {
+    if (weather && weather !== 'sun') adjPower = Math.floor(power / 2)
+  }
+  if (key === 'blizzard' && weather === 'snow') adjAccuracy = 100
+  if (key === 'thunder' || key === 'hurricane') {
+    if (weather === 'rain') adjAccuracy = 100
+    else if (weather === 'sun') adjAccuracy = 50
+  }
+  let weatherMult = 1
+  if (weather === 'sun') {
+    weatherMult =
+      adjType === 'fire' || key === 'steameruption' ? 1.5 : adjType === 'water' ? 0.5 : 1
+  } else if (weather === 'rain') {
+    weatherMult = adjType === 'water' ? 1.5 : adjType === 'fire' ? 0.5 : 1
+  }
+  return { type: adjType, power: adjPower, accuracy: adjAccuracy, weatherMult }
 }
 
 export function calcDamage(input: DamageInput): DamageResult {
@@ -445,38 +507,6 @@ export function teamOffense(members: OffenseMember[]): OffenseRow[] {
     }
     return { defType: def, maxMult: max, bestMoves: best.slice(0, 3) }
   })
-}
-
-/* ------------------------------------------------------------------ */
-/* 招式合法性标注                                                         */
-/* ------------------------------------------------------------------ */
-
-export type MoveLegality = 'battle-verified' | 'core-listed' | 'unverified'
-
-export interface MoveLegalityInfo {
-  status: MoveLegality
-  label: string
-}
-
-/**
- * 招式合法性三档（绝不把未核验标成“宝冠军可学”）：
- * - battle-verified：该宝可梦当前赛季实战数据（championsbattledata 前 10 招式）中出现过；
- * - core-listed：手工核心招式参考表收录（常见招式，未逐一在游戏内验证）；
- * - unverified：以上皆无，仅表示本站未核验，不代表不可学。
- */
-export function moveLegality(
-  moveEn: string,
-  championsMoves?: Set<string>,
-  seasonNum = 9,
-): MoveLegalityInfo {
-  const key = moveEn.trim().toLowerCase()
-  if (championsMoves && championsMoves.has(key)) {
-    return { status: 'battle-verified', label: `M${seasonNum} 实战出现` }
-  }
-  if (CHAMPIONS_CORE_MOVE_SET.has(key)) {
-    return { status: 'core-listed', label: '核心表收录' }
-  }
-  return { status: 'unverified', label: '未核验' }
 }
 
 /* ------------------------------------------------------------------ */

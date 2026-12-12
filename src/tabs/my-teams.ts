@@ -15,7 +15,6 @@ import {
   currentForm,
   formSuffix,
   gatherCoverageInput,
-  learnsetMoves,
   type PickerHandle,
 } from './calculator'
 import { exportShowdown, pointsTotal, type ShowdownMember } from '../lib/calc'
@@ -558,15 +557,16 @@ export function mountMyTeams(el: HTMLElement): void {
             continue
           }
           const formKey = m.formKey ?? inferFormKey(detail, m)
-          const form = currentForm(detail, formKey)
-          const legal = new Set(learnsetMoves(form).map((x) => x.en))
+          // 已存招式原样载入、不按新口径过滤：宝冠军学不了的旧招式在
+          // 选择器里原槽位保留并标注（宝冠军学不了），不丢用户数据，
+          // 换掉或清空后不再出现，也选不回来。
           pickers[i].setMember({
             formKey,
             itemEn: m.itemEn ?? '',
             abilityEn: m.abilityEn ?? '',
             natureEn: m.natureEn ?? '',
             points: m.points ? { ...m.points } : { ...EMPTY_POINTS },
-            moves: (m.movesEn ?? []).filter((mv) => legal.has(mv)),
+            moves: [...(m.movesEn ?? [])],
           })
         } catch {
           loadFailed[i] = true

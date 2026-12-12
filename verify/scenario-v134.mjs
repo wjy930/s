@@ -428,12 +428,12 @@ check('show-more grows the list to 60', cards().length === 60, `${cards().length
 
 /* --- 14. versions --- */
 const config = readFileSync(`${ROOT}/src/config.ts`, 'utf8');
-check('APP_VERSION is 1.3.10', config.includes(`APP_VERSION = '1.3.10'`));
+check('APP_VERSION is 1.4.0', config.includes(`APP_VERSION = '1.4.0'`));
 const sw = readFileSync(`${ROOT}/public/sw.js`, 'utf8');
-check('CACHE_VERSION is v1.3.10', sw.includes(`CACHE_VERSION = 'v1.3.10'`));
+check('CACHE_VERSION is v1.4.0', sw.includes(`CACHE_VERSION = 'v1.4.0'`));
 const gradle = readFileSync(`${ROOT}/android/app/build.gradle`, 'utf8');
-check('versionCode 46', /versionCode 46/.test(gradle));
-check('versionName 1.3.10', gradle.includes('versionName "1.3.10"'));
+check('versionCode 47', /versionCode 47/.test(gradle));
+check('versionName 1.4.0', gradle.includes('versionName "1.4.0"'));
 const changelog = readFileSync(`${ROOT}/src/lib/changelog.ts`, 'utf8');
 check('changelog has a 1.3.4 entry', changelog.includes(`version: '1.3.4'`));
 check('changelog 1.3.4 entry mentions 搜索', /1\.3\.4[\s\S]{0,600}搜索/.test(changelog));
@@ -817,8 +817,8 @@ check('CSS has .teams-segmented--2col (2 columns)', /\.teams-segmented--2col\s*\
     await sleep(300);
     const entries = qa('.changelog-entry');
     const first = entries[0];
-    check('changelog modal first entry is 1.3.10', entries.length > 0 && first.textContent.includes('1.3.10'), `${entries.length} entries`);
-    check('changelog modal 1.3.10 entry has 4 short notes', first?.querySelectorAll('li').length === 4, `${first?.querySelectorAll('li').length} notes`);
+    check('changelog modal first entry is 1.4.0', entries.length > 0 && first.textContent.includes('1.4.0'), `${entries.length} entries`);
+    check('changelog modal 1.4.0 entry has 3 short notes', first?.querySelectorAll('li').length === 3, `${first?.querySelectorAll('li').length} notes`);
   }
 }
 

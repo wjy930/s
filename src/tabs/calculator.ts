@@ -1,8 +1,8 @@
 /**
  * 计算器页签 — 宝冠军 50 级规则。
  * 子页：伤害计算 / 能力值 / 速度线 / 数据对比 / 打击联防盲点 / 队伍编辑。
- * 种族值与习得表来自 PokeAPI；招式合法性分三档标注（见 calc.ts 的 moveLegality），
- * 绝不把未核验的招式标成“宝冠军可学”。
+ * 种族值来自 PokeAPI；招式选项只列宝冠军能学的（池外物种退回主系列并标注），
+ * 结果卡徽标只区分实战出现 / 宝冠军可学 / 非宝冠军招式，不再标“未核验”。
  */
 
 import './calculator.css'
@@ -10,7 +10,6 @@ import {
   calcDamage,
   calcStats,
   calcSpeed,
-  moveLegality,
   pointsToOutspeed,
   pointsTotal,
   speedTierBand,
@@ -19,6 +18,7 @@ import {
   teamCoverage,
   teamOffense,
   validatePoints,
+  weatherAdjustedMove,
   SPEED_TIER_BANDS,
   type CoverageMember,
   type CoverageRow,
@@ -53,7 +53,12 @@ import {
   type MoveDetail,
 } from '../lib/pokeapi'
 import allSpeciesNamesUrl from '../data/seed/all-species-names.json?url'
-import { loadChampionsLearnsets } from '../lib/champions-learnsets'
+import {
+  UNKNOWN_CHAMPIONS_MOVES,
+  championsMoveKey,
+  championsSidFor,
+  loadChampionsLearnsets,
+} from '../lib/champions-learnsets'
 import { DATA_CACHE_NAME } from '../lib/remote-data'
 import { fetchUsageDetail, loadUsageSeed, refreshUsageDetailLive, seedDetailToEntry } from '../lib/api'
 import { POINTS_PRESETS } from '../lib/points-presets'
@@ -110,19 +115,124 @@ export function currentForm(detail: DexDetail | null, formKey: string): DexFormD
   return detail?.forms.find((f) => f.key === formKey) ?? detail?.forms[0]
 }
 
-/** 该形态习得表去重后的招式（英文名）+ 中文名（核心表 / 已缓存的为准）。 */
-export function learnsetMoves(form: DexFormData | undefined): Array<{ en: string; zh?: string }> {
+export interface CalcMoveOption {
+  en: string
+  zh?: string
+}
+
+/**
+ * 主系列习得表招式（PokeAPI）。只作池外物种的退回选项与未知招式
+ * （UNKNOWN_CHAMPIONS_MOVES）的来源，池内物种不再用它出选项。
+ * 去重按 championsMoveKey：主系列是空格写法（U Turn）、种子详情是
+ * 连字符写法（U-Turn），按原字符串去重会出两个选项。
+ */
+export function learnsetMoves(form: DexFormData | undefined): CalcMoveOption[] {
   if (!form) return []
   const seen = new Set<string>()
-  const out: Array<{ en: string; zh?: string }> = []
+  const out: CalcMoveOption[] = []
   for (const g of form.learnset) {
     for (const e of g.entries) {
-      if (seen.has(e.moveEn)) continue
-      seen.add(e.moveEn)
+      const key = championsMoveKey(e.moveEn)
+      if (seen.has(key)) continue
+      seen.add(key)
       out.push({ en: e.moveEn, zh: e.moveZh ?? knownZhName(e.moveEn) ?? CHAMPIONS_CORE_MOVE_ZH[e.moveEn] })
     }
   }
   return out.sort((a, b) => (a.zh ?? a.en).localeCompare(b.zh ?? b.en, 'zh-Hans-CN'))
+}
+
+export interface PickerMoveOptions {
+  moves: CalcMoveOption[]
+  /** true = 只列宝冠军能学的；false = 物种不在宝冠军池里，退回主系列习得表。 */
+  champions: boolean
+}
+
+/**
+ * 招式选择器统一口径（2026-12-13 Mark 定）：物种/形态在宝冠军习得表里
+ * 有行时只列该行招式；不在池里（图鉴大多数物种不在游戏里）或形态算不出
+ * sid 时退回主系列习得表，调用方靠 champions=false 给标签做区分，
+ * 不让用户误以为退回列表是宝冠军能学的。索引未加载时也先退回主系列，
+ * 加载完 renderBody 会重绘（selectSpecies 正常路径已等索引建好）。
+ * UNKNOWN_CHAMPIONS_MOVES 按白皮书当未知：导出里缺失不等于学不了，
+ * 主系列能学的保留在池内列表里，不误删。
+ */
+export function pickerMoveOptions(
+  detail: DexDetail | null,
+  form: DexFormData | undefined,
+): PickerMoveOptions {
+  const row = championsRowMovesFor(detail, form)
+  if (!row) return { moves: learnsetMoves(form), champions: false }
+  const seen = new Set(row.map((m) => championsMoveKey(m.en)))
+  const moves = [...row]
+  for (const m of learnsetMoves(form)) {
+    const key = championsMoveKey(m.en)
+    if (UNKNOWN_CHAMPIONS_MOVES.has(key) && !seen.has(key)) moves.push(m)
+  }
+  moves.sort((a, b) => (a.zh ?? a.en).localeCompare(b.zh ?? b.en, 'zh-Hans-CN'))
+  return { moves, champions: true }
+}
+
+/* ------------------------------------------------------------------ */
+/* 宝冠军习得表索引（计算器招式选项的唯一来源，池外才退回主系列）                        */
+/* ------------------------------------------------------------------ */
+
+/** sid -> 该物种/形态在宝冠军里能学的招式（展示名已解析；未加载为 null）。 */
+let championsExtraIndex: Map<string, CalcMoveOption[]> | null = null
+let championsExtraPromise: Promise<boolean> | null = null
+
+/**
+ * 加载宝冠军习得表种子并建索引（单例）：招式 key（weatherball）到展示名
+ * 走种子 move-details（按英文名 key 对齐，slug 口径与 getSeedMoveDetail
+ * 一致）；种子里查不到的用 displayMoveName 兜底、不编造中文名。
+ * 返回 true 表示这次调用刚把索引建好（调用方据此重绘一次）。
+ */
+export function ensureChampionsExtraMoves(): Promise<boolean> {
+  if (championsExtraIndex) return Promise.resolve(false)
+  if (!championsExtraPromise) {
+    championsExtraPromise = (async () => {
+      const [data, seedDetails] = await Promise.all([
+        loadChampionsLearnsets(),
+        loadSeedMoveDetails(),
+      ])
+      if (!data) return false
+      const byKey = new Map<string, CalcMoveOption>()
+      for (const detail of Object.values(seedDetails)) {
+        const key = championsMoveKey(detail.en)
+        if (!byKey.has(key)) {
+          byKey.set(key, {
+            en: detail.en,
+            zh: detail.zh ?? knownZhName(detail.en) ?? CHAMPIONS_CORE_MOVE_ZH[detail.en],
+          })
+        }
+      }
+      const index = new Map<string, CalcMoveOption[]>()
+      for (const [sid, moveKeys] of Object.entries(data.species)) {
+        index.set(
+          sid,
+          moveKeys.map((k) => byKey.get(k) ?? { en: displayMoveName(k) }),
+        )
+      }
+      championsExtraIndex = index
+      return true
+    })().catch(() => false)
+  }
+  return championsExtraPromise
+}
+
+/**
+ * 当前形态在宝冠军习得表里的那一行招式（同步取已加载索引；先调
+ * ensureChampionsExtraMoves）。形态 sid 口径与图鉴页分流一致
+ * （championsSidFor）。索引未加载 / 物种不在池里 / 形态算不出 sid /
+ * 该行不存在时返回 null，调用方退回主系列习得表，不猜。
+ */
+export function championsRowMovesFor(
+  detail: DexDetail | null,
+  form: DexFormData | undefined,
+): CalcMoveOption[] | null {
+  if (!detail || !form || !championsExtraIndex) return null
+  const sid = championsSidFor(form.key, toSlug(detail.nameEn), form.isMega, !!form.isSubForm)
+  if (!sid) return null
+  return championsExtraIndex.get(sid) ?? null
 }
 
 /* ------------------------------------------------------------------ */
@@ -739,7 +849,7 @@ export function createPicker(host: HTMLElement, opts: PickerOptions): PickerHand
       body.innerHTML = '<p class="calc-error">该宝可梦暂无形态数据。</p>'
       return
     }
-    const moves = learnsetMoves(form)
+    const { moves, champions: movesAreChampions } = pickerMoveOptions(detail, form)
     const { art, pixel } = currentArt()
     const SHINY_SVG =
       '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M9 7 L10 13 L16 14 L10 15 L9 21 L8 15 L2 14 L8 13 Z M16 4 L16.6 7.4 L20 8 L16.6 8.6 L16 12 L15.4 8.6 L12 8 L15.4 7.4 Z"/></svg>'
@@ -831,7 +941,7 @@ export function createPicker(host: HTMLElement, opts: PickerOptions): PickerHand
       }
       ${
         opts.moveSlots > 0
-          ? `<div class="calc-field"><label>招式（只列出该宝可梦主系列习得表里的招式）</label>
+          ? `<div class="calc-field"><label>${movesAreChampions ? '招式（只列宝冠军能学的）' : '招式（不在宝冠军池里，列主系列习得表）'}</label>
             <input type="search" class="calc-move-filter" placeholder="筛选招式…" aria-label="筛选招式">
             <div class="calc-inline-suggest" data-move-suggest hidden></div>
             <div class="calc-moves-grid">
@@ -847,6 +957,13 @@ export function createPicker(host: HTMLElement, opts: PickerOptions): PickerHand
                         `<option value="${esc(m.en)}" data-zh="${esc(m.zh ?? '')}" ${m.en === state.moves[i] ? 'selected' : ''}>${esc(m.zh ?? m.en)}${m.zh ? ` ${esc(m.en)}` : ''}</option>`,
                     )
                     .join('')}
+                  ${
+                    // 已存配置里宝冠军学不了的招式：不丢数据，原槽位保留显示
+                    // 并标注，其它槽位选不到；用户换掉或清空后就不再出现。
+                    state.moves[i] && !moves.some((m) => m.en === state.moves[i])
+                      ? `<option value="${esc(state.moves[i])}" data-zh="${esc(knownZhName(state.moves[i]) ?? '')}" selected>${esc(knownZhName(state.moves[i]) ?? state.moves[i])} ${esc(state.moves[i])}（${movesAreChampions ? '宝冠军学不了' : '不在主系列习得表'}）</option>`
+                      : ''
+                  }
                 </select>
                 <button type="button" class="secondary calc-move-detail-toggle" data-move-toggle="${i}" ${state.moves[i] ? '' : 'hidden'}>详情 ▾</button>
               </div>
@@ -865,9 +982,11 @@ export function createPicker(host: HTMLElement, opts: PickerOptions): PickerHand
         // 配置，如花叶蒂切永恒之花填花叶蒂进化石；新形态没有使用率数据时
         // （如超级进化形态）查不到就不填，当前配置原样保留。
         speciesJustChanged = true
-        // 形态切换：清除新形态习得表里没有的招式
+        // 形态切换：清除新形态招式选项（宝冠军口径）里没有的招式
         const nextForm = currentForm(state.detail, state.formKey)
-        const legal = new Set(learnsetMoves(nextForm).map((m) => m.en))
+        const legal = new Set(
+          pickerMoveOptions(state.detail, nextForm).moves.map((m) => m.en),
+        )
         state.moves = state.moves.map((m) => (m && legal.has(m) ? m : ''))
         state.abilityEn = ''
         // 新形态没有闪光图时自动回落普通（与图鉴详情页同一规则）。
@@ -1067,7 +1186,9 @@ export function createPicker(host: HTMLElement, opts: PickerOptions): PickerHand
         btn.textContent = '暂无热门数据'
         return
       }
-      // 缓存已由 resolvePopularEntry 在命中时写好。
+      // 缓存已由 resolvePopularEntry 在命中时写好。宝冠军习得表索引
+      // 先建好，热门招式按宝冠军口径过滤才不会填错。
+      if (opts.moveSlots > 0) await ensureChampionsExtraMoves()
       applyPopular(entry)
       btn.textContent = '已填好'
       window.setTimeout(() => {
@@ -1124,7 +1245,12 @@ export function createPicker(host: HTMLElement, opts: PickerOptions): PickerHand
         // 伤害计算的默认招式（damageMoves）只取有伤害的：守住等变化招式
         // 不进招式槽（先过滤再截取，否则守住会占掉一个槽位）；种子里查
         // 不到详情的招式宁可不填，也不把变化招式填进伤害槽。
-        const legal = new Map(learnsetMoves(form).map((m) => [toSlug(m.en), m.en]))
+        const legal = new Map(
+          pickerMoveOptions(state.detail, form).moves.map((m) => [
+            toSlug(m.en),
+            m.en,
+          ]),
+        )
         const picks = (entry.moves ?? [])
           .map((m) => legal.get(toSlug(m.nameZh)))
           .filter((en): en is string => !!en)
@@ -1163,7 +1289,7 @@ export function createPicker(host: HTMLElement, opts: PickerOptions): PickerHand
       const currentSlug = (): string | null =>
         state.detail ? state.formKey || state.speciesSlug || toSlug(state.detail.nameEn) : null
       if (currentSlug() !== slug) return
-      if (opts.moveSlots > 0) await loadSeedMoveDetails()
+      if (opts.moveSlots > 0) await Promise.all([loadSeedMoveDetails(), ensureChampionsExtraMoves()])
       if (currentSlug() !== slug) return
       applyPopular(entry, !opts.autoFillMoves && opts.moveSlots > 0, !!opts.autoFillMoves)
       emit()
@@ -1309,6 +1435,14 @@ export function createPicker(host: HTMLElement, opts: PickerOptions): PickerHand
     // （只开 autoFillPopular / autoFillSpeed 时；用户手动改完不会被重填，
     // 因为标记只在 selectSpecies 和形态切换里立）。速度线只填性格 + 速度努力，
     // 先把上只残留的点数清掉，别让旧值留在本只的六项里。
+    // 宝冠军习得表索引还没建好时先按主系列退回渲染，建好后重绘一次
+    // 切到宝冠军口径（正常路径 selectSpecies 已等它建好，这里只是兜底）。
+    if (opts.moveSlots > 0 && !championsExtraIndex) {
+      const detailAtRender = detail
+      void ensureChampionsExtraMoves().then((loaded) => {
+        if (loaded && bodyEl && state.detail === detailAtRender) renderBody()
+      })
+    }
     if (speciesJustChanged) {
       speciesJustChanged = false
       if (opts.autoFillPopular || opts.autoFillMoves) {
@@ -1394,7 +1528,12 @@ export function createPicker(host: HTMLElement, opts: PickerOptions): PickerHand
     const prevMoves = [...state.moves]
     if (bodyEl) bodyEl.innerHTML = '<p class="calc-note" style="margin-top:10px">正在加载宝可梦数据…</p>'
     try {
-      const detail = await getPokemonDetail(idOrName)
+      // 宝冠军习得表索引与宝可梦数据并行加载：下面清招的 legal 集合
+      // 按宝冠军口径算，索引没建好会退回主系列、把气象球这类招清掉。
+      const [detail] = await Promise.all([
+        getPokemonDetail(idOrName),
+        opts.moveSlots > 0 ? ensureChampionsExtraMoves() : Promise.resolve(false),
+      ])
       // 载入成功才清搜索框：失败时保留用户输入，不吞字。
       if (sheetPicker === api) {
         if (sheetSearchInput) sheetSearchInput.value = ''
@@ -1412,8 +1551,11 @@ export function createPicker(host: HTMLElement, opts: PickerOptions): PickerHand
       state.abilityEn = opts.optionalNatureAbility
         ? ''
         : (currentForm(detail, state.formKey)?.abilities[0]?.nameEn ?? '')
-      // 保留仍在新习得表里的招式，其余清除
-      const legal = new Set(learnsetMoves(currentForm(detail, state.formKey)).map((m) => m.en))
+      // 保留仍在新招式选项（宝冠军口径）里的招式，其余清除
+      const nextForm = currentForm(detail, state.formKey)
+      const legal = new Set(
+        pickerMoveOptions(detail, nextForm).moves.map((m) => m.en),
+      )
       state.moves = prevMoves.map((m) => (m && legal.has(m) ? m : ''))
       // 标记刚换了宝可梦：接下来的 renderBody 里自动填最常见配置
       // （只开 autoFillPopular 时；applyPopular 在 renderBody 作用域内）。
@@ -2525,7 +2667,7 @@ export function mountCalculator(el: HTMLElement): void {
     }
     const selected = atk.moves.filter(Boolean)
     if (selected.length === 0) {
-      dmgResultEl.innerHTML = '<p class="calc-note" style="margin-top:12px">请在攻击方选一个招式（只列出其习得表里的招式）。</p>'
+      dmgResultEl.innerHTML = '<p class="calc-note" style="margin-top:12px">请在攻击方选一个招式。</p>'
       return
     }
     // 攻击方换了宝可梦时，重新拉当前赛季实战招式用于合法性标注
@@ -2594,39 +2736,49 @@ export function mountCalculator(el: HTMLElement): void {
         if (move.category === 'status' || move.power === null) {
           return `<div class="calc-dmg-card"><div class="calc-dmg-card-head"><span class="calc-dmg-card-name"><strong>${esc(move.nameZh ?? move.nameEn)}</strong>${typePillHtml(move.type)}</span></div><div class="calc-dmg-card-sub">变化招式（或无固定威力），不计算伤害</div></div>`
         }
-        const eff = typeEffectiveness(move.type, defForm.types)
+        // 天气先改招式本身（气象球变属性+威力、日光束/日光刃减半等），
+        // 之后相克 / 本系 / 道具属性加成 / 天气倍率全按变化后的属性算。
+        const adj = weatherAdjustedMove(move.nameEn, move.type, move.power, move.accuracy, weather)
+        const eff = typeEffectiveness(adj.type, defForm.types)
         const isPhysical = move.category === 'physical'
-        const { statMult, dmgMult } = itemAttackMult(atk.itemEn, move.category, eff, move.type)
+        const { statMult, dmgMult } = itemAttackMult(atk.itemEn, move.category, eff, adj.type)
         const attackStat = Math.floor((isPhysical ? atkStats.atk : atkStats.spa) * statMult)
         let defenseStat = isPhysical ? defStats.def : defStats.spd
         if (def.itemEn === 'Assault Vest' && !isPhysical) defenseStat = Math.floor(defenseStat * 1.5)
-        let weatherMult = 1
-        if (weather === 'sun') weatherMult = move.type === 'fire' ? 1.5 : move.type === 'water' ? 0.5 : 1
-        if (weather === 'rain') weatherMult = move.type === 'water' ? 1.5 : move.type === 'fire' ? 0.5 : 1
         const result = calcDamage({
           attackStat,
           defenseStat,
-          power: move.power,
+          power: adj.power,
           defenderHp: defStats.hp,
-          stab: atkForm.types.includes(move.type),
+          stab: atkForm.types.includes(adj.type),
           effectiveness: eff,
           crit,
           burn: burn && isPhysical,
-          weatherMult,
+          weatherMult: adj.weatherMult,
           itemMult: dmgMult,
           otherMult: screenMult * otherMult,
           attackStage: atkStage,
           defenseStage: defStage,
         })
-        const legality = moveLegality(move.nameEn, atkChampionsMoves, currentSeason)
+        // 徽标口径与招式列表一致：能选的都是宝冠军能学的，不再标“未核验”。
+        // 实战出现过标赛季；池内能学但没实战数据标“宝冠军可学”；已存配置
+        // 里的学不了招式标“宝冠军学不了”；池外物种退回主系列，标“主系列招式”。
+        const atkRow = championsRowMovesFor(atk.detail, atkForm)
+        const legality = atkChampionsMoves.has(move.nameEn.trim().toLowerCase())
+          ? { status: 'verified', label: `M${currentSeason} 实战出现` }
+          : atkRow?.some((m) => championsMoveKey(m.en) === championsMoveKey(move.nameEn))
+            ? { status: 'core', label: '宝冠军可学' }
+            : atkRow
+              ? { status: 'unverified', label: '宝冠军学不了' }
+              : { status: 'unverified', label: '主系列招式' }
         const koGreen = result.koChance > 0
         return `<div class="calc-dmg-card">
           <div class="calc-dmg-card-head">
-            <span class="calc-dmg-card-name"><strong>${esc(move.nameZh ?? move.nameEn)}</strong>${typePillHtml(move.type)}
-              <span class="calc-badge ${legality.status === 'battle-verified' ? 'verified' : legality.status === 'core-listed' ? 'core' : 'unverified'}">${esc(legality.label)}</span></span>
+            <span class="calc-dmg-card-name"><strong>${esc(move.nameZh ?? move.nameEn)}</strong>${typePillHtml(adj.type)}
+              <span class="calc-badge ${legality.status}">${esc(legality.label)}</span></span>
             <span class="calc-dmg-card-num">${result.min} – ${result.max}</span>
           </div>
-          <div class="calc-dmg-card-sub">威力 ${move.power} · ${isPhysical ? '物理' : '特殊'}${effText(eff) ? ` · ${effText(eff)}` : ''}${atkForm.types.includes(move.type) ? ' · 本系' : ''} · 命中 ${move.accuracy ?? '—'}</div>
+          <div class="calc-dmg-card-sub">威力 ${adj.power} · ${isPhysical ? '物理' : '特殊'}${effText(eff) ? ` · ${effText(eff)}` : ''}${atkForm.types.includes(adj.type) ? ' · 本系' : ''} · 命中 ${adj.accuracy ?? '—'}</div>
           <div class="calc-dmg-card-row">
             <span class="calc-dmg-card-pct">占 HP <b>${result.minPct}% – ${result.maxPct}%</b></span>
             <span class="calc-ko ${koGreen ? 'green' : 'gray'}">${koText(result)}</span>
