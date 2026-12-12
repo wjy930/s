@@ -12,6 +12,12 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.4.1',
+    notes: [
+      '修复安卓端未收到新版本更新提醒的问题',
+    ],
+  },
+  {
     version: '1.4.0',
     notes: [
       '计算器招式列表调整为仅显示宝可梦冠军可习得招式',
