@@ -692,9 +692,12 @@ const VIEW_KEY = 'pca:teamsView'
 let sourceFilter: SourceFilter = 'all'
 let formatFilter: FormatFilter = 'all'
 let pickFilter: PickFilter = 'none'
-/** 规则筛选（v1.3.5，AG 反馈）：默认 'latest' = 只看最新规则的队伍；
- * 点别的芯片切到指定规则，'all' 看全部规则。切视图时不重置（两视图都有规则）。 */
-let regulationFilter: string = 'latest'
+/** 规则筛选（v1.3.5，AG 反馈）：主列表默认 'latest' = 只看最新规则的队伍；
+ * 点别的芯片切到指定规则，'all' 看全部规则。两视图各记各的（v1.4.2）：
+ * 赛事入口默认 'all'——官方大赛队多是已结束的旧规则（M-C/M-A/M-B），
+ * 跟主列表一样默认最新规则会把刚收录的大赛队全藏起来；主列表默认不动。 */
+let regulationFilterTeams: string = 'latest'
+let regulationFilterTourney: string = 'all'
 let view: TeamsView = 'teams'
 let tourneyFilter: TourneyFilter = 'all'
 let tourneySort: TourneySortKey = 'default'
@@ -784,7 +787,7 @@ export function mountTeams(el: HTMLElement): void {
   const getDailyPicks = (): Team[] => {
     // 每日推荐从当前规则的精品池里抽（默认最新规则）：规则外的精品队
     // 不进当日批次，否则默认视图里当日推荐会少于 20 支。
-    const key = `${dateKey}:${dailySalt}:${effectiveRegulation()}`
+    const key = `${dateKey}:${dailySalt}:${effectiveRegulation('teams')}`
     if (dailyCache?.key === key) return dailyCache.teams
     const teams = pickDaily(premiumTeams(viewTeamsList()), dateKey, dailySalt)
     dailyCache = { key, teams }
@@ -838,10 +841,17 @@ export function mountTeams(el: HTMLElement): void {
     return formatFilter === 'all' || t.format === formatFilter
   }
 
+  /** 某视图当前选中的规则筛选（两视图各记各的，见模块级状态注释）。 */
+  const regulationFilterFor = (v: TeamsView): string =>
+    v === 'tournament' ? regulationFilterTourney : regulationFilterTeams
+  const currentRegulationFilter = (): string => regulationFilterFor(view)
+
   /** 规则谓词（v1.3.5）：列表与计数口径共用——芯片上的数必须和点开后
-   * 的列表一致（精品 50 支但默认只看 M-D 时列表只有 30 支，就不能再写 50）。 */
-  const matchesRegulation = (t: Team): boolean => {
-    const effReg = effectiveRegulation()
+   * 的列表一致（精品 50 支但默认只看 M-D 时列表只有 30 支，就不能再写 50）。
+   * v1.4.2：可指定按哪个视图的筛选算（顶部两页签计数各按自己视图的默认/
+   * 所选规则，赛事页签默认全部规则就写全量，不再被主列表的最新规则压小）。 */
+  const matchesRegulation = (t: Team, v: TeamsView = view): boolean => {
+    const effReg = effectiveRegulation(v)
     return effReg === 'all' || (t.regulation ?? '') === effReg
   }
 
@@ -859,9 +869,11 @@ export function mountTeams(el: HTMLElement): void {
     latestRegCache = { teams: allTeams, latest }
     return latest
   }
-  /** 当前生效的规则筛选值：'latest' 解析成最新规则，'all' 不筛。 */
-  const effectiveRegulation = (): string =>
-    regulationFilter === 'latest' ? latestRegulation() : regulationFilter
+  /** 某视图当前生效的规则筛选值：'latest' 解析成最新规则，'all' 不筛。 */
+  const effectiveRegulation = (v: TeamsView = view): string => {
+    const f = regulationFilterFor(v)
+    return f === 'latest' ? latestRegulation() : f
+  }
   /** 数据里出现过的规则（降序）：切换芯片用。 */
   const availableRegulations = (): string[] => {
     const set = new Set<string>()
@@ -881,7 +893,7 @@ export function mountTeams(el: HTMLElement): void {
     return chips
       .map(
         (c) =>
-          `<button type="button" class="filter-chip ${regulationFilter === c.key ? 'active' : ''}" data-regulation="${c.key}">${c.label}</button>`,
+          `<button type="button" class="filter-chip ${currentRegulationFilter() === c.key ? 'active' : ''}" data-regulation="${c.key}">${c.label}</button>`,
       )
       .join('')
   }
@@ -991,7 +1003,7 @@ export function mountTeams(el: HTMLElement): void {
    * 看着像没数据。来源明细行的各来源队数本来就是全量口径，不动。
    * （v1.3.5）规则筛选是视图层面的默认状态，也进计数口径：默认 M-D 时
    * 精品芯片写 30 而不是 50，否则芯片数和点开后的列表对不上。 */
-  const viewTeamsList = (): Team[] => allTeams.filter(matchesView).filter(matchesRegulation)
+  const viewTeamsList = (): Team[] => allTeams.filter(matchesView).filter((t) => matchesRegulation(t))
   const viewFormatCounts = (): { all: number; double: number; single: number } => {
     const list = viewTeamsList()
     const double = list.filter((t) => t.format === 'double').length
@@ -1021,7 +1033,7 @@ export function mountTeams(el: HTMLElement): void {
       sourceFilter !== 'all' ||
       pickFilter !== 'none' ||
       formatFilter !== 'all' ||
-      regulationFilter !== 'latest' ||
+      currentRegulationFilter() !== (view === 'tournament' ? 'all' : 'latest') ||
       (view === 'tournament' && tourneyFilter !== 'all')
     if (filterActive) {
       return '<section class="card"><p>当前筛选下暂无队伍，换个规则、来源、赛制或类型试试。</p></section>'
@@ -1035,13 +1047,13 @@ export function mountTeams(el: HTMLElement): void {
   const syncToolbar = () => {
     const fc = viewFormatCounts()
     const tc = tourneyCounts()
-    const teamsViewCount = allTeams.filter((t) => !isTournamentTeam(t) && matchesRegulation(t)).length
+    const teamsViewCount = allTeams.filter((t) => !isTournamentTeam(t) && matchesRegulation(t, 'teams')).length
     const setCount = (key: string, value: number) => {
       const span = el.querySelector(`[data-count="${key}"]`)
       if (span) span.textContent = String(value)
     }
     setCount('view-teams', teamsViewCount)
-    setCount('view-tournament', allTeams.filter((t) => isTournamentTeam(t) && matchesRegulation(t)).length)
+    setCount('view-tournament', allTeams.filter((t) => isTournamentTeam(t) && matchesRegulation(t, 'tournament')).length)
     setCount('format-all', fc.all)
     setCount('format-double', fc.double)
     setCount('format-single', fc.single)
@@ -1067,7 +1079,7 @@ export function mountTeams(el: HTMLElement): void {
       b.classList.toggle('active', b.dataset.sort === sortKeyNow)
     })
     el.querySelectorAll<HTMLElement>('[data-regulation]').forEach((b) => {
-      b.classList.toggle('active', b.dataset.regulation === regulationFilter)
+      b.classList.toggle('active', b.dataset.regulation === currentRegulationFilter())
     })
     el.querySelectorAll<HTMLElement>('[data-tourney]').forEach((b) => {
       b.classList.toggle('active', b.dataset.tourney === tourneyFilter)
@@ -1097,9 +1109,10 @@ export function mountTeams(el: HTMLElement): void {
     let teamsViewCount = 0
     let tourneyViewCount = 0
     for (const t of allTeams) {
-      if (!matchesRegulation(t)) continue
-      if (isTournamentTeam(t)) tourneyViewCount++
-      else teamsViewCount++
+      // 两页签计数各按自己视图的规则筛选（赛事默认全部规则写全量）。
+      if (isTournamentTeam(t)) {
+        if (matchesRegulation(t, 'tournament')) tourneyViewCount++
+      } else if (matchesRegulation(t, 'teams')) teamsViewCount++
     }
     const { filtered, effSort, champId } = prepareList()
     el.innerHTML = `
@@ -1251,7 +1264,9 @@ export function mountTeams(el: HTMLElement): void {
     })
     el.querySelectorAll('[data-regulation]').forEach((btn) => {
       btn.addEventListener('click', () => {
-        regulationFilter = (btn as HTMLElement).dataset.regulation as string
+        const nextRegulation = (btn as HTMLElement).dataset.regulation as string
+        if (view === 'tournament') regulationFilterTourney = nextRegulation
+        else regulationFilterTeams = nextRegulation
         visibleCount = PAGE_SIZE
         syncToolbar()
         renderListOnly()

@@ -135,6 +135,8 @@ function decodeEntities(s) {
 
 function slugifyEnglish(name) {
   return name
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '') // 去变音符号：Naïve → naive（否则 slug 成 na-ve 查不到天真）
     .toLowerCase()
     .replace(/[’']/g, '')
     .replace(/[^a-z0-9]+/g, '-')
@@ -351,6 +353,12 @@ async function loadSpeciesNameTables() {
  */
 function normalizeSpeciesEn(raw, tables) {
   const s = raw.trim()
+  // 洛托姆电器形态写法统一成 "Rotom Wash"（Limitless 写 "Wash Rotom"、
+  // poch 写 "Rotom (Wash)"）：立绘表与官方形态名映射都按这个写法建键。
+  const rotomPrefix = s.match(/^(Heat|Wash|Frost|Fan|Mow) Rotom$/)
+  if (rotomPrefix) return `Rotom ${rotomPrefix[1]}`
+  const rotomParen = s.match(/^Rotom \((Heat|Wash|Frost|Fan|Mow)\)$/)
+  if (rotomParen) return `Rotom ${rotomParen[1]}`
   const megaGlued = s.match(/^Mega\s+(.+?)([XYZ])$/)
   if (
     megaGlued &&
@@ -473,6 +481,40 @@ const NAME_FIXES = {
     Sniper: 'Snipe Shot',
     'U-Turn': 'U-turn',
     'high horsepower': 'High Horsepower',
+    // pokemonchamp.club 英文页机翻名（2026-12-13 对照该站中文页逐项核实）：
+    // Drain=汲取、Soul Charge=灵魂冲击、Revival Prayer=复生祈祷、
+    // Secret Sword: Thousand Waves=秘剑・千重涛、Find a Partner=看我嘛、
+    // Iron Treads=铁头、Draft=起草、Wide Destruction=广域破坏、
+    // Qwilfish=毒千针、Tail Shed=断尾、Malic Acid=苹果酸、Postpone=延后、
+    // Random Light=随机光、Seclusion=闭关。
+    Drain: 'Leech Life',
+    'Soul Charge': 'Spirit Break',
+    'Revival Prayer': 'Revival Blessing',
+    'Secret Sword: Thousand Waves': 'Ceaseless Edge',
+    'Find a Partner': 'Follow Me',
+    'Iron Treads': 'Iron Head',
+    Draft: 'Trailblaze',
+    'Wide Destruction': 'Breaking Swipe',
+    Qwilfish: 'Barb Barrage',
+    'Tail Shed': 'Shed Tail',
+    'Malic Acid': 'Apple Acid',
+    Postpone: 'Quash',
+    'Random Light': 'Fickle Beam',
+    Seclusion: 'Shelter',
+    // poch 日文罗马音 / 拼写变体：Yamaarashi=山岚摔、Sakiokuri=延后、
+    // Aquabreak=水流裂破、Magicalflame=魔法火焰、Earthpulse=大地之力、
+    // Fatalclaw=克命爪、Flash Canon=加农光炮、Heatwave=热风、
+    // Schorching Sands=热沙大地、Fake=击掌奇袭。
+    Yamaarashi: 'Storm Throw',
+    Sakiokuri: 'Quash',
+    Aquabreak: 'Liquidation',
+    Magicalflame: 'Mystical Fire',
+    Earthpulse: 'Earth Power',
+    Fatalclaw: 'Dire Claw',
+    'Flash Canon': 'Flash Cannon',
+    Heatwave: 'Heat Wave',
+    'Schorching Sands': 'Scorching Sands',
+    Fake: 'Fake Out',
   },
   ability: {
     Adatability: 'Adaptability',
@@ -482,11 +524,68 @@ const NAME_FIXES = {
     诅咒之躯: 'Cursed Body',
     'Amor Tail': 'Armor Tail',
     'Lighting Rod': 'Lightning Rod',
+    // pokemonchamp.club 机翻名：Ace=大将（仆刀将军）、Copy=复制（沙奈朵）、
+    // Dragon=龙颚（雷吉铎拉戈）、Omni-Transform=全能变身（海豚侠）、
+    // Nectar of the Gods=甘露之蜜（蜜集大蛇）、Surfing Tail=冲浪之尾（雷丘）、
+    // Rumination=反刍（奇麒麟）。
+    Ace: 'Supreme Overlord',
+    Copy: 'Trace',
+    Dragon: "Dragon's Maw",
+    'Omni-Transform': 'Zero to Hero',
+    'Nectar of the Gods': 'Supersweet Syrup',
+    'Surfing Tail': 'Surge Surfer',
+    Rumination: 'Cud Chew',
   },
   item: {
     King: "King's Rock",
     凸凹头盔: 'Rocky Helmet',
+    // 超级石异写（pokemonchamp.club 等）：归一到图鉴种子里的正式英文名，
+    // 中文名随之命中缓存（如 Golisopodite → Golisopite 具甲武者进化石）。
+    Golisopodite: 'Golisopite',
+    Staraptorite: 'Staraptite',
+    'Flabébéite': 'Floettite',
+    Baxcaliburite: 'Baxcalibrite',
+    Clefableite: 'Clefablite',
+    Glimmoraite: 'Glimmoranite',
+    Dragalgeite: 'Dragalgite',
+    Sableyeite: 'Sablenite',
+    Scolipedeite: 'Scolipite',
+    Feraligatrite: 'Feraligite',
+    'Dragonite Mega Stone': 'Dragoninite',
+    'Heatran Mega Stone': 'Heatranite',
+    'Falinks Mega Stone': 'Falinksite',
+    'Tatsugiri Mega Stone': 'Tatsugirinite',
+    'Starmie Evolution Stone': 'Starminite',
+    'Raichu Mega StoneX': 'Raichunite X',
+    'Raichu Mega StoneY': 'Raichunite Y',
+    'Charizard Mega StoneY': 'Charizardite Y',
   },
+}
+
+/**
+ * PokeAPI 查不到中文名、但官方名确定的覆盖（查缓存前先看这里）：
+ * Leek=大葱（PokeAPI 该道具 slug 是 stick，leek 查不到）；
+ * Charizardite / Raichunite 是来源没写 X/Y 的超级石，只给不带 X/Y 的
+ * 中文名，不替来源猜是哪一颗。
+ */
+const ZH_NAME_OVERRIDES = {
+  item: {
+    Leek: '大葱',
+    Charizardite: '喷火龙进化石',
+    Raichunite: '雷丘进化石',
+  },
+}
+
+/** 物种异写归一（parseForm 之后）：Phalanx 是 pokemonchamp 对列阵兵的机翻名。 */
+const SPECIES_FIXES = { Phalanx: 'Falinks' }
+
+/** 洛托姆电器形态官方名（物种名写法统一成 "Rotom Wash" 等，立绘表有此键）。 */
+const ROTOM_FORM_ZH = {
+  'Rotom Heat': '加热洛托姆',
+  'Rotom Wash': '清洗洛托姆',
+  'Rotom Frost': '结冰洛托姆',
+  'Rotom Fan': '旋转洛托姆',
+  'Rotom Mow': '切割洛托姆',
 }
 
 /** 来源公布的能力点数无效（每项 0–32 但合计 ≠66，源站自己也标注数据存疑）时，
@@ -498,18 +597,25 @@ const invalidPointsBySource = { metapulse: 0, poch: 0, pokemonchamp: 0, pikalyti
  */
 async function buildMember(raw) {
   // 物种名先归一化（脏写法见 normalizeSpeciesEn），再推断形态。
-  const { speciesEn, form, isMega: megaFromName } = parseForm(
-    normalizeSpeciesEn(raw.speciesEn, await loadSpeciesNameTables()),
-  )
+  const parsed = parseForm(normalizeSpeciesEn(raw.speciesEn, await loadSpeciesNameTables()))
+  const speciesEn = SPECIES_FIXES[parsed.speciesEn] ?? parsed.speciesEn
+  const { form, isMega: megaFromName } = parsed
   const unmapped = []
 
-  const speciesZh = (await zhSpeciesName(speciesEn, raw.dexNum)) ?? null
+  // 洛托姆电器形态用官方形态名（清洗洛托姆等），其余查 PokeAPI。
+  const speciesZh =
+    ROTOM_FORM_ZH[speciesEn] ?? (await zhSpeciesName(speciesEn, raw.dexNum)) ?? null
   if (!speciesZh) unmapped.push(raw.speciesEn)
 
   let itemZh
-  const itemEn = raw.itemEn ? (NAME_FIXES.item[raw.itemEn] ?? raw.itemEn) : undefined
+  // "Held Item:" / "None" 等是来源的无道具占位/解析残留，不是道具，直接丢弃。
+  const rawItemEn =
+    raw.itemEn && !/^(held item:?|none|nothing|no item)$/i.test(raw.itemEn.trim())
+      ? raw.itemEn
+      : undefined
+  const itemEn = rawItemEn ? (NAME_FIXES.item[rawItemEn] ?? rawItemEn) : undefined
   if (itemEn) {
-    itemZh = await zhName('item', slugifyEnglish(itemEn))
+    itemZh = ZH_NAME_OVERRIDES.item[itemEn] ?? (await zhName('item', slugifyEnglish(itemEn)))
     if (!itemZh) unmapped.push(itemEn)
   }
   const abilityEn = raw.abilityEn ? (NAME_FIXES.ability[raw.abilityEn] ?? raw.abilityEn) : undefined
@@ -540,7 +646,7 @@ async function buildMember(raw) {
     speciesZh: speciesZh ?? speciesEn,
     speciesEn,
     ...(finalForm ? { form: finalForm } : {}),
-    ...(raw.itemEn ? { itemZh: itemZh ?? itemEn, itemEn } : {}),
+    ...(itemEn ? { itemZh: itemZh ?? itemEn, itemEn } : {}),
     ...(abilityEn ? { abilityZh: abilityZh ?? abilityEn, abilityEn } : {}),
     ...(raw.natureEn
       ? { natureZh: natureZh ?? raw.natureEn, natureEn: raw.natureEn }
