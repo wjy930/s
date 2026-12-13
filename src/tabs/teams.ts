@@ -129,18 +129,30 @@ function sortTeams(teams: Team[], sort: SortKey): Team[] {
   })
 }
 
-/** 赛事排序：名次升序（无名次的排后面）、评分降序（无评分的排后面）。 */
+/** 赛事排序：先按规则新旧分组（M-D 最上，其次 M-C、M-B、M-A，
+ * 无规则的排最后），同规则内再按所选排序——默认保持原顺序、
+ * 名次升序（无名次的排后面）、评分降序（无评分的排后面）。
+ * Array.sort 是稳定的，同规则同排序键时保持原有相对顺序。 */
 function sortTourneyTeams(teams: Team[], sort: TourneySortKey): Team[] {
-  if (sort === 'default') return teams
   return teams.slice().sort((a, b) => {
+    const ar = a.regulation ?? ''
+    const br = b.regulation ?? ''
+    if (ar !== br) {
+      if (!ar) return 1
+      if (!br) return -1
+      return ar < br ? 1 : -1
+    }
     if (sort === 'rank') {
       const av = a.rank ?? Infinity
       const bv = b.rank ?? Infinity
       return av - bv
     }
-    const av = a.rating ?? -1
-    const bv = b.rating ?? -1
-    return bv - av
+    if (sort === 'rating') {
+      const av = a.rating ?? -1
+      const bv = b.rating ?? -1
+      return bv - av
+    }
+    return 0
   })
 }
 
