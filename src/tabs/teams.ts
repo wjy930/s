@@ -76,7 +76,7 @@ function memberItemIconHtml(m: TeamMember): string {
   return `<img class="member-item-icon" src="${itemSpriteUrl(toSlug(m.itemEn))}" alt="" loading="lazy" onerror="this.remove()"${style}>`
 }
 
-type SourceFilter = 'all' | 'metapulse' | 'poch' | 'pikalytics' | 'pokemonchamp' | 'pokefeed' | 'user' | 'favorites'
+type SourceFilter = 'all' | 'metapulse' | 'poch' | 'pikalytics' | 'limitless' | 'pokemonchamp' | 'pokefeed' | 'user' | 'favorites'
 type FormatFilter = 'all' | 'double' | 'single'
 /** 推荐筛选（与来源/赛制/收藏/搜索叠加）：none=不筛选，daily=今日推荐，premium=精品。 */
 type PickFilter = 'none' | 'daily' | 'premium'
@@ -148,13 +148,14 @@ const SOURCE_LABELS: Record<Exclude<SourceFilter, 'all' | 'favorites'>, string> 
   metapulse: 'MetaPulse',
   poch: 'poch.ms',
   pikalytics: 'Pikalytics',
+  limitless: 'Limitless',
   pokemonchamp: 'pokemonchamp.club',
   pokefeed: 'PokeFeed',
   user: '玩家上传',
 }
 
 /** 主列表来源筛选标签（与空间一致：友好名，不带计数）。
- * 赛事来源队（poch / pikalytics）不在这里：它们只在赛事入口里看。 */
+ * 赛事来源队（poch / pikalytics / limitless）不在这里：它们只在赛事入口里看。 */
 const SOURCE_FILTERS: Array<{ key: SourceFilter; label: string }> = [
   { key: 'all', label: '全部' },
   { key: 'metapulse', label: '胜率榜' },
@@ -242,7 +243,7 @@ function tourneyInfo(team: Team): TourneyInfo {
   }
   const parts = team.title.split(' · ').map((s) => s.trim()).filter(Boolean)
   let fallback: TourneyInfo = {}
-  if (team.source === 'pikalytics') {
+  if (team.source === 'pikalytics' || team.source === 'limitless') {
     if (parts.length >= 3) fallback = { player: parts[0], tournament: parts[1], record: parts[2] }
   } else if (team.source === 'poch') {
     if (parts.length >= 2) {
@@ -269,7 +270,7 @@ function tourneyInfo(team: Team): TourneyInfo {
 function tourneyLineText(team: Team): string {
   const info = tourneyInfo(team)
   const parts =
-    team.source === 'pikalytics'
+    team.source === 'pikalytics' || team.source === 'limitless'
       ? [info.player, info.tournament, info.record ?? (team.rank != null ? `第${team.rank}名` : undefined)]
       : [info.player, info.tournament, info.record]
   return parts.filter(Boolean).join(' · ')
@@ -900,6 +901,7 @@ export function mountTeams(el: HTMLElement): void {
     { key: 'metapulse', label: '胜率榜 · MetaPulse' },
     { key: 'poch', label: '天梯·赛事 · poch.ms' },
     { key: 'pikalytics', label: '赛事 · Pikalytics' },
+    { key: 'limitless', label: '官方大赛 · Limitless' },
     { key: 'pokemonchamp', label: '高分租借 · 口袋训练家图鉴' },
     { key: 'pokefeed', label: '玩家分享 · PokeFeed' },
     { key: 'user', label: '玩家上传' },

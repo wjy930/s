@@ -3,7 +3,7 @@ name: Auto Sync Teams
 # 队伍数据自动同步（v1.1.10 起：只同步数据，不再发版）
 #
 # 流程：每天定时跑 scripts/sync-data.mjs（MetaPulse / poch.ms /
-# pokemonchamp.club / PokeFeed 四个来源，复用已有脚本），有新队伍就提交
+# pokemonchamp.club / PokeFeed / Pikalytics / Limitless 官方大赛六个来源），有新队伍就提交
 # 种子文件到 main。仅此而已——不升版本号、不打 tag、不建 Release、
 # 不触发 APK 构建、不触发 PWA 部署。
 #
@@ -115,6 +115,7 @@ jobs:
               'poch.ms ' + (s.poch?.teams ?? 0) + ' 支',
               'pokemonchamp.club ' + (s.pokemonchamp?.teams ?? 0) + ' 支',
               'PokeFeed ' + (s.pokefeed?.teams ?? 0) + ' 支',
+              'Limitless官方大赛 ' + (s.limitless?.teams ?? 0) + ' 支',
             ].join(' · ');
             fs.appendFileSync(process.env.GITHUB_OUTPUT, 'total=' + total + '\n');
             fs.appendFileSync(process.env.GITHUB_OUTPUT, 'old_total=' + oldTotal + '\n');

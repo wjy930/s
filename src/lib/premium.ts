@@ -15,7 +15,7 @@
  *   5. PokeFeed 当前规则 M-D
  * （App 里已没有玩家上传，v1.0.4 随服务器去掉；空间那边玩家上传仍不入选。）
  *
- * 赛事来源队（TOURNAMENT_SOURCES）：poch.ms / Pikalytics 的锦标赛队伍，能力点未公布，
+ * 赛事来源队（TOURNAMENT_SOURCES）：poch.ms / Pikalytics / Limitless 官方大赛的锦标赛队伍，能力点未公布，
  * 只进队伍配置页的赛事入口，不进主列表、不进精品池、不进每日推荐。
  * 以后再有同类来源（无能力点、只赛事/天梯数据）加进 TOURNAMENT_SOURCES 即可，结构不用改。
  *
@@ -26,7 +26,7 @@
 import type { Team, TeamSource } from './types'
 
 /** 无能力点的赛事来源队：能力点未公布，只进赛事入口。 */
-export const TOURNAMENT_SOURCES: TeamSource[] = ['poch', 'pikalytics']
+export const TOURNAMENT_SOURCES: TeamSource[] = ['poch', 'pikalytics', 'limitless']
 
 /** 是不是赛事来源队（能力点未公布的那类）。 */
 export function isTournamentTeam(team: Team): boolean {

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * 数据同步脚本 — 从五个高手队伍来源拉取最新队伍，写入 src/data/seed/。
+ * 数据同步脚本 — 从六个高手队伍来源拉取最新队伍，写入 src/data/seed/。
  *
  * 来源（见 docs/data-sources.md，2026-12-04 实测）：
  *  1. MetaPulse — https://metapulse.minim-labs.app/en/usage/vgc-reg-md/teams
@@ -27,6 +27,11 @@
  *     的 Showdown 文本里补。能力点一律记为未知（UI 显示“未公布”）。
  *     只取有分量的子集：最近 50 场赛事里 M-D 规则、已完赛、32 人以上
  *     的赛事，每场取前 8 名。robots.txt 放行（User-agent: * Allow: /）。
+ *  6. Limitless VGC 官方大赛 — https://limitlessvgc.com/tournaments
+ *     官方 Regional / International / Worlds 完整队伍表（源自 rk9.gg 等
+ *     公开队伍单），SSR、无登录、robots 全放行。最近 15 场、宝冠军规则
+ *     （M-A 到 M-D）、每场前 32 名；能力点不公布，显示“未公布”。
+ *     补 pikalytics 社区赛覆盖不到的 RK9 官方大赛（如拉斯维加斯）。
  *
  * 中文名：构建时查 PokeAPI 的 names[]（zh-hans）做映射，查不到用英文原文
  * 并记入 zhUnmapped。映射结果缓存在 _zh-name-cache.json，重复运行不再重复请求。
@@ -54,7 +59,7 @@ const BROWSER_UA =
   'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36'
 const FETCH_TIMEOUT_MS = 30_000
 
-const failures = { metapulse: [], poch: [], pokemonchamp: [], pokefeed: [], pikalytics: [] }
+const failures = { metapulse: [], poch: [], pokemonchamp: [], pokefeed: [], pikalytics: [], limitless: [] }
 function fail(source, message) {
   failures[source].push(message)
   console.warn(`[sync-data:${source}] ${message}`)
@@ -406,12 +411,12 @@ function parseForm(speciesEnRaw) {
   return { speciesEn: raw, form: undefined, isMega: false }
 }
 
-/** 从道具名判定超级进化（如 Charizardite Y、Greninjite、Greninja Mega Stone）。 */
+/** 从道具名判定超级进化（如 Charizardite Y、Garchompite Z、Greninjite）。 */
 function megaFromItem(itemEn) {
   if (!itemEn) return null
   if (itemEn === 'Eviolite') return null // 进化奇石不是超级石
-  const m = itemEn.match(/ ([XY])$/)
-  if (/ite( [XY])?$/i.test(itemEn) || /mega stone$/i.test(itemEn)) {
+  const m = itemEn.match(/ ([XYZ])$/)
+  if (/ite( [XYZ])?$/i.test(itemEn) || /mega stone$/i.test(itemEn)) {
     return m ? `超级进化${m[1]}` : '超级进化'
   }
   return null
@@ -486,7 +491,7 @@ const NAME_FIXES = {
 
 /** 来源公布的能力点数无效（每项 0–32 但合计 ≠66，源站自己也标注数据存疑）时，
  *  不展示错误数值，改按“未公布”处理；计数汇总到 _sync-status.json。 */
-const invalidPointsBySource = { metapulse: 0, poch: 0, pokemonchamp: 0, pikalytics: 0 }
+const invalidPointsBySource = { metapulse: 0, poch: 0, pokemonchamp: 0, pikalytics: 0, limitless: 0 }
 
 /**
  * @param raw { speciesEn, dexNum?, itemEn?, abilityEn?, natureEn?, points?, pointsUnknown?, movesEn }
@@ -1563,6 +1568,146 @@ async function fetchPikalytics() {
   return { teams, ...stats }
 }
 
+
+// ---------------------------------------------------------------------------
+// 来源 6：Limitless VGC 官方大赛（limitlessvgc.com，2026-12-13 接入）
+// ---------------------------------------------------------------------------
+//
+// 官方 Regional / International / Worlds 的完整队伍表（数据源自述为
+// rk9.gg / playlatam.net 的公开队伍单），SSR 直出、无需登录，
+// robots.txt 为 User-agent: * / Disallow:（空，全放行）。
+// 枚举：/tournaments 列表页第一页（最近 25 场官方大赛）；逐场拉
+// /tournaments/<id>/teams 一页含全部已公布队伍（Day2 全量，如拉斯维加斯
+// 984 人公布 282 支），页头有明确 Regulation Set 与日期。
+// 只收宝冠军规则（M-A 到 M-D）的场次，每场取前 32 名；能力点不公布，
+// 一律 pointsUnknown 显示“未公布”，绝不编造。
+// 与 pikalytics 的区别：pikalytics 是 Limitless 社区赛（play.limitlesstcg.com）
+// 前 8 名，这里是官方大赛本体，补上 RK9 大赛拉不到的缺口。
+
+const LV_BASE = 'https://limitlessvgc.com'
+const LV_MAX_TOURNAMENTS = 15 // 列表页最近 15 场官方大赛
+const LV_TOP_TEAMS_PER_TOURNAMENT = 32 // 每场取前 32 名
+const LV_REGULATIONS = new Set(['M-A', 'M-B', 'M-C', 'M-D'])
+
+/** Limitless 物种展示名 → 种子口径（地区形态/性别/永恒之花改后缀写法）。 */
+function lvSpeciesEn(name) {
+  const s = decodeEntities(name).trim()
+  const regional = s.match(/^(Hisuian|Alolan|Galarian|Paldean)\s+(.+)$/)
+  if (regional) {
+    const suffix = { Hisuian: 'Hisui', Alolan: 'Alola', Galarian: 'Galar', Paldean: 'Paldea' }[regional[1]]
+    return `${regional[2]}-${suffix}`
+  }
+  const gender = s.match(/^(Female|Male)\s+(.+)$/)
+  if (gender) return `${gender[2]}-${gender[1] === 'Female' ? 'F' : 'M'}`
+  if (s === 'Eternal Flower Floette') return 'Floette-Eternal'
+  return s
+}
+
+/** 解析官方大赛 teams 页：返回 { regulation, dateText, teams: [{rank, player, rawMembers}] }。 */
+function parseLimitlessOfficialTeams(html) {
+  const regMatch = html.match(/Regulation Set (M-[A-D])/)
+  const regulation = regMatch ? regMatch[1] : null
+  const dateMatch = html.match(/(\d{1,2}(?:st|nd|rd|th)?\s+[A-Z][a-z]+\s+\d{4})\s*•/)
+  const teams = []
+  for (const block of html.split('<div class="tournament-decklist">').slice(1)) {
+    const head = block.match(/teamlist-toggle"[^>]*>(\d+)(?:st|nd|rd|th)\s+([^<]+)</)
+    if (!head) continue
+    const rank = Number(head[1])
+    const player = decodeEntities(head[2]).trim()
+    const rawMembers = []
+    for (const pm of block.matchAll(/<div class="pkmn"[^>]*>([\s\S]*?)(?=<div class="pkmn"|<\/section>|$)/g)) {
+      const body = pm[1]
+      const nameMatch = body.match(/<div class="name">\s*<a[^>]*>([^<]+)<\/a>/)
+      if (!nameMatch) continue
+      const itemMatch = body.match(/<div class="item">([^<]+)<\/div>/)
+      const abilityMatch = body.match(/<div class="ability">Ability:\s*([^<]+)<\/div>/)
+      const natureMatch = body.match(/<div class="nature">([^<]+) Nature<\/div>/)
+      const movesMatch = body.match(/<ul class="moves">([\s\S]*?)<\/ul>/)
+      const movesEn = movesMatch
+        ? [...movesMatch[1].matchAll(/<li>([^<]+)<\/li>/g)].map((m) => decodeEntities(m[1]).trim())
+        : []
+      let itemEn = itemMatch ? decodeEntities(itemMatch[1]).trim() : undefined
+      if (itemEn && /^(nothing|no item)$/i.test(itemEn)) itemEn = undefined
+      rawMembers.push({
+        speciesEn: lvSpeciesEn(nameMatch[1]),
+        ...(itemEn ? { itemEn } : {}),
+        ...(abilityMatch ? { abilityEn: decodeEntities(abilityMatch[1]).trim() } : {}),
+        ...(natureMatch ? { natureEn: natureMatch[1].trim() } : {}),
+        pointsUnknown: true, // 官方队伍表不公布能力点，绝不编造
+        movesEn,
+      })
+      if (rawMembers.length === 6) break
+    }
+    if (rawMembers.length === 6) teams.push({ rank, player, rawMembers })
+  }
+  return { regulation, dateText: dateMatch ? dateMatch[1] : null, teams }
+}
+
+async function fetchLimitlessOfficial() {
+  const stats = { tournamentsSeen: 0, qualified: 0, candidates: 0, skippedRegulation: 0 }
+  let listHtml
+  try {
+    listHtml = await fetchText(`${LV_BASE}/tournaments`)
+  } catch (e) {
+    fail('limitless', `赛事列表抓取失败：${e.message}`)
+    return { teams: [], ...stats }
+  }
+  const entries = []
+  const seen = new Set()
+  for (const m of listHtml.matchAll(/href="\/tournaments\/(\d+)"[^>]*>([^<]+)</g)) {
+    const id = m[1]
+    const name = decodeEntities(m[2]).trim()
+    if (!name || seen.has(id)) continue
+    seen.add(id)
+    entries.push({ id, name })
+    if (entries.length >= LV_MAX_TOURNAMENTS) break
+  }
+  console.log(`[sync-data:limitless] 官方大赛列表 ${entries.length} 场`)
+  const descriptors = []
+  for (const entry of entries) {
+    let parsed
+    try {
+      parsed = parseLimitlessOfficialTeams(
+        await fetchText(`${LV_BASE}/tournaments/${entry.id}/teams`),
+      )
+    } catch (e) {
+      fail('limitless', `${entry.name}：teams 页抓取失败：${e.message}`)
+      continue
+    }
+    stats.tournamentsSeen++
+    if (!parsed.regulation || !LV_REGULATIONS.has(parsed.regulation)) {
+      stats.skippedRegulation++
+      continue
+    }
+    if (parsed.teams.length === 0) continue
+    stats.qualified++
+    const date = parsed.dateText ? new Date(parsed.dateText.replace(/(\d+)(st|nd|rd|th)/, '$1')) : null
+    const updatedAt = date && Number.isFinite(date.getTime()) ? date.toISOString() : generatedAt
+    const top = parsed.teams
+      .sort((a, b) => a.rank - b.rank)
+      .slice(0, LV_TOP_TEAMS_PER_TOURNAMENT)
+    for (const team of top) {
+      stats.candidates++
+      descriptors.push({
+        id: `limitless-${entry.id}-${team.rank}-${slugifyEnglish(team.player)}`,
+        title: `${team.player} · ${entry.name} · 第${team.rank}名`.slice(0, 80),
+        format: 'double',
+        source: 'limitless',
+        player: team.player,
+        tournament: entry.name,
+        record: `第${team.rank}名`,
+        rank: team.rank,
+        regulation: parsed.regulation,
+        updatedAt,
+        rawMembers: team.rawMembers,
+      })
+    }
+    await sleep(300)
+  }
+  const teams = await assembleTeams(descriptors)
+  return { teams, ...stats }
+}
+
 // ---------------------------------------------------------------------------
 // 附加：上榜宝可梦中文名 / 图鉴编号（供使用率页签离线显示中文名）
 // ---------------------------------------------------------------------------
@@ -1775,28 +1920,36 @@ console.log(
     `物种对不上跳过 ${pikalyticsResult.mismatchSkipped} 支）`,
 )
 
+const limitlessResult = await fetchLimitlessOfficial()
+console.log(
+  `[sync-data:limitless] 成功 ${limitlessResult.teams.length} 支（${limitlessResult.tournamentsSeen} 场官方大赛，` +
+    `${limitlessResult.qualified} 场宝冠军规则，候选前 32 名 ${limitlessResult.candidates} 支，` +
+    `非宝冠军规则跳过 ${limitlessResult.skippedRegulation} 场）`,
+)
+
 const mergedRaw = [
   ...metapulseTeams,
   ...pochResult.teams,
   ...pccResult.teams,
   ...pokefeedResult.teams,
   ...pikalyticsResult.teams,
+  ...limitlessResult.teams,
 ]
 const deduped = dedupeTeams(mergedRaw)
 console.log(
   `[sync-data] 跨来源去重：合并 ${mergedRaw.length} 支，租借码重复 ${deduped.codeDupes} 条，配置重复 ${deduped.sigDupes} 条，剩余 ${deduped.teams.length} 支`,
 )
 // 能力点规则（2026-12-09 起）：没能力点的队伍直接不要（六只成员的能力点数
-// 必须全部公布），但 poch.ms 与 pikalytics 例外——这两家都不公布能力点数，
+// 必须全部公布），但 poch.ms、pikalytics 与 limitless 官方大赛例外——都不公布能力点数，
 // 整支都没有点数，按用户决定放宽进种子，能力点显示“未公布”，绝不编造。
 // 其他来源照旧。
 const droppedNoPoints = {}
 for (const t of deduped.teams) {
-  if (t.source !== 'poch' && t.source !== 'pikalytics' && !hasCompletePoints(t))
+  if (t.source !== 'poch' && t.source !== 'pikalytics' && t.source !== 'limitless' && !hasCompletePoints(t))
     droppedNoPoints[t.source] = (droppedNoPoints[t.source] ?? 0) + 1
 }
 const withPoints = deduped.teams.filter(
-  (t) => t.source === 'poch' || t.source === 'pikalytics' || hasCompletePoints(t),
+  (t) => t.source === 'poch' || t.source === 'pikalytics' || t.source === 'limitless' || hasCompletePoints(t),
 )
 console.log(
   `[sync-data] 剔除没能力点的队伍 ${deduped.teams.length - withPoints.length} 支（${Object.entries(droppedNoPoints)
@@ -1845,7 +1998,8 @@ const status = {
       failures.poch.length +
       failures.pokemonchamp.length +
       failures.pokefeed.length +
-      failures.pikalytics.length >
+      failures.pikalytics.length +
+      failures.limitless.length >
     0
       ? 'partial'
       : 'ok',
@@ -1880,6 +2034,14 @@ const status = {
       limitlessFail: pikalyticsResult.limitlessFail,
       mismatchSkipped: pikalyticsResult.mismatchSkipped,
       failures: failures.pikalytics,
+    },
+    limitless: {
+      teams: limitlessResult.teams.length,
+      tournamentsSeen: limitlessResult.tournamentsSeen,
+      qualifiedTournaments: limitlessResult.qualified,
+      candidates: limitlessResult.candidates,
+      skippedRegulation: limitlessResult.skippedRegulation,
+      failures: failures.limitless,
     },
   },
   /** 跨来源去重汇总（租借码优先，其次完整配置签名）。 */
@@ -1931,5 +2093,5 @@ try {
 console.log(`[sync-data] 完成：共 ${allTeams.length} 支队伍 → src/data/seed/teams.json`)
 console.log(`[sync-data] 未找到中文译名：${zhUnmapped.length} 个（见 _sync-status.json）`)
 console.log(
-  `[sync-data] 失败记录：MetaPulse ${failures.metapulse.length} / poch ${failures.poch.length} / pokemonchamp ${failures.pokemonchamp.length} / pokefeed ${failures.pokefeed.length} / pikalytics ${failures.pikalytics.length}`,
+  `[sync-data] 失败记录：MetaPulse ${failures.metapulse.length} / poch ${failures.poch.length} / pokemonchamp ${failures.pokemonchamp.length} / pokefeed ${failures.pokefeed.length} / pikalytics ${failures.pikalytics.length} / limitless ${failures.limitless.length}`,
 )

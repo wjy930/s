@@ -563,7 +563,8 @@
     "babiri-berry": "霹霹果",
     "mirror-herb": "模仿香草",
     "starminite": "宝石海星进化石",
-    "whipped-dream": "泡沫奶油"
+    "whipped-dream": "泡沫奶油",
+    "adrenaline-orb": "胆怯球"
   },
   "ability": {
     "grassy-surge": "青草制造者",
@@ -752,7 +753,9 @@
     "reckless": "舍身",
     "sweet-veil": "甜幕",
     "earth-eater": "食土",
-    "analytic": "分析"
+    "analytic": "分析",
+    "rattled": "胆怯",
+    "effect-spore": "孢子"
   },
   "nature": {
     "adamant": "固执",

@@ -1,31 +1,31 @@
 {
-  "generatedAt": "2026-12-12T09:59:27.686Z",
+  "generatedAt": "2026-12-13T04:33:48.357Z",
   "season": "M9",
   "regulation": "M-D",
   "status": "partial",
   "sources": {
     "metapulse": {
-      "teams": 20,
+      "teams": 22,
       "failures": []
     },
     "poch": {
-      "teams": 285,
-      "rawEntries": 356,
+      "teams": 292,
+      "rawEntries": 361,
       "deduped": 3,
-      "rosterOnlySkipped": 68,
+      "rosterOnlySkipped": 66,
       "regulationInferred": {
-        "M-D": 176,
+        "M-D": 183,
         "M-C": 0
       },
       "failures": []
     },
     "pokemonchamp": {
-      "teams": 352,
+      "teams": 355,
       "pages": 16,
-      "ids": 367,
+      "ids": 370,
       "failures": [
-        "16：赛制未公布（站内标注待核验），跳过",
         "14：赛制未公布（站内标注待核验），跳过",
+        "16：赛制未公布（站内标注待核验），跳过",
         "13：赛制未公布（站内标注待核验），跳过",
         "12：赛制未公布（站内标注待核验），跳过",
         "11：赛制未公布（站内标注待核验），跳过",
@@ -35,16 +35,16 @@
         "7：赛制未公布（站内标注待核验），跳过",
         "6：赛制未公布（站内标注待核验），跳过",
         "5：赛制未公布（站内标注待核验），跳过",
-        "4：赛制未公布（站内标注待核验），跳过",
         "3：赛制未公布（站内标注待核验），跳过",
+        "4：赛制未公布（站内标注待核验），跳过",
         "2：赛制未公布（站内标注待核验），跳过",
         "1：赛制未公布（站内标注待核验），跳过"
       ]
     },
     "pokefeed": {
-      "teams": 340,
+      "teams": 342,
       "byRegulation": {
-        "M-D": 43,
+        "M-D": 45,
         "M-C": 208,
         "M-B": 89
       },
@@ -62,38 +62,47 @@
         "off-meta-fight-club-14-50-usd-prize-pool-546770/Postar：物种与 Pikalytics 队伍表对不上，跳过",
         "off-meta-fight-club-14-50-usd-prize-pool-546770/Flaneurx：物种与 Pikalytics 队伍表对不上，跳过"
       ]
+    },
+    "limitless": {
+      "teams": 479,
+      "tournamentsSeen": 15,
+      "qualifiedTournaments": 15,
+      "candidates": 479,
+      "skippedRegulation": 0,
+      "failures": []
     }
   },
   "deduped": {
-    "mergedRaw": 1211,
+    "mergedRaw": 1704,
     "byRentalCode": 7,
-    "byConfig": 46
+    "byConfig": 144
   },
   "droppedNoPoints": {
-    "total": 92,
+    "total": 91,
     "bySource": {
       "pokemonchamp": 39,
-      "pokefeed": 53
+      "pokefeed": 52
     }
   },
   "droppedIllegal": {
-    "total": 13,
+    "total": 15,
     "bySource": {
-      "metapulse": 13
+      "metapulse": 15
     }
   },
   "ordering": "regulation desc, updatedAt desc",
-  "totalTeams": 1053,
+  "totalTeams": 1447,
   "rankedNames": 288,
   "invalidPointsMembers": {
     "metapulse": 0,
     "poch": 0,
     "pokemonchamp": 79,
     "pikalytics": 0,
+    "limitless": 0,
     "pokefeed": null
   },
   "zhUnmapped": {
-    "count": 51,
+    "count": 57,
     "sample": [
       "Ace",
       "Aquabreak",
@@ -107,6 +116,7 @@
       "Dragon",
       "Dragonite Mega Stone",
       "Drain",
+      "Earthpulse",
       "Fake",
       "Falinks Mega Stone",
       "Fatalclaw",
@@ -118,11 +128,13 @@
       "Golisopodite",
       "Heatran Mega Stone",
       "Heatwave",
+      "Held Item:",
       "Iron Treads",
       "Leek",
       "Magicalflame",
       "Malic Acid",
       "Mega Phalanx",
+      "Naïve",
       "Nectar of the Gods",
       "None",
       "Omni-Transform",
@@ -135,6 +147,7 @@
       "Revival Prayer",
       "Rumination",
       "Sableyeite",
+      "Sakiokuri",
       "Schorching Sands",
       "Scolipedeite",
       "Seclusion",
@@ -145,7 +158,9 @@
       "Surfing Tail",
       "Tail Shed",
       "Tatsugiri Mega Stone",
-      "Wide Destruction"
+      "Wash Rotom",
+      "Wide Destruction",
+      "Yamaarashi"
     ]
   }
 }
