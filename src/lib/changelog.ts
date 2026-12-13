@@ -12,6 +12,12 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.4.2',
+    notes: [
+      '修复搜索地区形态宝可梦时无法正确匹配的问题',
+    ],
+  },
+  {
     version: '1.4.1',
     notes: [
       '修复安卓端未收到新版本更新提醒的问题',

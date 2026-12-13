@@ -73,6 +73,34 @@ export function matchPinyinTier(query: string, pinyin: string): number {
   return 2
 }
 
+/**
+ * 地区形态的中文名前缀别名：名表里地区形态的 zh 只有基础名
+ * （arcanine-hisui 的 zh 是「风速狗」，没有「洗翠」），搜「洗」
+ * 永远命中不了。按英文名后缀（slug 的 -hisui 或展示名的 Hisui）
+ * 补一个「洗翠风速狗」别名参与匹配，只影响检索、不改显示名。
+ */
+const REGIONAL_ALIASES: Array<{ suffix: string; zh: string; pinyin: string }> = [
+  { suffix: 'hisui', zh: '洗翠', pinyin: 'xi cui' },
+  { suffix: 'alola', zh: '阿罗拉', pinyin: 'a luo la' },
+  { suffix: 'galar', zh: '伽勒尔', pinyin: 'jia le er' },
+  { suffix: 'paldea', zh: '帕底亚', pinyin: 'pa di ya' },
+]
+
+function regionalAlias(
+  nameZh: string | undefined,
+  nameEn: string,
+  pinyin?: string | undefined,
+): { zh: string; pinyin?: string } | null {
+  if (!nameZh) return null
+  const en = nameEn.toLowerCase()
+  for (const r of REGIONAL_ALIASES) {
+    if ((en.endsWith(`-${r.suffix}`) || en.endsWith(` ${r.suffix}`)) && !nameZh.startsWith(r.zh)) {
+      return { zh: r.zh + nameZh, pinyin: pinyin ? `${r.pinyin} ${pinyin}` : undefined }
+    }
+  }
+  return null
+}
+
 /** 对中/英文名/拼音取最好档位（任一命中即命中；-1 为都不命中）。 */
 export function bestNameTier(
   query: string,
@@ -85,6 +113,14 @@ export function bestNameTier(
   if (pinyin) tiers.push(matchPinyinTier(query, pinyin))
   if (nameZh && pinyin) tiers.push(matchMixedTier(query, nameZh, pinyin))
   if (nameZh) tiers.push(mixedZhFallbackTier(query, nameZh))
+  const alias = regionalAlias(nameZh, nameEn, pinyin)
+  if (alias) {
+    tiers.push(matchTier(query, alias.zh))
+    if (alias.pinyin) {
+      tiers.push(matchPinyinTier(query, alias.pinyin))
+      tiers.push(matchMixedTier(query, alias.zh, alias.pinyin))
+    }
+  }
   const hit = tiers.filter((t) => t >= 0)
   return hit.length ? Math.min(...hit) : -1
 }
@@ -120,13 +156,24 @@ export function matchSourceTiers(
     const hit = [a, b].filter((t) => t >= 0)
     return hit.length ? Math.min(...hit) : -1
   }
+  const alias = regionalAlias(nameZh, nameEn, pinyin)
   return {
-    zh: nameZh ? minOrNeg(matchTier(query, nameZh), mixedZhFallbackTier(query, nameZh)) : -1,
+    zh: nameZh
+      ? minOrNeg(
+          minOrNeg(matchTier(query, nameZh), mixedZhFallbackTier(query, nameZh)),
+          alias ? matchTier(query, alias.zh) : -1,
+        )
+      : -1,
     en: matchTier(query, nameEn),
     // 混合查询（中文+拼音混打，如 “大niu”）算拼音来源：它本质上是按拼音找中文名。
     py: minOrNeg(
-      pinyin ? matchPinyinTier(query, pinyin) : -1,
-      nameZh && pinyin ? matchMixedTier(query, nameZh, pinyin) : -1,
+      minOrNeg(
+        pinyin ? matchPinyinTier(query, pinyin) : -1,
+        nameZh && pinyin ? matchMixedTier(query, nameZh, pinyin) : -1,
+      ),
+      alias?.pinyin
+        ? minOrNeg(matchPinyinTier(query, alias.pinyin), matchMixedTier(query, alias.zh, alias.pinyin))
+        : -1,
     ),
   }
 }
