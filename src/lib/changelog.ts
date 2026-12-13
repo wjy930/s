@@ -14,6 +14,7 @@ export const CHANGELOG: ChangelogEntry[] = [
   {
     version: '1.4.2',
     notes: [
+      '新增官方大赛队伍数据，赛事入口收录范围扩充',
       '修复搜索地区形态宝可梦时无法正确匹配的问题',
     ],
   },
