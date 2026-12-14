@@ -19,7 +19,9 @@ name: Auto Sync Teams
 # 拉的就是仓库里的这些文件——不提交，运行时拉取就拉不到新数据。
 #
 # 触发：
-# - 定时：每天 19:00 UTC = 次日 03:00 北京时间（用户深夜，避开活跃时间）
+# - 定时：每天 16:23 UTC = 次日 00:23 北京时间（用户深夜，避开活跃时间；
+#   非整点是为避开 GitHub 整点定时任务高峰——原 03:00 整点实际常被
+#   延迟到下午才跑，2026-12-14 改）
 # - 手动：Actions 页点 Run workflow（workflow_dispatch）
 #
 # 为什么不需要任何 secret（必读）：
@@ -41,7 +43,7 @@ name: Auto Sync Teams
 
 on:
   schedule:
-    - cron: '0 19 * * *'
+    - cron: '23 16 * * *'
   workflow_dispatch:
 
 permissions:
