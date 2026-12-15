@@ -515,6 +515,8 @@ const NAME_FIXES = {
     Heatwave: 'Heat Wave',
     'Schorching Sands': 'Scorching Sands',
     Fake: 'Fake Out',
+    // 源站拼写错误（2026-12-15）：Hydro Canon 少一个 n = Hydro Cannon（加农水炮）。
+    'Hydro Canon': 'Hydro Cannon',
   },
   ability: {
     Adatability: 'Adaptability',
@@ -524,6 +526,8 @@ const NAME_FIXES = {
     诅咒之躯: 'Cursed Body',
     'Amor Tail': 'Armor Tail',
     'Lighting Rod': 'Lightning Rod',
+    // 源站拼写错误（2026-12-15）：ligthining rod = Lightning Rod（避雷针）。
+    'ligthining rod': 'Lightning Rod',
     // pokemonchamp.club 机翻名：Ace=大将（仆刀将军）、Copy=复制（沙奈朵）、
     // Dragon=龙颚（雷吉铎拉戈）、Omni-Transform=全能变身（海豚侠）、
     // Nectar of the Gods=甘露之蜜（蜜集大蛇）、Surfing Tail=冲浪之尾（雷丘）、
@@ -559,6 +563,9 @@ const NAME_FIXES = {
     'Raichu Mega StoneX': 'Raichunite X',
     'Raichu Mega StoneY': 'Raichunite Y',
     'Charizard Mega StoneY': 'Charizardite Y',
+    // 烈咬陆鲨没有 Y 石（只有普通石与 Z 石）；选手把 Z 写成 Y 且拼错石名
+    // （2026-12-15 Mark 定按 Z 石改，特攻配置与种子内 Z 石配置一致）。
+    'Garchomposite Y': 'Garchompite Z',
   },
 }
 
@@ -637,8 +644,10 @@ async function buildMember(raw) {
     if (!zh) unmapped.push(mv)
   }
 
-  // 超级进化：优先道具判定（道具名含 X/Y 时能区分），其次物种名后缀。
-  const megaForm = megaFromItem(raw.itemEn)
+  // 超级进化：优先道具判定（道具名含 X/Y/Z 时能区分），其次物种名后缀。
+  // 用修正后的道具名判定，异写/笔误（如 Garchomposite Y→Garchompite Z）
+  // 才能推导出正确形态（超级进化Z 而非超级进化Y）。
+  const megaForm = megaFromItem(itemEn)
   const isMega = Boolean(megaForm || megaFromName)
   const finalForm = megaForm ?? form
 
