@@ -1,40 +1,40 @@
 {
-  "generatedAt": "2026-12-13T07:48:51.569Z",
+  "generatedAt": "2026-12-15T01:31:56.265Z",
   "season": "M9",
   "regulation": "M-D",
   "status": "partial",
   "sources": {
     "metapulse": {
-      "teams": 22,
+      "teams": 26,
       "failures": []
     },
     "poch": {
-      "teams": 293,
-      "rawEntries": 364,
-      "deduped": 3,
-      "rosterOnlySkipped": 68,
+      "teams": 318,
+      "rawEntries": 392,
+      "deduped": 2,
+      "rosterOnlySkipped": 72,
       "regulationInferred": {
-        "M-D": 184,
+        "M-D": 200,
         "M-C": 0
       },
       "failures": []
     },
     "pokemonchamp": {
-      "teams": 355,
-      "pages": 16,
-      "ids": 370,
+      "teams": 376,
+      "pages": 17,
+      "ids": 391,
       "failures": [
         "16：赛制未公布（站内标注待核验），跳过",
         "14：赛制未公布（站内标注待核验），跳过",
-        "12：赛制未公布（站内标注待核验），跳过",
         "13：赛制未公布（站内标注待核验），跳过",
+        "12：赛制未公布（站内标注待核验），跳过",
         "11：赛制未公布（站内标注待核验），跳过",
-        "9：赛制未公布（站内标注待核验），跳过",
         "10：赛制未公布（站内标注待核验），跳过",
-        "7：赛制未公布（站内标注待核验），跳过",
-        "6：赛制未公布（站内标注待核验），跳过",
+        "9：赛制未公布（站内标注待核验），跳过",
         "8：赛制未公布（站内标注待核验），跳过",
+        "6：赛制未公布（站内标注待核验），跳过",
         "5：赛制未公布（站内标注待核验），跳过",
+        "7：赛制未公布（站内标注待核验），跳过",
         "4：赛制未公布（站内标注待核验），跳过",
         "3：赛制未公布（站内标注待核验），跳过",
         "2：赛制未公布（站内标注待核验），跳过",
@@ -42,26 +42,23 @@
       ]
     },
     "pokefeed": {
-      "teams": 343,
+      "teams": 348,
       "byRegulation": {
-        "M-D": 46,
+        "M-D": 51,
         "M-C": 208,
         "M-B": 89
       },
       "failures": []
     },
     "pikalytics": {
-      "teams": 206,
+      "teams": 168,
       "tournamentsSeen": 50,
-      "qualifiedTournaments": 26,
-      "top8Candidates": 208,
-      "limitlessOk": 206,
+      "qualifiedTournaments": 21,
+      "top8Candidates": 168,
+      "limitlessOk": 168,
       "limitlessFail": 0,
-      "mismatchSkipped": 2,
-      "failures": [
-        "off-meta-fight-club-14-50-usd-prize-pool-546770/Postar：物种与 Pikalytics 队伍表对不上，跳过",
-        "off-meta-fight-club-14-50-usd-prize-pool-546770/Flaneurx：物种与 Pikalytics 队伍表对不上，跳过"
-      ]
+      "mismatchSkipped": 0,
+      "failures": []
     },
     "limitless": {
       "teams": 479,
@@ -73,14 +70,14 @@
     }
   },
   "deduped": {
-    "mergedRaw": 1698,
-    "byRentalCode": 7,
-    "byConfig": 150
+    "mergedRaw": 1715,
+    "byRentalCode": 10,
+    "byConfig": 137
   },
   "droppedNoPoints": {
-    "total": 92,
+    "total": 94,
     "bySource": {
-      "pokemonchamp": 39,
+      "pokemonchamp": 41,
       "pokefeed": 53
     }
   },
@@ -91,18 +88,22 @@
     }
   },
   "ordering": "regulation desc, updatedAt desc",
-  "totalTeams": 1434,
+  "totalTeams": 1459,
   "rankedNames": 288,
   "invalidPointsMembers": {
     "metapulse": 0,
     "poch": 0,
-    "pokemonchamp": 79,
+    "pokemonchamp": 86,
     "pikalytics": 0,
     "limitless": 0,
     "pokefeed": null
   },
   "zhUnmapped": {
-    "count": 0,
-    "sample": []
+    "count": 3,
+    "sample": [
+      "Garchomposite Y",
+      "Hydro Canon",
+      "ligthining rod"
+    ]
   }
 }
