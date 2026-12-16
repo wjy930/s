@@ -2042,6 +2042,43 @@ console.log(
     `非宝冠军规则跳过 ${limitlessResult.skippedRegulation} 场）`,
 )
 
+// 整源失败保险（2026-12-16，Mark 决定）：某个数据源整源抓取失败、0 支时
+// （如 pikalytics 对 GitHub 同步机器返回 403），沿用仓库现有种子里该源的
+// 队伍补回，而不是让总数一夜掉两百支。沿用的队伍保留来源标记，走正常
+// 跨来源去重合并；状态文件里以 carriedOver 标注。只在整源 0 支时触发，
+// 部分失败（有队但少了几支）照旧用新数据。
+const carriedOver = {}
+{
+  const sourceTeams = {
+    metapulse: metapulseTeams,
+    poch: pochResult.teams,
+    pokemonchamp: pccResult.teams,
+    pokefeed: pokefeedResult.teams,
+    pikalytics: pikalyticsResult.teams,
+    limitless: limitlessResult.teams,
+  }
+  const emptySources = Object.entries(sourceTeams)
+    .filter(([, teams]) => teams.length === 0)
+    .map(([source]) => source)
+  if (emptySources.length > 0) {
+    let prevTeams = []
+    try {
+      prevTeams = JSON.parse(await readFile(join(seedDir, 'teams.json'), 'utf8'))
+    } catch (e) {
+      console.warn(`[sync-data] 读取现有种子失败，整源失败保险无法沿用：${e.message}`)
+    }
+    for (const source of emptySources) {
+      const carried = prevTeams.filter((t) => t.source === source)
+      if (carried.length > 0) {
+        sourceTeams[source].push(...carried)
+        carriedOver[source] = carried.length
+        fail(source, `整源抓取失败（0 支），沿用现有种子该源 ${carried.length} 支`)
+        console.log(`[sync-data:${source}] 整源 0 支，沿用现有种子 ${carried.length} 支`)
+      }
+    }
+  }
+}
+
 const mergedRaw = [
   ...metapulseTeams,
   ...pochResult.teams,
@@ -2119,9 +2156,9 @@ const status = {
       ? 'partial'
       : 'ok',
   sources: {
-    metapulse: { teams: metapulseTeams.length, failures: failures.metapulse },
+    metapulse: { teams: metapulseTeams.length, ...(carriedOver.metapulse ? { carriedOver: carriedOver.metapulse } : {}), failures: failures.metapulse },
     poch: {
-      teams: pochResult.teams.length,
+      teams: pochResult.teams.length, ...(carriedOver.poch ? { carriedOver: carriedOver.poch } : {}),
       rawEntries: pochResult.rawEntries,
       deduped: pochResult.deduped,
       rosterOnlySkipped: pochResult.rosterOnly,
@@ -2130,18 +2167,18 @@ const status = {
       failures: failures.poch,
     },
     pokemonchamp: {
-      teams: pccResult.teams.length,
+      teams: pccResult.teams.length, ...(carriedOver.pokemonchamp ? { carriedOver: carriedOver.pokemonchamp } : {}),
       pages: pccResult.pages,
       ids: pccResult.ids,
       failures: failures.pokemonchamp,
     },
     pokefeed: {
-      teams: pokefeedResult.teams.length,
+      teams: pokefeedResult.teams.length, ...(carriedOver.pokefeed ? { carriedOver: carriedOver.pokefeed } : {}),
       byRegulation: pokefeedResult.byRegulation,
       failures: failures.pokefeed,
     },
     pikalytics: {
-      teams: pikalyticsResult.teams.length,
+      teams: pikalyticsResult.teams.length, ...(carriedOver.pikalytics ? { carriedOver: carriedOver.pikalytics } : {}),
       tournamentsSeen: pikalyticsResult.tournamentsSeen,
       qualifiedTournaments: pikalyticsResult.qualified,
       top8Candidates: pikalyticsResult.top8,
@@ -2151,7 +2188,7 @@ const status = {
       failures: failures.pikalytics,
     },
     limitless: {
-      teams: limitlessResult.teams.length,
+      teams: limitlessResult.teams.length, ...(carriedOver.limitless ? { carriedOver: carriedOver.limitless } : {}),
       tournamentsSeen: limitlessResult.tournamentsSeen,
       qualifiedTournaments: limitlessResult.qualified,
       candidates: limitlessResult.candidates,
