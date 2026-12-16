@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-15T12:52:44.942Z",
+  "generatedAt": "2026-12-16T00:11:01.806Z",
   "season": "M9",
   "regulation": "M-D",
   "status": "partial",
@@ -9,57 +9,57 @@
       "failures": []
     },
     "poch": {
-      "teams": 318,
-      "rawEntries": 392,
-      "deduped": 2,
-      "rosterOnlySkipped": 72,
+      "teams": 283,
+      "rawEntries": 345,
+      "deduped": 1,
+      "rosterOnlySkipped": 61,
       "regulationInferred": {
-        "M-D": 200,
+        "M-D": 180,
         "M-C": 0
       },
       "failures": []
     },
     "pokemonchamp": {
-      "teams": 376,
+      "teams": 379,
       "pages": 17,
-      "ids": 391,
+      "ids": 394,
       "failures": [
         "16：赛制未公布（站内标注待核验），跳过",
         "14：赛制未公布（站内标注待核验），跳过",
         "13：赛制未公布（站内标注待核验），跳过",
         "12：赛制未公布（站内标注待核验），跳过",
-        "10：赛制未公布（站内标注待核验），跳过",
         "11：赛制未公布（站内标注待核验），跳过",
+        "10：赛制未公布（站内标注待核验），跳过",
         "9：赛制未公布（站内标注待核验），跳过",
-        "7：赛制未公布（站内标注待核验），跳过",
         "8：赛制未公布（站内标注待核验），跳过",
-        "5：赛制未公布（站内标注待核验），跳过",
+        "7：赛制未公布（站内标注待核验），跳过",
         "6：赛制未公布（站内标注待核验），跳过",
-        "3：赛制未公布（站内标注待核验），跳过",
+        "5：赛制未公布（站内标注待核验），跳过",
         "4：赛制未公布（站内标注待核验），跳过",
+        "3：赛制未公布（站内标注待核验），跳过",
         "2：赛制未公布（站内标注待核验），跳过",
         "1：赛制未公布（站内标注待核验），跳过"
       ]
     },
     "pokefeed": {
-      "teams": 348,
+      "teams": 349,
       "byRegulation": {
-        "M-D": 51,
+        "M-D": 52,
         "M-C": 208,
         "M-B": 89
       },
       "failures": []
     },
     "pikalytics": {
-      "teams": 199,
-      "tournamentsSeen": 50,
-      "qualifiedTournaments": 25,
-      "top8Candidates": 200,
-      "limitlessOk": 199,
+      "teams": 0,
+      "tournamentsSeen": 0,
+      "qualifiedTournaments": 0,
+      "top8Candidates": 0,
+      "limitlessOk": 0,
       "limitlessFail": 0,
-      "mismatchSkipped": 1,
+      "mismatchSkipped": 0,
       "failures": [
-        "amyverse-vgc-champions-arena-23-cash-prize-8b870a/Toga6245：物种与 Pikalytics 队伍表对不上，跳过"
+        "枚举失败：HTTP 403"
       ]
     },
     "limitless": {
@@ -72,9 +72,9 @@
     }
   },
   "deduped": {
-    "mergedRaw": 1747,
-    "byRentalCode": 10,
-    "byConfig": 144
+    "mergedRaw": 1517,
+    "byRentalCode": 9,
+    "byConfig": 119
   },
   "droppedNoPoints": {
     "total": 94,
@@ -90,7 +90,7 @@
     }
   },
   "ordering": "regulation desc, updatedAt desc",
-  "totalTeams": 1484,
+  "totalTeams": 1280,
   "rankedNames": 288,
   "invalidPointsMembers": {
     "metapulse": 0,
