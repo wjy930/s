@@ -1,44 +1,44 @@
 {
-  "generatedAt": "2026-12-16T07:44:09.526Z",
+  "generatedAt": "2026-12-16T23:09:17.430Z",
   "season": "M9",
   "regulation": "M-D",
   "status": "partial",
   "sources": {
     "metapulse": {
-      "teams": 28,
+      "teams": 26,
       "failures": []
     },
     "poch": {
-      "teams": 286,
-      "rawEntries": 349,
+      "teams": 266,
+      "rawEntries": 328,
       "deduped": 1,
-      "rosterOnlySkipped": 62,
+      "rosterOnlySkipped": 61,
       "regulationInferred": {
-        "M-D": 183,
+        "M-D": 179,
         "M-C": 0
       },
       "failures": []
     },
     "pokemonchamp": {
-      "teams": 379,
+      "teams": 388,
       "pages": 17,
-      "ids": 394,
+      "ids": 403,
       "failures": [
         "16：赛制未公布（站内标注待核验），跳过",
         "14：赛制未公布（站内标注待核验），跳过",
         "13：赛制未公布（站内标注待核验），跳过",
-        "11：赛制未公布（站内标注待核验），跳过",
         "12：赛制未公布（站内标注待核验），跳过",
-        "9：赛制未公布（站内标注待核验），跳过",
+        "11：赛制未公布（站内标注待核验），跳过",
         "10：赛制未公布（站内标注待核验），跳过",
+        "9：赛制未公布（站内标注待核验），跳过",
         "8：赛制未公布（站内标注待核验），跳过",
+        "6：赛制未公布（站内标注待核验），跳过",
         "7：赛制未公布（站内标注待核验），跳过",
         "5：赛制未公布（站内标注待核验），跳过",
-        "6：赛制未公布（站内标注待核验），跳过",
-        "4：赛制未公布（站内标注待核验），跳过",
         "3：赛制未公布（站内标注待核验），跳过",
-        "1：赛制未公布（站内标注待核验），跳过",
-        "2：赛制未公布（站内标注待核验），跳过"
+        "4：赛制未公布（站内标注待核验），跳过",
+        "2：赛制未公布（站内标注待核验），跳过",
+        "1：赛制未公布（站内标注待核验），跳过"
       ]
     },
     "pokefeed": {
@@ -74,30 +74,30 @@
     }
   },
   "deduped": {
-    "mergedRaw": 1708,
-    "byRentalCode": 9,
-    "byConfig": 131
+    "mergedRaw": 1695,
+    "byRentalCode": 6,
+    "byConfig": 132
   },
   "droppedNoPoints": {
-    "total": 94,
+    "total": 95,
     "bySource": {
-      "pokemonchamp": 41,
+      "pokemonchamp": 42,
       "pokefeed": 53
     }
   },
   "droppedIllegal": {
-    "total": 15,
+    "total": 13,
     "bySource": {
-      "metapulse": 15
+      "metapulse": 13
     }
   },
   "ordering": "regulation desc, updatedAt desc",
-  "totalTeams": 1459,
+  "totalTeams": 1449,
   "rankedNames": 288,
   "invalidPointsMembers": {
     "metapulse": 0,
     "poch": 0,
-    "pokemonchamp": 86,
+    "pokemonchamp": 87,
     "pikalytics": 0,
     "limitless": 0,
     "pokefeed": null
