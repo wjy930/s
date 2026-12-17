@@ -1,14 +1,14 @@
 {
-  "generatedAt": "2026-12-16T23:13:19.258Z",
-  "resolved": 347,
-  "total": 349,
+  "generatedAt": "2026-12-17T20:43:53.191Z",
+  "resolved": 345,
+  "total": 347,
   "missing": [
-    "Greninja（羁绊Transform）|",
-    "Tatsugiri（Bowed posture）|超级进化"
+    "Tatsugiri（Bowed posture）|超级进化",
+    "Greninja（羁绊Transform）|"
   ],
-  "fallbacks": 347,
-  "champions": 334,
-  "artworkFallbackCount": 13,
+  "fallbacks": 345,
+  "champions": 333,
+  "artworkFallbackCount": 12,
   "pixelFallback": 0,
   "usageResolved": 288,
   "usageChampions": 277,
@@ -22,7 +22,6 @@
     "Maushold|",
     "Pawmot|",
     "Tauros-Paldea-Aqua|",
-    "Qwilfish (Hisui)|",
     "Tauros Paldea Aqua|",
     "Toxtricity Low Key|",
     "Meowstic|超级进化",
