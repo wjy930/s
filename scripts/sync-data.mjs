@@ -517,6 +517,13 @@ const NAME_FIXES = {
     Fake: 'Fake Out',
     // 源站拼写错误（2026-12-15）：Hydro Canon 少一个 n = Hydro Cannon（加农水炮）。
     'Hydro Canon': 'Hydro Cannon',
+    // poch 机翻/罗马音变体（2026-12-18 新增）：Mountainstorm（やまあらし）
+    // =山岚摔、Yakeppachi（やけっぱち）=豁出去、Thunderdive（サンダーダイブ）
+    // =闪电强袭；Galereturn 按 Mark 决定按燕返（Aerial Ace）改。
+    Mountainstorm: 'Storm Throw',
+    Yakeppachi: 'Temper Flare',
+    Thunderdive: 'Supercell Slam',
+    Galereturn: 'Aerial Ace',
   },
   ability: {
     Adatability: 'Adaptability',
