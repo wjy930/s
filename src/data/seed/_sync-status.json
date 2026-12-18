@@ -1,20 +1,20 @@
 {
-  "generatedAt": "2026-12-17T20:39:50.910Z",
+  "generatedAt": "2026-12-18T01:12:08.871Z",
   "season": "M9",
   "regulation": "M-D",
   "status": "partial",
   "sources": {
     "metapulse": {
-      "teams": 24,
+      "teams": 26,
       "failures": []
     },
     "poch": {
-      "teams": 262,
-      "rawEntries": 323,
+      "teams": 264,
+      "rawEntries": 327,
       "deduped": 0,
-      "rosterOnlySkipped": 61,
+      "rosterOnlySkipped": 63,
       "regulationInferred": {
-        "M-D": 158,
+        "M-D": 160,
         "M-C": 0
       },
       "failures": []
@@ -35,8 +35,8 @@
         "7：赛制未公布（站内标注待核验），跳过",
         "6：赛制未公布（站内标注待核验），跳过",
         "5：赛制未公布（站内标注待核验），跳过",
-        "4：赛制未公布（站内标注待核验），跳过",
         "3：赛制未公布（站内标注待核验），跳过",
+        "4：赛制未公布（站内标注待核验），跳过",
         "2：赛制未公布（站内标注待核验），跳过",
         "1：赛制未公布（站内标注待核验），跳过"
       ]
@@ -74,7 +74,7 @@
     }
   },
   "deduped": {
-    "mergedRaw": 1693,
+    "mergedRaw": 1697,
     "byRentalCode": 6,
     "byConfig": 134
   },
@@ -86,13 +86,13 @@
     }
   },
   "droppedIllegal": {
-    "total": 10,
+    "total": 11,
     "bySource": {
-      "metapulse": 10
+      "metapulse": 11
     }
   },
   "ordering": "regulation desc, updatedAt desc",
-  "totalTeams": 1448,
+  "totalTeams": 1451,
   "rankedNames": 288,
   "invalidPointsMembers": {
     "metapulse": 0,
@@ -103,12 +103,7 @@
     "pokefeed": null
   },
   "zhUnmapped": {
-    "count": 4,
-    "sample": [
-      "Galereturn",
-      "Mountainstorm",
-      "Thunderdive",
-      "Yakeppachi"
-    ]
+    "count": 0,
+    "sample": []
   }
 }
