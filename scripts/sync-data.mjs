@@ -524,6 +524,10 @@ const NAME_FIXES = {
     Yakeppachi: 'Temper Flare',
     Thunderdive: 'Supercell Slam',
     Galereturn: 'Aerial Ace',
+    // pokemonchamp.club 英文页机翻名（2026-12-21 对照中文页核实）：
+    // Levitate 出现在巨金怪招式位，中文页为电磁飘浮 = Magnet Rise，
+    // 不是特性飘浮。
+    Levitate: 'Magnet Rise',
   },
   ability: {
     Adatability: 'Adaptability',
@@ -546,6 +550,9 @@ const NAME_FIXES = {
     'Nectar of the Gods': 'Supersweet Syrup',
     'Surfing Tail': 'Surge Surfer',
     Rumination: 'Cud Chew',
+    // poch 源站写法（2026-12-21）：Megasolar 是超级大竺葵专属特性
+    // Mega Sol（超级日光）的日文罗马音/异写。
+    Megasolar: 'Mega Sol',
   },
   item: {
     King: "King's Rock",
