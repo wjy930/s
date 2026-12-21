@@ -1,16 +1,16 @@
 {
-  "generatedAt": "2026-12-20T20:12:19.221Z",
+  "generatedAt": "2026-12-21T01:56:36.103Z",
   "season": "M9",
   "regulation": "M-D",
   "status": "partial",
   "sources": {
     "metapulse": {
-      "teams": 29,
+      "teams": 28,
       "failures": []
     },
     "poch": {
-      "teams": 200,
-      "rawEntries": 257,
+      "teams": 192,
+      "rawEntries": 249,
       "deduped": 2,
       "rosterOnlySkipped": 55,
       "regulationInferred": {
@@ -20,9 +20,9 @@
       "failures": []
     },
     "pokemonchamp": {
-      "teams": 405,
+      "teams": 408,
       "pages": 18,
-      "ids": 420,
+      "ids": 423,
       "failures": [
         "16：赛制未公布（站内标注待核验），跳过",
         "14：赛制未公布（站内标注待核验），跳过",
@@ -74,9 +74,9 @@
     }
   },
   "deduped": {
-    "mergedRaw": 1652,
+    "mergedRaw": 1646,
     "byRentalCode": 4,
-    "byConfig": 126
+    "byConfig": 124
   },
   "droppedNoPoints": {
     "total": 95,
@@ -86,13 +86,13 @@
     }
   },
   "droppedIllegal": {
-    "total": 12,
+    "total": 11,
     "bySource": {
-      "metapulse": 12
+      "metapulse": 11
     }
   },
   "ordering": "regulation desc, updatedAt desc",
-  "totalTeams": 1415,
+  "totalTeams": 1412,
   "rankedNames": 288,
   "invalidPointsMembers": {
     "metapulse": 0,
@@ -103,10 +103,7 @@
     "pokefeed": null
   },
   "zhUnmapped": {
-    "count": 2,
-    "sample": [
-      "Levitate",
-      "Megasolar"
-    ]
+    "count": 0,
+    "sample": []
   }
 }
