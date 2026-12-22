@@ -1,45 +1,29 @@
 {
-  "generatedAt": "2026-12-21T23:08:57.711Z",
+  "generatedAt": "2026-12-22T21:36:02.974Z",
   "season": "M9",
   "regulation": "M-D",
   "status": "partial",
   "sources": {
     "metapulse": {
-      "teams": 32,
+      "teams": 33,
       "failures": []
     },
     "poch": {
-      "teams": 192,
-      "rawEntries": 249,
+      "teams": 191,
+      "rawEntries": 277,
       "deduped": 2,
-      "rosterOnlySkipped": 55,
+      "rosterOnlySkipped": 84,
       "regulationInferred": {
-        "M-D": 106,
+        "M-D": 113,
         "M-C": 0
       },
       "failures": []
     },
     "pokemonchamp": {
-      "teams": 413,
+      "teams": 424,
       "pages": 18,
-      "ids": 428,
-      "failures": [
-        "16：赛制未公布（站内标注待核验），跳过",
-        "13：赛制未公布（站内标注待核验），跳过",
-        "12：赛制未公布（站内标注待核验），跳过",
-        "14：赛制未公布（站内标注待核验），跳过",
-        "11：赛制未公布（站内标注待核验），跳过",
-        "10：赛制未公布（站内标注待核验），跳过",
-        "9：赛制未公布（站内标注待核验），跳过",
-        "7：赛制未公布（站内标注待核验），跳过",
-        "8：赛制未公布（站内标注待核验），跳过",
-        "6：赛制未公布（站内标注待核验），跳过",
-        "4：赛制未公布（站内标注待核验），跳过",
-        "5：赛制未公布（站内标注待核验），跳过",
-        "3：赛制未公布（站内标注待核验），跳过",
-        "1：赛制未公布（站内标注待核验），跳过",
-        "2：赛制未公布（站内标注待核验），跳过"
-      ]
+      "ids": 424,
+      "failures": []
     },
     "pokefeed": {
       "teams": 356,
@@ -74,9 +58,9 @@
     }
   },
   "deduped": {
-    "mergedRaw": 1659,
-    "byRentalCode": 4,
-    "byConfig": 121
+    "mergedRaw": 1670,
+    "byRentalCode": 2,
+    "byConfig": 120
   },
   "droppedNoPoints": {
     "total": 95,
@@ -86,13 +70,15 @@
     }
   },
   "droppedIllegal": {
-    "total": 14,
+    "total": 18,
     "bySource": {
-      "metapulse": 14
+      "metapulse": 16,
+      "poch": 1,
+      "pokemonchamp": 1
     }
   },
   "ordering": "regulation desc, updatedAt desc",
-  "totalTeams": 1425,
+  "totalTeams": 1435,
   "rankedNames": 288,
   "invalidPointsMembers": {
     "metapulse": 0,
@@ -103,7 +89,10 @@
     "pokefeed": null
   },
   "zhUnmapped": {
-    "count": 0,
-    "sample": []
+    "count": 2,
+    "sample": [
+      "Gravevisit",
+      "Magicmirror"
+    ]
   }
 }
