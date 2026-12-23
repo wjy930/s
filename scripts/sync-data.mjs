@@ -528,6 +528,9 @@ const NAME_FIXES = {
     // Levitate 出现在巨金怪招式位，中文页为电磁飘浮 = Magnet Rise，
     // 不是特性飘浮。
     Levitate: 'Magnet Rise',
+    // poch 日文直译（2026-12-23 Mark 批准）：Gravevisit（おはかまいり）
+    // 出现在幽尾玄鱼招式位 = Last Respects（扫墓）。
+    Gravevisit: 'Last Respects',
   },
   ability: {
     Adatability: 'Adaptability',
@@ -553,6 +556,9 @@ const NAME_FIXES = {
     // poch 源站写法（2026-12-21）：Megasolar 是超级大竺葵专属特性
     // Mega Sol（超级日光）的日文罗马音/异写。
     Megasolar: 'Mega Sol',
+    // poch 日文直译（2026-12-23 Mark 批准）：Magicmirror（マジックミラー）
+    // 出现在布莉姆温特性位 = Magic Bounce（魔法镜）。
+    Magicmirror: 'Magic Bounce',
   },
   item: {
     King: "King's Rock",
