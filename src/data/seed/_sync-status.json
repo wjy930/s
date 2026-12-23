@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-22T21:36:02.974Z",
+  "generatedAt": "2026-12-23T02:16:14.604Z",
   "season": "M9",
   "regulation": "M-D",
   "status": "partial",
@@ -89,10 +89,7 @@
     "pokefeed": null
   },
   "zhUnmapped": {
-    "count": 2,
-    "sample": [
-      "Gravevisit",
-      "Magicmirror"
-    ]
+    "count": 0,
+    "sample": []
   }
 }
