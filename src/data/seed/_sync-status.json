@@ -1,34 +1,34 @@
 {
-  "generatedAt": "2026-12-23T21:25:13.874Z",
+  "generatedAt": "2026-12-24T21:22:13.513Z",
   "season": "M9",
   "regulation": "M-D",
   "status": "partial",
   "sources": {
     "metapulse": {
-      "teams": 35,
+      "teams": 31,
       "failures": []
     },
     "poch": {
-      "teams": 203,
-      "rawEntries": 293,
+      "teams": 241,
+      "rawEntries": 330,
       "deduped": 2,
-      "rosterOnlySkipped": 88,
+      "rosterOnlySkipped": 87,
       "regulationInferred": {
-        "M-D": 109,
+        "M-D": 107,
         "M-C": 0
       },
       "failures": []
     },
     "pokemonchamp": {
-      "teams": 429,
-      "pages": 18,
-      "ids": 429,
+      "teams": 433,
+      "pages": 19,
+      "ids": 433,
       "failures": []
     },
     "pokefeed": {
-      "teams": 356,
+      "teams": 358,
       "byRegulation": {
-        "M-D": 62,
+        "M-D": 64,
         "M-C": 205,
         "M-B": 89
       },
@@ -58,9 +58,9 @@
     }
   },
   "deduped": {
-    "mergedRaw": 1689,
+    "mergedRaw": 1729,
     "byRentalCode": 2,
-    "byConfig": 120
+    "byConfig": 121
   },
   "droppedNoPoints": {
     "total": 95,
@@ -70,15 +70,15 @@
     }
   },
   "droppedIllegal": {
-    "total": 20,
+    "total": 16,
     "bySource": {
-      "metapulse": 18,
+      "metapulse": 14,
       "poch": 1,
       "pokemonchamp": 1
     }
   },
   "ordering": "regulation desc, updatedAt desc",
-  "totalTeams": 1452,
+  "totalTeams": 1495,
   "rankedNames": 288,
   "invalidPointsMembers": {
     "metapulse": 0,

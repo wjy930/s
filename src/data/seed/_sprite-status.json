@@ -1,13 +1,13 @@
 {
-  "generatedAt": "2026-12-23T21:29:18.300Z",
-  "resolved": 344,
-  "total": 346,
+  "generatedAt": "2026-12-24T21:26:40.685Z",
+  "resolved": 347,
+  "total": 349,
   "missing": [
     "Greninja（羁绊Transform）|",
     "Tatsugiri（Bowed posture）|超级进化"
   ],
-  "fallbacks": 344,
-  "champions": 331,
+  "fallbacks": 347,
+  "champions": 334,
   "artworkFallbackCount": 13,
   "pixelFallback": 0,
   "usageResolved": 288,
@@ -16,12 +16,12 @@
   "artworkFallback": [
     "Garchomp|超级进化Z",
     "Tatsugiri Stretchy|超级进化",
+    "Absol|超级进化Z",
+    "Maushold|",
     "Pawmot|",
     "Lucario|超级进化Z",
     "Porygon-Z|",
     "Tauros (Paldea-Blaze)|",
-    "Maushold|",
-    "Absol|超级进化Z",
     "Tauros-Paldea-Aqua|",
     "Tauros Paldea Aqua|",
     "Toxtricity Low Key|",
