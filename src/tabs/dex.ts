@@ -861,12 +861,35 @@ export function mountDex(el: HTMLElement): void {
         const next = currentForm()
         if (next && !next.hasShiny) shiny = false
         renderDetail()
+        // 新形态的闪光图立即预取，切闪光时命中缓存秒出（v1.4.4）。
+        if (next?.hasShiny && !shiny) void preloadImage(next.shinySprite)
       })
     })
     const shinyBtn = detailHost().querySelector('#dexShinyBtn') as HTMLButtonElement | null
     shinyBtn?.addEventListener('click', () => {
+      // 闪光切换只换大图 src + 按钮高亮（v1.4.4）：此前走 renderDetail
+      // 整页 innerHTML 重建——种族值/弱点/基本资料/习得表（上百个招式
+      // 按钮）全部重排、事件全量重绑、队伍计数重算，手机上明显卡顿。
+      // 闪光与普通除大图外无任何内容差异，不需要重绘。
+      const form = currentForm()
+      const img = detailHost().querySelector<HTMLImageElement>('#dexDetailArtImg')
+      if (!form || !img) {
+        shiny = !shiny
+        renderDetail()
+        return
+      }
       shiny = !shiny
-      renderDetail()
+      shinyBtn.classList.toggle('active', shiny)
+      const artSrc = shiny ? form.shinySprite : form.sprite
+      const pixelSrc = shiny ? form.shinySpritePixel : form.spritePixel
+      img.dataset.artwork = artSrc
+      img.dataset.stage = '0'
+      img.dataset.retries = '0'
+      if (pixelSrc && pixelSrc !== artSrc) img.dataset.full = pixelSrc
+      else delete img.dataset.full
+      img.src = artSrc
+      // 切回去的那张也预取（多半已在 SW 图片缓存里，空操作）。
+      void preloadImage(shiny ? form.sprite : form.shinySprite)
     })
   }
   /**
@@ -1102,7 +1125,7 @@ export function mountDex(el: HTMLElement): void {
       ${detailSideActive() ? '<button type="button" class="secondary dex-side-close">✕ 关闭详情</button>' : ''}
       <div class="card dex-detail-art">
         <div class="dex-detail-top">
-          ${artSrc ? `<img src="${artSrc}" data-artwork="${artSrc}" decoding="async" onerror="window.__dexDetailImgFallback(this)"${fallbackAttr} alt="${esc(detail.nameZh ?? detail.nameEn)}${form.isMega ? '（超级进化）' : ''}">` : '<div class="dex-no-art">暂无图片</div>'}
+          ${artSrc ? `<img id="dexDetailArtImg" src="${artSrc}" data-artwork="${artSrc}" decoding="async" onerror="window.__dexDetailImgFallback(this)"${fallbackAttr} alt="${esc(detail.nameZh ?? detail.nameEn)}${form.isMega ? '（超级进化）' : ''}">` : '<div class="dex-no-art">暂无图片</div>'}
           <div class="dex-detail-info">
             <h2>No.${detail.id} ${esc(detail.nameZh ?? detail.nameEn)}${megaBadge}</h2>
             <p>${esc(detail.nameEn)}${detail.genusZh ? ` · ${esc(detail.genusZh)}` : ''}</p>
@@ -1457,6 +1480,11 @@ export function mountDex(el: HTMLElement): void {
       // 详情打开前把全部形态的图一次性预取完，会抢占带宽、把当前大图挤到
       // 队尾——阿尔宙斯（18 形态 → 36 张预取）实测大图 3.8s 才出来，
       // 而容器 225ms 就渲染好了。当前形态的图已在详情里加载，不重复预取。
+      // 当前形态的闪光图立即预取（v1.4.4：此前和其它形态一起等空闲，
+      // 最长拖 4 秒，用户点开详情马上切闪光时图还没进缓存、现网拉图
+      // 卡顿）。只多一张图，与大图并行不抢首屏。
+      const curForm = currentForm()
+      if (curForm?.hasShiny) void preloadImage(curForm.shinySprite)
       const preloadOthers = () => {
         if (!detail || token !== detailOpenToken) return
         for (const f of detail.forms) {
@@ -1464,9 +1492,6 @@ export function mountDex(el: HTMLElement): void {
           void preloadImage(f.sprite)
           if (f.hasShiny) void preloadImage(f.shinySprite)
         }
-        // 当前形态的闪光图也空闲预取（切换闪光时秒出）。
-        const cur = currentForm()
-        if (cur?.hasShiny) void preloadImage(cur.shinySprite)
       }
       if (typeof requestIdleCallback === 'function') {
         requestIdleCallback(preloadOthers, { timeout: 4000 })

@@ -12,6 +12,12 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.4.4',
+    notes: [
+      '修复图鉴详情切换闪光时卡顿的问题',
+    ],
+  },
+  {
     version: '1.4.3',
     notes: [
       '使用率榜单新增检索功能',
