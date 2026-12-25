@@ -12,6 +12,13 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.4.3',
+    notes: [
+      '使用率榜单新增检索功能',
+      '赛事入口新增香港、新加坡官方大赛队伍数据',
+    ],
+  },
+  {
     version: '1.4.2',
     notes: [
       '新增官方大赛队伍数据，赛事入口收录范围扩充',

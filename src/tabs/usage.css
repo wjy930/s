@@ -476,3 +476,11 @@
     height: 88px;
   }
 }
+
+/* 榜单检索框（v1.4.3）：无占位文字；与队伍页搜索框同高。 */
+.usage-search {
+  width: 100%;
+  min-height: 40px;
+  margin: 8px 0 4px;
+  box-sizing: border-box;
+}

@@ -22,7 +22,9 @@ import { loadSeedNames, resolveDexTarget, zhForMany } from '../lib/names'
 import { observeLazySrcImages } from '../lib/dex-images'
 import { consumeUsageReturn, requestDexJump } from '../lib/nav-handoff'
 import { navigateTo } from '../lib/router'
-import { dexArtworkUrl, getBundledSpeciesSlugs, spriteUrl } from '../lib/pokeapi'
+import { dexArtworkUrl, getBundledSpeciesSlugs, knownPinyin, spriteUrl } from '../lib/pokeapi'
+import { bestNameTier } from '../lib/search'
+import { bindComposingSearch } from '../lib/composition'
 import { prefetchUsageSprites } from '../lib/sprite-prefetch'
 import usageSpritesUrl from '../data/seed/usage-sprites.json?url'
 import {
@@ -154,6 +156,9 @@ export function mountUsage(el: HTMLElement): void {
     requestAnimationFrame(() => window.scrollTo(0, y))
   }
   let entries: UsageEntry[] = []
+  /** 榜单检索词（中文名/拼音/英文名，复用既有 bestNameTier）。 */
+  let query = ''
+  let searchTimer: number | undefined
   let fetchedAt: string | null = null
   /** 当前榜单来源：live 联网新数据 / seed 打包种子数据 / unavailable 两边都没有。 */
   let dataSource: 'live' | 'seed' | 'unavailable' | null = null
@@ -216,6 +221,54 @@ export function mountUsage(el: HTMLElement): void {
     void prefetchUsageSprites([...formUrls, ...artUrls])
   }
 
+  /** 检索过滤：保留原名次；空查询恢复全榜。地区形态靠 bestNameTier 的别名（搜「洗/洗翠/xicui」出洗翠形态）。 */
+  const filteredEntries = (): UsageEntry[] => {
+    const q = query.trim()
+    if (!q) return entries
+    return entries.filter((e) => bestNameTier(q, e.nameZh, e.nameEn, knownPinyin(slugOf(e))) >= 0)
+  }
+
+
+  const countText = (): string => {
+    if (loading) return '（加载中……）'
+    if (entries.length === 0) return '（暂无数据）'
+    const n = filteredEntries().length
+    return query.trim() ? `（检索到 ${n} 只）` : `（共 ${entries.length} 只）`
+  }
+
+  /** 榜单主体（检索过滤后）：名次保留原名次，首屏 8 行 eager、其余懒加载。 */
+  const listBodyHtml = (): string => {
+    if (loading) return '<p class="muted">正在加载榜单……</p>'
+    if (entries.length === 0) return '<p class="muted">暂无榜单数据。</p>'
+    const list = filteredEntries()
+    if (list.length === 0) return '<p class="muted">没有匹配的宝可梦。</p>'
+    return `<ol class="usage-list">
+      ${list
+        .map(
+          (e, i) => `
+        <li>
+          <div class="usage-row ${slugOf(e) === selectedSlug ? 'active' : ''} ${e.rank <= 3 ? 'top3' : ''}">
+            <button type="button" class="usage-jump" data-jump-slug="${escapeHtml(slugOf(e))}" data-jump-id="${e.id}" aria-label="查看${escapeHtml(e.nameZh)}的图鉴">
+              <span class="usage-rank">#${e.rank}</span>
+              ${usageSprite(e) ? `<img class="usage-sprite" ${i < 8 ? `src="${usageSprite(e)}" loading="eager" fetchpriority="high"` : `data-lazy-src="${usageSprite(e)}" loading="lazy"`} ${e.id && usageSprite(e) !== spriteUrl(e.id) ? `data-pixel="${spriteUrl(e.id)}" ` : ''}onerror="window.__usageSpriteFallback(this)" alt="" decoding="async" referrerpolicy="no-referrer">` : ''}
+              <span class="usage-name">${escapeHtml(e.nameZh)}${e.nameZh !== e.nameEn ? ` <span class="member-en">${escapeHtml(e.nameEn)}</span>` : ''}</span>
+              ${e.id ? `<span class="usage-id">#${e.id}</span>` : ''}
+            </button>
+            <button type="button" class="usage-detail-btn" data-slug="${escapeHtml(slugOf(e))}">官方详情 ›</button>
+          </div>
+          ${slugOf(e) === selectedSlug
+            ? detailLoading
+              ? '<div class="usage-inline-loading"><p>正在加载使用详情……</p></div>'
+              : detail
+                ? detailHtml(detail, e)
+                : ''
+            : ''}
+        </li>`,
+        )
+        .join('')}
+    </ol>`
+  }
+
   const render = () => {
     el.innerHTML = `
       <section class="card usage-toolbar">
@@ -241,38 +294,9 @@ export function mountUsage(el: HTMLElement): void {
       ${error ? `<section class="card usage-error"><p>${escapeHtml(error)}</p><button type="button" class="secondary usage-retry">重试</button></section>` : ''}
 
       <section class="card usage-list-card">
-        <h3>榜单 <span class="muted">（${entries.length ? `共 ${entries.length} 只` : loading ? '加载中……' : '暂无数据'}）</span></h3>
-        ${
-          loading
-            ? '<p class="muted">正在加载榜单……</p>'
-            : entries.length === 0
-              ? '<p class="muted">暂无榜单数据。</p>'
-              : `<ol class="usage-list">
-                  ${entries
-                    .map(
-                      (e, i) => `
-                    <li>
-                      <div class="usage-row ${slugOf(e) === selectedSlug ? 'active' : ''} ${e.rank <= 3 ? 'top3' : ''}">
-                        <button type="button" class="usage-jump" data-jump-slug="${escapeHtml(slugOf(e))}" data-jump-id="${e.id}" aria-label="查看${escapeHtml(e.nameZh)}的图鉴">
-                          <span class="usage-rank">#${e.rank}</span>
-                          ${usageSprite(e) ? `<img class="usage-sprite" ${i < 8 ? `src="${usageSprite(e)}" loading="eager" fetchpriority="high"` : `data-lazy-src="${usageSprite(e)}" loading="lazy"`} ${e.id && usageSprite(e) !== spriteUrl(e.id) ? `data-pixel="${spriteUrl(e.id)}" ` : ''}onerror="window.__usageSpriteFallback(this)" alt="" decoding="async" referrerpolicy="no-referrer">` : ''}
-                          <span class="usage-name">${escapeHtml(e.nameZh)}${e.nameZh !== e.nameEn ? ` <span class="member-en">${escapeHtml(e.nameEn)}</span>` : ''}</span>
-                          ${e.id ? `<span class="usage-id">#${e.id}</span>` : ''}
-                        </button>
-                        <button type="button" class="usage-detail-btn" data-slug="${escapeHtml(slugOf(e))}">官方详情 ›</button>
-                      </div>
-                      ${slugOf(e) === selectedSlug
-                        ? detailLoading
-                          ? '<div class="usage-inline-loading"><p>正在加载使用详情……</p></div>'
-                          : detail
-                            ? detailHtml(detail, e)
-                            : ''
-                        : ''}
-                    </li>`,
-                    )
-                    .join('')}
-                </ol>`
-        }
+        <h3>榜单 <span class="muted" data-usage-count></span></h3>
+        <input type="search" class="usage-search" autocomplete="off" value="${escapeHtml(query)}" aria-label="搜索宝可梦" />
+        <div class="usage-list-body">${listBodyHtml()}</div>
       </section>
     `
 
@@ -294,54 +318,91 @@ export function mountUsage(el: HTMLElement): void {
     })
     el.querySelector('.usage-retry')?.addEventListener('click', () => loadRankings())
     el.querySelector('[data-refresh]')?.addEventListener('click', () => loadRankings(true))
-    el.querySelectorAll('.usage-detail-btn').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        const slug = (btn as HTMLElement).dataset.slug as string
-        // 再点一次收起；点别的行切换到那一行下面展开。
-        if (selectedSlug === slug) {
+    const countEl = el.querySelector('[data-usage-count]')
+    if (countEl) countEl.textContent = countText()
+    // 榜单检索（v1.4.3）：复用 bindComposingSearch（IME 组字不吞字、不误触发）
+    // + bestNameTier（中文/拼音/英文/地区形态别名）；无占位文字（Mark 规矩）。
+    // 输入只局部重渲染榜单主体，不重建工具栏与输入框——焦点/光标不丢、
+    // 288 只过滤即时，图片命中既有预缓存。防抖 80ms 合并连续输入。
+    const searchInput = el.querySelector('.usage-search') as HTMLInputElement | null
+    if (searchInput) {
+      bindComposingSearch(searchInput, (q) => {
+        window.clearTimeout(searchTimer)
+        searchTimer = window.setTimeout(() => {
+          query = q
+          renderListOnly()
+        }, 80)
+      })
+      // 键盘弹出时把检索框滚到可见区顶部，不被键盘遮挡。
+      searchInput.addEventListener('focus', () => {
+        window.setTimeout(() => searchInput.scrollIntoView({ block: 'start', behavior: 'smooth' }), 250)
+      })
+    }
+    bindListEvents()
+  }
+
+  /** 只重渲染榜单主体与计数（检索输入时用，输入框本身不动）。 */
+  const renderListOnly = () => {
+    const body = el.querySelector('.usage-list-body')
+    if (!body) {
+      render()
+      return
+    }
+    body.innerHTML = listBodyHtml()
+    const countEl = el.querySelector('[data-usage-count]')
+    if (countEl) countEl.textContent = countText()
+    bindListEvents()
+  }
+
+  const bindListEvents = () => {
+      el.querySelectorAll('.usage-detail-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const slug = (btn as HTMLElement).dataset.slug as string
+          // 再点一次收起；点别的行切换到那一行下面展开。
+          if (selectedSlug === slug) {
+            selectedSlug = null
+            detail = null
+            detailLoading = false
+            render()
+            return
+          }
+          selectedSlug = slug
+          loadDetail(slug)
+        })
+      })
+      // 点宝可梦的名字 / 图跳图鉴详情页（与队伍页点队员一致），返回按钮为
+      // “← 返回使用率”，点返回回到使用率页原行位置；“官方详情”仍行内展开。
+      el.querySelectorAll('.usage-jump').forEach((btn) => {
+        btn.addEventListener('click', async () => {
+          const b = btn as HTMLElement
+          const slug = b.dataset.jumpSlug ?? ''
+          const id = Number(b.dataset.jumpId ?? 0)
+          const target = await resolveDexTarget(slug)
+          // 形态 slug 解析不到时（如厄诡椪面具形态）用全国图鉴号兜底，进默认形态。
+          const speciesSlug = target?.speciesSlug ?? (id ? String(id) : '')
+          if (!speciesSlug) return
+          requestDexJump({
+            speciesSlug,
+            formKey: target?.formKey,
+            from: 'usage',
+            returnTo: null,
+            returnToUsage: { scrollY: window.scrollY, season, format },
+          })
+          navigateTo('#/dex')
+        })
+      })
+      el.querySelectorAll('.detail-close').forEach((btn) => {
+        btn.addEventListener('click', () => {
           selectedSlug = null
           detail = null
-          detailLoading = false
           render()
-          return
-        }
-        selectedSlug = slug
-        loadDetail(slug)
-      })
-    })
-    // 点宝可梦的名字 / 图跳图鉴详情页（与队伍页点队员一致），返回按钮为
-    // “← 返回使用率”，点返回回到使用率页原行位置；“官方详情”仍行内展开。
-    el.querySelectorAll('.usage-jump').forEach((btn) => {
-      btn.addEventListener('click', async () => {
-        const b = btn as HTMLElement
-        const slug = b.dataset.jumpSlug ?? ''
-        const id = Number(b.dataset.jumpId ?? 0)
-        const target = await resolveDexTarget(slug)
-        // 形态 slug 解析不到时（如厄诡椪面具形态）用全国图鉴号兜底，进默认形态。
-        const speciesSlug = target?.speciesSlug ?? (id ? String(id) : '')
-        if (!speciesSlug) return
-        requestDexJump({
-          speciesSlug,
-          formKey: target?.formKey,
-          from: 'usage',
-          returnTo: null,
-          returnToUsage: { scrollY: window.scrollY, season, format },
         })
-        navigateTo('#/dex')
       })
-    })
-    el.querySelectorAll('.detail-close').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        selectedSlug = null
-        detail = null
-        render()
-      })
-    })
-    // v1.3.7 可见图优先：首屏 8 行挂 src（eager），其余只留 data-lazy-src，
-    // 滚近 200px 再挂 src（见 dex-images.ts observeLazySrcImages）——
-    // 实测旧版首屏 7 行却拉了 32 张图抢带宽，首屏要 2 秒多。
-    // render() 每次重渲染都重建观察器（旧 img 已随 innerHTML 销毁）。
-    if (entries.length > 0) observeLazySrcImages(el)
+      // v1.3.7 可见图优先：首屏 8 行挂 src（eager），其余只留 data-lazy-src，
+      // 滚近 200px 再挂 src（见 dex-images.ts observeLazySrcImages）——
+      // 实测旧版首屏 7 行却拉了 32 张图抢带宽，首屏要 2 秒多。
+      // render() 每次重渲染都重建观察器（旧 img 已随 innerHTML 销毁）。
+      if (entries.length > 0) observeLazySrcImages(el)
   }
 
   const detailHtml = (d: ResolvedDetail, selected: UsageEntry | undefined): string => {

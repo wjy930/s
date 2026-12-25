@@ -59,7 +59,7 @@ const BROWSER_UA =
   'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36'
 const FETCH_TIMEOUT_MS = 30_000
 
-const failures = { metapulse: [], poch: [], pokemonchamp: [], pokefeed: [], pikalytics: [], limitless: [] }
+const failures = { metapulse: [], poch: [], pokemonchamp: [], pokefeed: [], pikalytics: [], limitless: [], victoryroad: [] }
 function fail(source, message) {
   failures[source].push(message)
   console.warn(`[sync-data:${source}] ${message}`)
@@ -617,7 +617,7 @@ const ROTOM_FORM_ZH = {
 
 /** 来源公布的能力点数无效（每项 0–32 但合计 ≠66，源站自己也标注数据存疑）时，
  *  不展示错误数值，改按“未公布”处理；计数汇总到 _sync-status.json。 */
-const invalidPointsBySource = { metapulse: 0, poch: 0, pokemonchamp: 0, pikalytics: 0, limitless: 0 }
+const invalidPointsBySource = { metapulse: 0, poch: 0, pokemonchamp: 0, pikalytics: 0, limitless: 0, victoryroad: 0 }
 
 /**
  * @param raw { speciesEn, dexNum?, itemEn?, abilityEn?, natureEn?, points?, pointsUnknown?, movesEn }
@@ -1844,6 +1844,162 @@ async function fetchLimitlessOfficial() {
 }
 
 // ---------------------------------------------------------------------------
+// 来源 7：Victory Road 官方大赛（香港 / 新加坡 Premier Ball League）
+// ---------------------------------------------------------------------------
+//
+// 2026-12-25 Mark 决定收录：香港 PBL 大师组前 16（M-C，2026-12-05）+
+// 新加坡 PBL 大师组有 OTS 的 13 支（M-D，2026-12-12；第 3/4/12 名无 OTS
+// 不收）。两场都是已完赛的历史赛事，硬编码事件清单，不做发现机制；以后
+// 新增同类赛事往 VR_EVENTS 里加一条即可（只取大师组成绩表，青少年组不收）。
+//
+// 数据链：Victory Road 页走 WP REST 正文（content.rendered），解析第一张
+// 带 OTS/Replica 表头的成绩表（名次/战绩/选手/OTS 链接/租借码）；配置走
+// vrpastes 前端自己的公开后端 API（vrpaste-backend.vercel.app，2026-12-25
+// 实测：物种/道具/特性/性格/四招式齐全，无能力点、无租借码）。
+// 能力点未公布，恒 pointsUnknown，显示“未公布”，绝不编造。
+// vrpastes robots 要求 Crawl-delay 1，逐支间隔 1 秒。
+// 密码保护的 paste 直接跳过，不尝试验证。
+
+const VR_EVENTS = [
+  {
+    slug: '2027-hong-kong-pbl',
+    tournament: '2027 Hong Kong Premier Ball League',
+    regulation: 'M-C',
+    date: '2026-12-05',
+  },
+  {
+    slug: '2027-singapore-pbl',
+    tournament: '2027 Singapore Premier Ball League',
+    regulation: 'M-D',
+    date: '2026-12-12',
+  },
+]
+
+/** 去标签取纯文本（选手名可能带 x.com 链接、HTML 实体）。 */
+function vrCellText(html) {
+  return decodeEntities(html.replace(/<[^>]+>/g, ' ')).replace(/\s+/g, ' ').trim()
+}
+
+/**
+ * 解析大师组成绩表：第一张表头含 OTS 与 Replica 的表。
+ * 列序固定：# | Swiss | Flag | Player | Prize | Team | OTS | Replica。
+ * 返回 [{rank, record, player, otsId|null, rentalCode|null}]；结构对不上
+ * 返回 null（调用方记 failure，不静默收错）。
+ */
+function parseVictoryRoadMasters(html) {
+  const tables = html.match(/<table[\s\S]*?<\/table>/gi) ?? []
+  for (const table of tables) {
+    if (!/>\s*OTS\s*</.test(table) || !/>\s*Replica\s*</.test(table)) continue
+    const rows = table.match(/<tr[\s\S]*?<\/tr>/gi) ?? []
+    const out = []
+    for (const row of rows.slice(1)) {
+      const cells = [...row.matchAll(/<td[^>]*>([\s\S]*?)<\/td>/gi)].map((m) => m[1])
+      if (cells.length < 8) continue
+      const rank = Number(vrCellText(cells[0]))
+      if (!Number.isInteger(rank) || rank < 1) continue
+      const otsMatch = cells[6].match(/vrpastes\.com\/([A-Za-z0-9]{6,})/)
+      const replica = vrCellText(cells[7]).replace(/\s+/g, '')
+      out.push({
+        rank,
+        record: vrCellText(cells[1]),
+        player: vrCellText(cells[3]),
+        otsId: otsMatch ? otsMatch[1] : null,
+        rentalCode: replica || null,
+      })
+    }
+    if (out.length > 0) return out
+  }
+  return null
+}
+
+async function fetchVictoryRoad() {
+  const stats = { tournamentsSeen: 0, candidates: 0, withOts: 0, otsOk: 0, otsFail: 0 }
+  const descriptors = []
+  for (const event of VR_EVENTS) {
+    stats.tournamentsSeen++
+    let masters
+    try {
+      const url = `https://victoryroad.pro/wp-json/wp/v2/pages?slug=${event.slug}&_fields=content`
+      const data = await fetchJson(url)
+      const html = Array.isArray(data) ? data[0]?.content?.rendered : null
+      if (!html) throw new Error('WP REST 正文为空')
+      masters = parseVictoryRoadMasters(html)
+      if (!masters) throw new Error('大师组成绩表解析失败（结构可能已变）')
+    } catch (e) {
+      fail('victoryroad', `${event.tournament} 页面抓取失败：${e.message}`)
+      continue
+    }
+    // 断言：大师组前 16，行数不对说明页面结构变了，宁可整场不收也不收错。
+    if (masters.length !== 16) {
+      fail('victoryroad', `${event.tournament} 大师表行数 ${masters.length} ≠ 16，整场跳过`)
+      continue
+    }
+    for (const entry of masters) {
+      stats.candidates++
+      if (!entry.otsId) continue // 无 OTS 不收（新加坡第 3/4/12 名）
+      stats.withOts++
+      let paste
+      try {
+        paste = await fetchJson(
+          `https://vrpaste-backend.vercel.app/api/paste/${entry.otsId}?lang=english`,
+        )
+      } catch (e) {
+        stats.otsFail++
+        fail('victoryroad', `${event.tournament} 第${entry.rank}名 OTS 拉取失败：${e.message}`)
+        await sleep(1000)
+        continue
+      }
+      await sleep(1000) // vrpastes robots Crawl-delay: 1
+      if (!paste || paste.hasPassword || paste.is_encrypted || !Array.isArray(paste.teams)) {
+        stats.otsFail++
+        fail('victoryroad', `${event.tournament} 第${entry.rank}名 OTS 不可用（密码保护或结构异常），跳过`)
+        continue
+      }
+      // 规则交叉校验：API format 与事件标注不一致就跳过，不猜。
+      const regMatch = String(paste.format ?? '').match(/Regulation Set (M-[A-D])/)
+      if (!regMatch || regMatch[1] !== event.regulation) {
+        stats.otsFail++
+        fail(
+          'victoryroad',
+          `${event.tournament} 第${entry.rank}名 OTS 规则 ${paste.format ?? '未知'} 与标注 ${event.regulation} 不一致，跳过`,
+        )
+        continue
+      }
+      const rawMembers = paste.teams.map((m) => ({
+        speciesEn: m.species,
+        itemEn: m.item || undefined,
+        abilityEn: m.ability || undefined,
+        natureEn: m.nature || undefined,
+        pointsUnknown: true,
+        movesEn: Array.isArray(m.moves) ? m.moves : [],
+      }))
+      if (rawMembers.length !== 6 || rawMembers.some((m) => !m.speciesEn || m.movesEn.length !== 4)) {
+        stats.otsFail++
+        fail('victoryroad', `${event.tournament} 第${entry.rank}名 OTS 成员不完整，跳过`)
+        continue
+      }
+      stats.otsOk++
+      descriptors.push({
+        id: `victoryroad-${event.slug}-${entry.rank}-${entry.otsId}`,
+        title: `${entry.player} · ${event.tournament} · 第${entry.rank}名`.slice(0, 80),
+        format: 'double',
+        source: 'victoryroad',
+        rank: entry.rank,
+        ...(entry.rentalCode ? { rentalCode: entry.rentalCode } : {}),
+        regulation: event.regulation,
+        updatedAt: new Date(`${event.date}T00:00:00Z`).toISOString(),
+        player: entry.player,
+        tournament: event.tournament,
+        record: `第${entry.rank}名`,
+        rawMembers,
+      })
+    }
+  }
+  const teams = await assembleTeams(descriptors)
+  return { teams, ...stats }
+}
+
+// ---------------------------------------------------------------------------
 // 附加：上榜宝可梦中文名 / 图鉴编号（供使用率页签离线显示中文名）
 // ---------------------------------------------------------------------------
 
@@ -2061,6 +2217,12 @@ console.log(
     `${limitlessResult.qualified} 场宝冠军规则，候选前 32 名 ${limitlessResult.candidates} 支，` +
     `非宝冠军规则跳过 ${limitlessResult.skippedRegulation} 场）`,
 )
+const victoryroadResult = await fetchVictoryRoad()
+console.log(
+  `[sync-data:victoryroad] 成功 ${victoryroadResult.teams.length} 支（${victoryroadResult.tournamentsSeen} 场官方大赛，` +
+    `候选 ${victoryroadResult.candidates} 支，有 OTS ${victoryroadResult.withOts} 支，` +
+    `OTS 成功 ${victoryroadResult.otsOk} 支 / 失败 ${victoryroadResult.otsFail} 支）`,
+)
 
 // 整源失败保险（2026-12-16，Mark 决定）：某个数据源整源抓取失败、0 支时
 // （如 pikalytics 对 GitHub 同步机器返回 403），沿用仓库现有种子里该源的
@@ -2076,6 +2238,7 @@ const carriedOver = {}
     pokefeed: pokefeedResult.teams,
     pikalytics: pikalyticsResult.teams,
     limitless: limitlessResult.teams,
+    victoryroad: victoryroadResult.teams,
   }
   const emptySources = Object.entries(sourceTeams)
     .filter(([, teams]) => teams.length === 0)
@@ -2106,6 +2269,7 @@ const mergedRaw = [
   ...pokefeedResult.teams,
   ...pikalyticsResult.teams,
   ...limitlessResult.teams,
+  ...victoryroadResult.teams,
 ]
 const deduped = dedupeTeams(mergedRaw)
 console.log(
@@ -2117,11 +2281,11 @@ console.log(
 // 其他来源照旧。
 const droppedNoPoints = {}
 for (const t of deduped.teams) {
-  if (t.source !== 'poch' && t.source !== 'pikalytics' && t.source !== 'limitless' && !hasCompletePoints(t))
+  if (t.source !== 'poch' && t.source !== 'pikalytics' && t.source !== 'limitless' && t.source !== 'victoryroad' && !hasCompletePoints(t))
     droppedNoPoints[t.source] = (droppedNoPoints[t.source] ?? 0) + 1
 }
 const withPoints = deduped.teams.filter(
-  (t) => t.source === 'poch' || t.source === 'pikalytics' || t.source === 'limitless' || hasCompletePoints(t),
+  (t) => t.source === 'poch' || t.source === 'pikalytics' || t.source === 'limitless' || t.source === 'victoryroad' || hasCompletePoints(t),
 )
 console.log(
   `[sync-data] 剔除没能力点的队伍 ${deduped.teams.length - withPoints.length} 支（${Object.entries(droppedNoPoints)
@@ -2171,7 +2335,8 @@ const status = {
       failures.pokemonchamp.length +
       failures.pokefeed.length +
       failures.pikalytics.length +
-      failures.limitless.length >
+      failures.limitless.length +
+      failures.victoryroad.length >
     0
       ? 'partial'
       : 'ok',
@@ -2214,6 +2379,15 @@ const status = {
       candidates: limitlessResult.candidates,
       skippedRegulation: limitlessResult.skippedRegulation,
       failures: failures.limitless,
+    },
+    victoryroad: {
+      teams: victoryroadResult.teams.length, ...(carriedOver.victoryroad ? { carriedOver: carriedOver.victoryroad } : {}),
+      tournamentsSeen: victoryroadResult.tournamentsSeen,
+      candidates: victoryroadResult.candidates,
+      withOts: victoryroadResult.withOts,
+      otsOk: victoryroadResult.otsOk,
+      otsFail: victoryroadResult.otsFail,
+      failures: failures.victoryroad,
     },
   },
   /** 跨来源去重汇总（租借码优先，其次完整配置签名）。 */
@@ -2265,5 +2439,5 @@ try {
 console.log(`[sync-data] 完成：共 ${allTeams.length} 支队伍 → src/data/seed/teams.json`)
 console.log(`[sync-data] 未找到中文译名：${zhUnmapped.length} 个（见 _sync-status.json）`)
 console.log(
-  `[sync-data] 失败记录：MetaPulse ${failures.metapulse.length} / poch ${failures.poch.length} / pokemonchamp ${failures.pokemonchamp.length} / pokefeed ${failures.pokefeed.length} / pikalytics ${failures.pikalytics.length} / limitless ${failures.limitless.length}`,
+  `[sync-data] 失败记录：MetaPulse ${failures.metapulse.length} / poch ${failures.poch.length} / pokemonchamp ${failures.pokemonchamp.length} / pokefeed ${failures.pokefeed.length} / pikalytics ${failures.pikalytics.length} / limitless ${failures.limitless.length} / victoryroad ${failures.victoryroad.length}`,
 )

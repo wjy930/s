@@ -26,7 +26,7 @@
 import type { Team, TeamSource } from './types'
 
 /** 无能力点的赛事来源队：能力点未公布，只进赛事入口。 */
-export const TOURNAMENT_SOURCES: TeamSource[] = ['poch', 'pikalytics', 'limitless']
+export const TOURNAMENT_SOURCES: TeamSource[] = ['poch', 'pikalytics', 'limitless', 'victoryroad']
 
 /** 是不是赛事来源队（能力点未公布的那类）。 */
 export function isTournamentTeam(team: Team): boolean {
