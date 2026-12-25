@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-25T07:58:57.182Z",
+  "generatedAt": "2026-12-25T08:55:40.356Z",
   "season": "M9",
   "regulation": "M-D",
   "status": "partial",
@@ -9,12 +9,12 @@
       "failures": []
     },
     "poch": {
-      "teams": 241,
-      "rawEntries": 331,
+      "teams": 242,
+      "rawEntries": 332,
       "deduped": 2,
       "rosterOnlySkipped": 88,
       "regulationInferred": {
-        "M-D": 107,
+        "M-D": 108,
         "M-C": 0
       },
       "failures": []
@@ -26,9 +26,9 @@
       "failures": []
     },
     "pokefeed": {
-      "teams": 360,
+      "teams": 361,
       "byRegulation": {
-        "M-D": 66,
+        "M-D": 67,
         "M-C": 205,
         "M-B": 89
       },
@@ -67,7 +67,7 @@
     }
   },
   "deduped": {
-    "mergedRaw": 1762,
+    "mergedRaw": 1764,
     "byRentalCode": 2,
     "byConfig": 124
   },
@@ -87,7 +87,7 @@
     }
   },
   "ordering": "regulation desc, updatedAt desc",
-  "totalTeams": 1525,
+  "totalTeams": 1527,
   "rankedNames": 288,
   "invalidPointsMembers": {
     "metapulse": 0,
@@ -99,9 +99,7 @@
     "pokefeed": null
   },
   "zhUnmapped": {
-    "count": 1,
-    "sample": [
-      "Switch field"
-    ]
+    "count": 0,
+    "sample": []
   }
 }
