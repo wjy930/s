@@ -1,18 +1,18 @@
 {
-  "generatedAt": "2026-12-24T21:22:13.513Z",
+  "generatedAt": "2026-12-25T07:58:57.182Z",
   "season": "M9",
   "regulation": "M-D",
   "status": "partial",
   "sources": {
     "metapulse": {
-      "teams": 31,
+      "teams": 30,
       "failures": []
     },
     "poch": {
       "teams": 241,
-      "rawEntries": 330,
+      "rawEntries": 331,
       "deduped": 2,
-      "rosterOnlySkipped": 87,
+      "rosterOnlySkipped": 88,
       "regulationInferred": {
         "M-D": 107,
         "M-C": 0
@@ -20,15 +20,15 @@
       "failures": []
     },
     "pokemonchamp": {
-      "teams": 433,
+      "teams": 436,
       "pages": 19,
-      "ids": 433,
+      "ids": 436,
       "failures": []
     },
     "pokefeed": {
-      "teams": 358,
+      "teams": 360,
       "byRegulation": {
-        "M-D": 64,
+        "M-D": 66,
         "M-C": 205,
         "M-B": 89
       },
@@ -55,12 +55,21 @@
       "candidates": 479,
       "skippedRegulation": 0,
       "failures": []
+    },
+    "victoryroad": {
+      "teams": 29,
+      "tournamentsSeen": 2,
+      "candidates": 32,
+      "withOts": 29,
+      "otsOk": 29,
+      "otsFail": 0,
+      "failures": []
     }
   },
   "deduped": {
-    "mergedRaw": 1729,
+    "mergedRaw": 1762,
     "byRentalCode": 2,
-    "byConfig": 121
+    "byConfig": 124
   },
   "droppedNoPoints": {
     "total": 95,
@@ -78,7 +87,7 @@
     }
   },
   "ordering": "regulation desc, updatedAt desc",
-  "totalTeams": 1495,
+  "totalTeams": 1525,
   "rankedNames": 288,
   "invalidPointsMembers": {
     "metapulse": 0,
@@ -86,10 +95,13 @@
     "pokemonchamp": 87,
     "pikalytics": 0,
     "limitless": 0,
+    "victoryroad": 0,
     "pokefeed": null
   },
   "zhUnmapped": {
-    "count": 0,
-    "sample": []
+    "count": 1,
+    "sample": [
+      "Switch field"
+    ]
   }
 }
