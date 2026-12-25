@@ -531,6 +531,10 @@ const NAME_FIXES = {
     // poch 日文直译（2026-12-23 Mark 批准）：Gravevisit（おはかまいり）
     // 出现在幽尾玄鱼招式位 = Last Respects（扫墓）。
     Gravevisit: 'Last Respects',
+    // pokemonchamp 英文页机翻（2026-12-25 Mark 批准）：Switch field
+    // 出现在闪焰王牌招式位，中文页为换场 = Court Change（官方名换场，
+    // 勿与 Ally Switch 交换场地混淆）。
+    'Switch field': 'Court Change',
   },
   ability: {
     Adatability: 'Adaptability',
