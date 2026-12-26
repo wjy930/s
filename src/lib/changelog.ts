@@ -12,6 +12,13 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.4.5',
+    notes: [
+      '优化使用率详情展开、图鉴排序与队伍列表的操作流畅度',
+      '修复桌面端图鉴习得表属性与威力未显示的问题',
+    ],
+  },
+  {
     version: '1.4.4',
     notes: [
       '修复图鉴详情切换闪光时卡顿的问题',

@@ -304,6 +304,8 @@ export function mountDex(el: HTMLElement): void {
   }
   /** 当前网格标题（世代名 / 游戏名，网格上方工具条显示）。 */
   let gridTitle = ''
+  /** 当前网格显示顺序的图鉴号（正序/倒序切换时同步反转，详情滑动按此走）。 */
+  let currentGridIds: number[] = []
   /** 同页签内返回时恢复滚动位置（只恢复一次；按视图分键，避免串味）。
    * 复用使用率页的 pendingScrollY 写法（usage.ts）：rAF 后 window.scrollTo。
    * 网格格子图 56×56 固定尺寸 + content-visibility 预留 160px 块高，
@@ -656,6 +658,7 @@ export function mountDex(el: HTMLElement): void {
       const kb = b.displayNo ?? b.id
       return gridOrder === 'asc' ? ka - kb : kb - ka
     })
+    currentGridIds = sorted.map((x) => x.id)
     // 重渲染前断开失败占位观察器（旧占位随 innerHTML 一起销毁）。
     resetDexGridRetry()
     body.innerHTML = `
@@ -686,20 +689,30 @@ export function mountDex(el: HTMLElement): void {
           )
           .join('') || '<p class="dex-note">没有匹配的宝可梦。</p>'}
       </div>`
-    body.querySelector('#dexGridOrder')?.addEventListener('click', () => {
+    body.querySelector('#dexGridOrder')?.addEventListener('click', (e) => {
       gridOrder = gridOrder === 'asc' ? 'desc' : 'asc'
       try {
         localStorage.setItem(GRID_ORDER_KEY, gridOrder)
       } catch {
         /* 隐私模式等写不进时忽略 */
       }
-      renderGrid()
+      // 只反转顺序（v1.4.5）：把现有格子节点倒序挪一遍复用，不重建
+      // 1025 格约 5125 个节点、不重绑 1025 个点击、图片不重新加载。
+      const grid = body.querySelector('.dex-grid')
+      if (grid) {
+        const cells = [...grid.children].reverse()
+        for (const cell of cells) grid.appendChild(cell)
+        currentGridIds.reverse()
+        ;(e.currentTarget as HTMLElement).textContent = gridOrder === 'asc' ? '正序 ↓' : '倒序 ↑'
+      } else {
+        renderGrid()
+      }
     })
     body.querySelectorAll<HTMLButtonElement>('.dex-cell').forEach((btn) => {
       btn.addEventListener('click', () => {
         rememberDexScroll('grid')
         // 详情页左右滑动按这个网格的顺序走（同一世代 / 同一筛选 / 同一搜索结果）。
-        void openDetail(Number(btn.dataset.id), { swipeList: sorted.map((s) => s.id) })
+        void openDetail(Number(btn.dataset.id), { swipeList: [...currentGridIds] })
       })
     })
     // 首屏外图片懒挂 src（v1.3.7）：只观察本次渲染出的 data-src 图。
@@ -856,6 +869,8 @@ export function mountDex(el: HTMLElement): void {
   function bindFormRow(): void {
     detailHost().querySelectorAll<HTMLButtonElement>('[data-form]').forEach((btn) => {
       btn.addEventListener('click', () => {
+        // 点已选中的形态不重绘整页详情（v1.4.5 同值守卫）。
+        if ((btn.dataset.form ?? '') === currentForm()?.key) return
         formKey = btn.dataset.form ?? ''
         // 形态切换只重绘详情卡，不重置闪光开关；新形态无闪光图时自动回落普通。
         const next = currentForm()
@@ -1026,7 +1041,7 @@ export function mountDex(el: HTMLElement): void {
     container.querySelectorAll<HTMLButtonElement>('[data-move]').forEach((btn) => {
       btn.addEventListener('click', () => void showMoveDetail(btn.dataset.move ?? ''))
     })
-    enrichMoveRows(body)
+    enrichMoveRows(container)
     // 形态 / 版本切换后恢复之前展开的招式——只在新表仍有该招式时恢复，
     // 否则旧详情卡会被贴到不存在的行后面。
     if (selectedMove && moveEns.includes(selectedMove)) {
@@ -1069,8 +1084,15 @@ export function mountDex(el: HTMLElement): void {
           <div class="dex-move-list">
             ${g.entries
               .map((e) => {
-                const pp = getSeedMoveDetail(e.moveEn)?.pp
-                return `<button type="button" data-move="${esc(e.moveEn)}"><span class="dex-move-name">${e.level !== undefined ? `<span class="dex-move-lv">${e.level === 0 ? '进化时' : `Lv.${e.level}`}</span> ` : ''}${esc(e.moveZh ?? e.moveEn)}</span>${pp != null ? `<span class="dex-move-pp">PP ${pp}</span>` : ''}<span class="dex-move-meta" data-meta></span></button>`
+                const d = getSeedMoveDetail(e.moveEn)
+                const pp = d?.pp
+                // 属性/威力/分类渲染时直接用种子表填（v1.4.5）：此前只留空
+                // data-meta 等 enrichMoveRows 补，而它扫的是 body——桌面端
+                // 详情在右侧栏容器里，扫不到，朱/紫、剑/盾行永远空白。
+                const meta = d
+                  ? `${typeChip(d.type)}<span class="dex-move-power">${d.power != null ? `威力 ${d.power}` : '威力 —'}</span><span class="dex-move-class">${d.category === 'physical' ? '物理' : d.category === 'special' ? '特殊' : '变化'}</span>`
+                  : ''
+                return `<button type="button" data-move="${esc(e.moveEn)}"><span class="dex-move-name">${e.level !== undefined ? `<span class="dex-move-lv">${e.level === 0 ? '进化时' : `Lv.${e.level}`}</span> ` : ''}${esc(e.moveZh ?? e.moveEn)}</span>${pp != null ? `<span class="dex-move-pp">PP ${pp}</span>` : ''}<span class="dex-move-meta" data-meta>${meta}</span></button>`
               })
               .join('')}
           </div>
@@ -1731,6 +1753,20 @@ export function mountDex(el: HTMLElement): void {
 
   /* ---------------- 招式图鉴 / 特性图鉴 / 精灵球图鉴 / 蛋群图鉴（v1.0.13 / v1.1.3） ---------------- */
 
+  /**
+   * 子图鉴搜索防抖 + 组字保护（v1.4.5，与物种网格 handleDexQuery 同口径）：
+   * 组字中（拼音未上屏）不逐字母全量过滤重建，等组字结束按最终值查一次；
+   * 非组字输入防抖 150ms，快打字只在停下后渲染一次。
+   */
+  function debouncedDexSearch(apply: (q: string) => void): (q: string, composing: boolean) => void {
+    let timer: number | undefined
+    return (q, composing) => {
+      window.clearTimeout(timer)
+      if (composing) return
+      timer = window.setTimeout(() => apply(q), 150)
+    }
+  }
+
   type DexSubMode = 'species' | 'move' | 'ability' | 'item' | 'ball' | 'egg'
   let dexMode: DexSubMode = 'species'
   let moveDexData: Array<[string, SeedMoveDetail]> | null = null
@@ -1975,12 +2011,15 @@ export function mountDex(el: HTMLElement): void {
     }
   }
 
-  bindComposingSearch(moveSearchInput, (q) => {
-    moveQuery = q
-    moveVisible = 60
-    selectedDexMove = null
-    void renderMoveDex()
-  })
+  bindComposingSearch(
+    moveSearchInput,
+    debouncedDexSearch((q) => {
+      moveQuery = q
+      moveVisible = 60
+      selectedDexMove = null
+      void renderMoveDex()
+    }),
+  )
 
   function filteredAbilities(): Array<[string, SeedAbilityDetail]> {
     const q = abilityQuery.trim().toLowerCase()
@@ -2079,12 +2118,15 @@ export function mountDex(el: HTMLElement): void {
     }
   }
 
-  bindComposingSearch(abilitySearchInput, (q) => {
-    abilityQuery = q
-    abilityVisible = 60
-    selectedDexAbility = null
-    void renderAbilityDex()
-  })
+  bindComposingSearch(
+    abilitySearchInput,
+    debouncedDexSearch((q) => {
+      abilityQuery = q
+      abilityVisible = 60
+      selectedDexAbility = null
+      void renderAbilityDex()
+    }),
+  )
 
   /* ---------------- 道具图鉴（v1.2.8） ---------------- */
 
@@ -2313,12 +2355,15 @@ export function mountDex(el: HTMLElement): void {
     box.scrollIntoView({ behavior: 'smooth', block: 'center' })
   }
 
-  bindComposingSearch(ballSearchInput, (q) => {
-    ballQuery = q
-    ballVisible = 60
-    selectedBall = null
-    void renderBallDex()
-  })
+  bindComposingSearch(
+    ballSearchInput,
+    debouncedDexSearch((q) => {
+      ballQuery = q
+      ballVisible = 60
+      selectedBall = null
+      void renderBallDex()
+    }),
+  )
 
   /* ---------------- 蛋群图鉴（v1.1.3） ---------------- */
 
@@ -2420,11 +2465,14 @@ export function mountDex(el: HTMLElement): void {
     restoreDexScroll('egg')
   }
 
-  bindComposingSearch(eggSearchInput, (q) => {
-    eggQuery = q
-    expandedEgg = null
-    void renderEggDex()
-  })
+  bindComposingSearch(
+    eggSearchInput,
+    debouncedDexSearch((q) => {
+      eggQuery = q
+      expandedEgg = null
+      void renderEggDex()
+    }),
+  )
 
   /** 从详情页基本资料的蛋群链接跳到蛋群图鉴，并展开该群。 */
   async function openEggGroup(slug: string): Promise<void> {

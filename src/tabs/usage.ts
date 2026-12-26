@@ -246,7 +246,7 @@ export function mountUsage(el: HTMLElement): void {
       ${list
         .map(
           (e, i) => `
-        <li>
+        <li data-row-slug="${escapeHtml(slugOf(e))}">
           <div class="usage-row ${slugOf(e) === selectedSlug ? 'active' : ''} ${e.rank <= 3 ? 'top3' : ''}">
             <button type="button" class="usage-jump" data-jump-slug="${escapeHtml(slugOf(e))}" data-jump-id="${e.id}" aria-label="查看${escapeHtml(e.nameZh)}的图鉴">
               <span class="usage-rank">#${e.rank}</span>
@@ -302,7 +302,9 @@ export function mountUsage(el: HTMLElement): void {
 
     el.querySelectorAll('[data-season]').forEach((btn) => {
       btn.addEventListener('click', () => {
-        season = (btn as HTMLElement).dataset.season as Season
+        const nextSeason = (btn as HTMLElement).dataset.season as Season
+        if (nextSeason === season) return
+        season = nextSeason
         selectedSlug = null
         detail = null
         loadRankings()
@@ -310,7 +312,9 @@ export function mountUsage(el: HTMLElement): void {
     })
     el.querySelectorAll('[data-format]').forEach((btn) => {
       btn.addEventListener('click', () => {
-        format = (btn as HTMLElement).dataset.format as FormatFilter
+        const nextFormat = (btn as HTMLElement).dataset.format as FormatFilter
+        if (nextFormat === format) return
+        format = nextFormat
         selectedSlug = null
         detail = null
         loadRankings()
@@ -363,7 +367,7 @@ export function mountUsage(el: HTMLElement): void {
             selectedSlug = null
             detail = null
             detailLoading = false
-            render()
+            paintDetail(null)
             return
           }
           selectedSlug = slug
@@ -395,7 +399,8 @@ export function mountUsage(el: HTMLElement): void {
         btn.addEventListener('click', () => {
           selectedSlug = null
           detail = null
-          render()
+          detailLoading = false
+          paintDetail(null)
         })
       })
       // v1.3.7 可见图优先：首屏 8 行挂 src（eager），其余只留 data-lazy-src，
@@ -444,6 +449,40 @@ export function mountUsage(el: HTMLElement): void {
     `
   }
 
+  /**
+   * 官方详情局部更新（v1.4.5）：展开/收起/loading/详情到达只动该行下面的
+   * 详情块与行高亮，不再整页 render()——此前一次展开最多连刷 3 次整页
+   * （loading→种子详情→联网新数据），288 行约 2600 节点、约 590 个监听、
+   * 288 张图全量重建，检索框焦点也被冲掉。变的只有一行，就只改一行。
+   */
+  const paintDetail = (slug: string | null): void => {
+    el.querySelectorAll('.usage-detail, .usage-inline-loading').forEach((n) => n.remove())
+    el.querySelectorAll('.usage-row.active').forEach((r) => r.classList.remove('active'))
+    if (!slug) return
+    const li = el.querySelector(`li[data-row-slug="${CSS.escape(slug)}"]`)
+    if (!li) {
+      // 该行不在当前过滤结果里（检索词变了）：回落列表局部重渲染。
+      renderListOnly()
+      return
+    }
+    li.querySelector('.usage-row')?.classList.add('active')
+    const entry = entries.find((e) => slugOf(e) === slug)
+    const html = detailLoading
+      ? '<div class="usage-inline-loading"><p>正在加载使用详情……</p></div>'
+      : detail
+        ? detailHtml(detail, entry)
+        : ''
+    if (html) li.insertAdjacentHTML('beforeend', html)
+    li.querySelectorAll('.detail-close').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        selectedSlug = null
+        detail = null
+        detailLoading = false
+        paintDetail(null)
+      })
+    })
+  }
+
   const loadRankings = async (force = false) => {
     const key = `${season}|${format}`
     if (force) cache.delete(key)
@@ -480,12 +519,14 @@ export function mountUsage(el: HTMLElement): void {
         const formatAtCall = format
         const live = await refreshUsageLive(season, format)
         if (live && isCurrentMount() && season === seasonAtCall && format === formatAtCall) {
+          // 联网数据与种子逐条相同就不重刷整页（v1.4.5）：进页连刷的主因之一。
+          const unchanged = JSON.stringify(live.entries) === JSON.stringify(entries)
           entries = live.entries
           fetchedAt = live.status.fetchedAt ?? null
           dataSource = 'live'
           rankByName = new Map(live.entries.map((e) => [e.nameEn.toLowerCase(), e.rank]))
           cache.set(key, live.entries)
-          render()
+          if (!unchanged) render()
         }
       }
     } catch (e) {
@@ -505,7 +546,7 @@ export function mountUsage(el: HTMLElement): void {
   const loadDetail = async (slug: string) => {
     detailLoading = true
     detail = null
-    render()
+    paintDetail(slug)
     try {
       const entry = await fetchUsageDetail(season, format, slug)
       const [movesZh, itemsZh, abilitiesZh, naturesZh, teammatesZh] = await Promise.all([
@@ -517,9 +558,9 @@ export function mountUsage(el: HTMLElement): void {
       ])
       detail = { entry, movesZh, itemsZh, abilitiesZh, naturesZh, teammatesZh }
       detailLoading = false
-      // 已切走：别碰页面。
-      if (!isCurrentMount()) return
-      render()
+      // 已切走或已收起/换行：别碰页面。
+      if (!isCurrentMount() || selectedSlug !== slug) return
+      paintDetail(slug)
       const detailEl = el.querySelector('.usage-detail')
       detailEl?.scrollIntoView({ behavior: 'smooth', block: 'start' })
       // 种子详情先渲染：后台拉到新数据后再覆盖一次（仍展开同一只才换）。
@@ -533,8 +574,10 @@ export function mountUsage(el: HTMLElement): void {
           zhForMany((live.teammates ?? []).map((name) => ({ kind: 'species' as const, en: name }))),
         ])
         if (isCurrentMount() && selectedSlug === slug) {
+          // 联网详情与种子详情相同就不重绘详情块（v1.4.5）。
+          const unchanged = detail !== null && JSON.stringify(live) === JSON.stringify(detail.entry)
           detail = { entry: live, movesZh: mZh, itemsZh: iZh, abilitiesZh: aZh, naturesZh: nZh, teammatesZh: tZh }
-          render()
+          if (!unchanged) paintDetail(slug)
         }
       }
     } catch (e) {
@@ -550,27 +593,33 @@ export function mountUsage(el: HTMLElement): void {
   // 再触发一次榜单图预取——第一次 warm 时映射表可能还没到，形态的
   // 3D 地址那时没进预取队列。
   void loadUsageSpriteMap().then((m) => {
+    const hadSprites = Object.keys(usageSprites).length > 0
     usageSprites = m
     if (!isCurrentMount()) return
-    render()
+    // 榜单还没到时不用重刷（loadRankings 渲染时会带上映射）；映射为空也
+    // 没有可换的图。只有榜单已出、且映射新到非空时才重渲染换形态图。
+    if (entries.length > 0 && !hadSprites && Object.keys(m).length > 0) render()
     warmUsageArtwork()
   })
   void getBundledSpeciesSlugs().then((m) => {
+    const hadSlugs = speciesSlugs.size > 0
     speciesSlugs = m
     if (!isCurrentMount()) return
-    render()
+    if (entries.length > 0 && !hadSlugs && m.size > 0) render()
     warmUsageArtwork()
   })
   // 榜单图预缓存由 loadRankings 拿到榜单后调（见 warmUsageArtwork：形态
   // 3D/形态原画优先、无形态原画随后）；挂载时榜单还没到，不在这里拉。
   // 赛季列表与当前赛季号按接口返回生成（M10 来了自动变）；先渲染兜底列表，拿到后再刷新一次。
   void getSeasonList().then((list) => {
+    const unchanged = list.join('|') === SEASONS.join('|')
     SEASONS = list
-    if (isCurrentMount()) render()
+    if (!unchanged && isCurrentMount()) render()
   })
   void getCurrentSeason().then((n) => {
+    const unchanged = n === currentSeason
     currentSeason = n
-    if (isCurrentMount()) render()
+    if (!unchanged && isCurrentMount()) render()
   })
   loadRankings()
 }

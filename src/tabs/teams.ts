@@ -760,6 +760,10 @@ export function mountTeams(el: HTMLElement): void {
   /** 租借码复制次数缓存（teamKey → team_copy_events 行数）：已查过的复用，
    * 列表每次渲染后只补查当前页还没查过的有租借码队伍。 */
   let copyCounts = new Map<string, number>()
+  /** 最近一次列表渲染的筛选结果（v1.4.5）：展开/收藏/显示更多直接用它
+   * 做单卡局部更新，不再重过滤 1500+ 支队、重建全部可见卡。 */
+  let lastFiltered: Team[] = []
+  let lastChampId: string | null = null
 
   /** 列表渲染后批量补读当前页的复制次数并填进卡片：
    * 显示数 = 服务器次数 + 本设备还没同步的次数（v1.3.5，复制统计攒着
@@ -1129,6 +1133,8 @@ export function mountTeams(el: HTMLElement): void {
       } else if (matchesRegulation(t, 'teams')) teamsViewCount++
     }
     const { filtered, effSort, champId } = prepareList()
+    lastFiltered = filtered
+    lastChampId = champId
     el.innerHTML = `
       <section class="card teams-toolbar">
         <div class="teams-segmented teams-segmented--2col" role="group" aria-label="队伍视图">
@@ -1354,6 +1360,8 @@ export function mountTeams(el: HTMLElement): void {
     const list = el.querySelector('.teams-list')
     if (!list) return
     const { filtered, champId } = prepareList()
+    lastFiltered = filtered
+    lastChampId = champId
     list.innerHTML =
       filtered.length === 0
         ? emptyStateHtml()
@@ -1374,14 +1382,68 @@ export function mountTeams(el: HTMLElement): void {
     void fillPendingTeamSprites(el)
   }
 
+  /** 单卡展开/收起局部更新（v1.4.5）：只动这一张卡的详情块与按钮文字。 */
+  const setCardExpanded = (card: HTMLElement, team: Team, expand: boolean): void => {
+    const btn = card.querySelector('.team-expand')
+    if (btn) {
+      btn.textContent = expand
+        ? '收起详情 ▴'
+        : '看完整配置（道具 · 特性 · 性格 · 能力点 · 招式） ▾'
+    }
+    card.querySelector('.team-detail')?.remove()
+    if (!expand) return
+    const div = document.createElement('div')
+    div.className = 'team-detail'
+    div.innerHTML = `${team.members.map((m) => memberDetailHtml(m, query)).join('')}${team.rentalCode ? `<p class="team-copy-count" data-copy-count="${escapeHtml(team.id)}"></p>` : ''}<button type="button" class="secondary team-detail-close" data-expand="${escapeHtml(team.id)}">关闭</button>`
+    card.appendChild(div)
+    bindCardEvents(div)
+    refreshCopyCounts()
+  }
+
   const bindListEvents = () => {
-    el.querySelector('[data-show-more]')?.addEventListener('click', () => {
+    el.querySelector('[data-show-more]')?.addEventListener('click', (e) => {
+      // 显示更多只追加下一页卡片（v1.4.5），不重建已显示的卡。
+      const moreBtn = e.currentTarget as HTMLElement
+      const list = el.querySelector('.teams-list')
+      if (!list || lastFiltered.length === 0) {
+        visibleCount += PAGE_SIZE
+        renderListOnly()
+        return
+      }
+      const start = visibleCount
       visibleCount += PAGE_SIZE
-      renderListOnly()
+      const slice = lastFiltered.slice(start, visibleCount)
+      moreBtn.insertAdjacentHTML(
+        'beforebegin',
+        slice
+          .map((t, j) =>
+            teamCardHtml(t, query, expandedId === t.id, favorites.has(t.id), {
+              displayRank: sourceFilter === 'metapulse' ? start + j + 1 : undefined,
+              top1: lastChampId === t.id,
+            }),
+          )
+          .join(''),
+      )
+      const cards = [...list.querySelectorAll<HTMLElement>('[data-team-id]')].slice(-slice.length)
+      cards.forEach((c) => bindCardEvents(c))
+      if (lastFiltered.length > visibleCount) {
+        moreBtn.textContent = `显示更多（还剩 ${lastFiltered.length - visibleCount} 支）`
+      } else {
+        moreBtn.remove()
+      }
+      void fillPendingTeamSprites(el)
+      refreshCopyCounts()
     })
+    bindCardEvents(el)
+    // 列表每次渲染后补读当前页的复制次数（有缓存的不再请求）。
+    refreshCopyCounts()
+  }
+
+  /** 给一个范围内的卡片绑事件（整列表 / 新追加的卡 / 新展开的详情块共用）。 */
+  const bindCardEvents = (scope: HTMLElement) => {
     // 点队员头像 / 名字跳图鉴详情页（卡片队员行与展开后的队员详情块都一样）。
     // 招式 chips 不绑跳转，保持现状。
-    el.querySelectorAll('[data-jump-species]').forEach((btn) => {
+    scope.querySelectorAll('[data-jump-species]').forEach((btn) => {
       btn.addEventListener('click', async () => {
         const b = btn as HTMLElement
         const target = await resolveDexTarget(
@@ -1400,23 +1462,55 @@ export function mountTeams(el: HTMLElement): void {
         navigateTo('#/dex')
       })
     })
-    el.querySelectorAll('[data-expand]').forEach((btn) => {
+    scope.querySelectorAll('[data-expand]').forEach((btn) => {
       btn.addEventListener('click', () => {
         const id = (btn as HTMLElement).dataset.expand as string
-        expandedId = expandedId === id ? null : id
-        renderListOnly()
+        const prevId = expandedId
+        expandedId = prevId === id ? null : id
+        // 只动被点卡与此前展开卡（v1.4.5），不重过滤、不重建整列表。
+        if (prevId && prevId !== id) {
+          const prevCard = el.querySelector<HTMLElement>(
+            `[data-team-id="${CSS.escape(prevId)}"]`,
+          )
+          const prevTeam = lastFiltered.find((t) => t.id === prevId)
+          if (prevCard && prevTeam) setCardExpanded(prevCard, prevTeam, false)
+        }
+        const card = (btn as HTMLElement).closest<HTMLElement>('[data-team-id]')
+        const team = lastFiltered.find((t) => t.id === id) ?? allTeams.find((t) => t.id === id)
+        if (card && team) setCardExpanded(card, team, expandedId === id)
+        else renderListOnly()
       })
     })
-    el.querySelectorAll('[data-fav]').forEach((btn) => {
+    scope.querySelectorAll('[data-fav]').forEach((btn) => {
       btn.addEventListener('click', () => {
         const id = (btn as HTMLElement).dataset.fav as string
         favorites = new Set(toggleFavorite(id))
-        // 只同步工具栏收藏计数 + 重绘列表，不整页重绘（v1.3.2）。
-        syncToolbar()
-        renderListOnly()
+        const fav = favorites.has(id)
+        // 星标局部更新（v1.4.5）：只改这一颗星与工具栏收藏计数，
+        // 不重过滤 1500+ 支队、不重建全部可见卡。
+        const b = btn as HTMLElement
+        b.classList.toggle('fav-active', fav)
+        b.textContent = fav ? '★' : '☆'
+        const team = lastFiltered.find((t) => t.id === id) ?? allTeams.find((t) => t.id === id)
+        if (team && matchesView(team) && matchesRegulation(team)) {
+          const span = el.querySelector('[data-count="favorites"]')
+          if (span) span.textContent = String(Number(span.textContent ?? 0) + (fav ? 1 : -1))
+        }
+        // 收藏视图里取消收藏：这张卡应消失。后面还有未显示的卡要补位时
+        // 回落列表重渲染，否则直接摘掉这一张。
+        if (sourceFilter === 'favorites' && !fav) {
+          if (expandedId === id) expandedId = null
+          if (el.querySelector('[data-show-more]')) {
+            renderListOnly()
+          } else {
+            lastFiltered = lastFiltered.filter((t) => t.id !== id)
+            b.closest('[data-team-id]')?.remove()
+            if (lastFiltered.length === 0) renderListOnly()
+          }
+        }
       })
     })
-    el.querySelectorAll('[data-copy]').forEach((btn) => {
+    scope.querySelectorAll('[data-copy]').forEach((btn) => {
       btn.addEventListener('click', async () => {
         const code = (btn as HTMLElement).dataset.copy as string
         const teamId = (btn as HTMLElement).dataset.team as string
@@ -1461,8 +1555,6 @@ export function mountTeams(el: HTMLElement): void {
         }
       })
     })
-    // 列表每次渲染后补读当前页的复制次数（有缓存的不再请求）。
-    refreshCopyCounts()
   }
 
   const loadTeams = async (isRefresh = false): Promise<void> => {
