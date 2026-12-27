@@ -685,8 +685,8 @@
   },
   "aura-guard": {
     "zh": "波导防护",
-    "effect": "A Pokémon with Aura Guard takes half damage from moves that make contact.",
-    "effectLang": "en",
+    "effect": "受到接触类招式的伤害减半。",
+    "effectLang": "zh",
     "effectSource": "effect",
     "pinyin": "bodaofanghu",
     "owners": [
@@ -1852,7 +1852,7 @@
   },
   "commander": {
     "zh": "发号施令",
-    "effect": "出场时，若我方当中有吃吼霸，就会进入其口中，并从其口中发出指令。吃吼霸的攻击、防御、特攻、特防和速度都会大幅提高。",
+    "effect": "出场时，若我方当中有吃吼霸，就会进入其口中，并从其口中发出指令。吃吼霸的攻击、防御、特攻、特防和速度都会大幅提高。进入口中后不再视为在场：以它为目标的招式会打向吃吼霸，范围招式对吃吼霸按单体招式全额结算。",
     "effectLang": "zh",
     "effectSource": "flavor",
     "pinyin": "fahaoshiling",
@@ -2914,8 +2914,8 @@
   },
   "dragonize": {
     "zh": "龙皮肤",
-    "effect": "The Pokémon's Normal-type moves become Dragon-type moves and their power is boosted by 20%.",
-    "effectLang": "en",
+    "effect": "一般属性的招式会变为龙属性，威力提高20%。",
+    "effectLang": "zh",
     "effectSource": "effect",
     "pinyin": "longpifu",
     "owners": [
@@ -3181,8 +3181,8 @@
   },
   "eelevate": {
     "zh": "鳗鳗高升",
-    "effect": "The Pokémon floats off the ground, making it immune to Ground-type moves, as well as the Spikes, Toxic Spikes, and Sticky Web statuses. When the Pokémon knocks out a target with an attack, its highest stat is boosted by 1 stage.",
-    "effectLang": "en",
+    "effect": "飘浮在空中，不会受到地面属性招式以及撒菱、毒菱、黏黏网的影响。用招式击倒对手时，自己最高的一项能力会提高。",
+    "effectLang": "zh",
     "effectSource": "effect",
     "pinyin": "manmangaosheng",
     "owners": [
@@ -3415,8 +3415,8 @@
   },
   "fire-mane": {
     "zh": "火焰鬃毛",
-    "effect": "Boosts the power of the Pokémon's Fire-type moves by 50%.",
-    "effectLang": "en",
+    "effect": "火属性招式的威力提高50%。",
+    "effectLang": "zh",
     "effectSource": "effect",
     "pinyin": "huoyanzongmao",
     "owners": [
@@ -8869,8 +8869,8 @@
   },
   "mega-sol": {
     "zh": "超级日光",
-    "effect": "The Pokémon can use its moves as if the weather were harsh sunlight.",
-    "effectLang": "en",
+    "effect": "使出招式时，可以当作天气为大晴天来计算。",
+    "effectLang": "zh",
     "effectSource": "effect",
     "pinyin": "chaojiriguang",
     "owners": [
@@ -10894,8 +10894,8 @@
   },
   "piercing-drill": {
     "zh": "贯穿钻",
-    "effect": "When the Pokémon uses contact moves, it can hit even targets that are protecting themselves.",
-    "effectLang": "en",
+    "effect": "如果使出的是接触到对手的招式，就可以无视守护效果进行攻击，但伤害变为原来的1/4。",
+    "effectLang": "zh",
     "effectSource": "effect",
     "pinyin": "guanchuanzuan",
     "owners": [
@@ -15658,8 +15658,8 @@
   },
   "special-order": {
     "zh": null,
-    "effect": "When the Pokémon enters a battle, its Sp. Atk stat is boosted by 1 stage.",
-    "effectLang": "en",
+    "effect": "出场时，特攻会提高。",
+    "effectLang": "zh",
     "effectSource": "effect",
     "pinyin": null,
     "owners": [
@@ -15778,8 +15778,8 @@
   },
   "spicy-spray": {
     "zh": "辣椒喷发",
-    "effect": "When the Pokémon takes damage from a move, it burns the attacker.",
-    "effectLang": "en",
+    "effect": "受到招式伤害时，会使攻击者陷入灼伤状态。",
+    "effectLang": "zh",
     "effectSource": "effect",
     "pinyin": "lajiaopenfa",
     "owners": [
