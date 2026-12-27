@@ -168,9 +168,9 @@ export function moveDetailCardHtml(m: MoveDetail): string {
       <strong>${esc(m.nameZh ?? m.nameEn)}</strong> ${m.nameZh ? `(${esc(m.nameEn)})` : ''}
       ${typeChip(m.type)}
       <br>类别：${cls}
-      ${m.power !== null ? ` · 威力 ${m.power}` : ' · 威力 —'}
+      ${m.power !== null ? ` · 威力 ${m.power}` : m.powerCap ? ` · 威力 可变（最高${m.powerCap}）` : ' · 威力 —'}
       ${m.accuracy !== null ? ` · 命中 ${m.accuracy}` : ' · 命中 —'}
-      · PP ${m.pp ?? '—'} · 优先度 ${m.priority >= 0 ? `+${m.priority}` : m.priority}
+      · PP ${m.pp ?? '—'} · 优先度 ${m.priority >= 0 ? `+${m.priority}` : m.priority}${m.secondaryChances?.length ? ` · 追加效果 ${m.secondaryChances.map((c) => `${c}%`).join('/')}` : ''}
       ${moveFlavorHtml(m)}
       ${statLinesHtml(statLines)}
       <div class="dex-detail-close-row"><button type="button" class="secondary dex-detail-close">关闭</button></div>

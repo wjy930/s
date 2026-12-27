@@ -348,6 +348,9 @@
         "stat": "special-defense",
         "change": -2
       }
+    ],
+    "secondaryChances": [
+      100
     ]
   },
   "acrobatics": {
@@ -357,7 +360,7 @@
     "category": "physical",
     "power": 55,
     "accuracy": 100,
-    "pp": 15,
+    "pp": 16,
     "priority": 0,
     "effect": "轻巧地攻击对手。自己没有携带道具时，会给予较大的伤害。",
     "effectLang": "zh",
@@ -384,7 +387,7 @@
     "category": "status",
     "power": null,
     "accuracy": null,
-    "pp": 30,
+    "pp": 20,
     "priority": 0,
     "effect": "通过点穴让身体舒筋活络。大幅提高某１项能力。",
     "effectLang": "zh",
@@ -510,7 +513,7 @@
     "category": "status",
     "power": null,
     "accuracy": null,
-    "pp": 15,
+    "pp": 16,
     "priority": 0,
     "effect": "支援我方或对手的行动，使其紧接着此招式之后行动。",
     "effectLang": "zh",
@@ -537,7 +540,7 @@
     "category": "status",
     "power": null,
     "accuracy": null,
-    "pp": 30,
+    "pp": 20,
     "priority": 0,
     "effect": "让身体放松变得轻盈，以便高速移动。大幅提高自己的速度。",
     "effectLang": "zh",
@@ -594,7 +597,7 @@
     "category": "special",
     "power": 60,
     "accuracy": 95,
-    "pp": 25,
+    "pp": 20,
     "priority": 0,
     "effect": "用锐利的风切斩对手进行攻击。容易击中要害。",
     "effectLang": "zh",
@@ -646,7 +649,7 @@
     "category": "special",
     "power": 75,
     "accuracy": 95,
-    "pp": 15,
+    "pp": 16,
     "priority": 0,
     "effect": "用连天空也能劈开的空气之刃进行攻击。有时会使对手畏缩。",
     "effectLang": "zh",
@@ -679,7 +682,10 @@
       }
     ],
     "pinyin": "kongqizhiren",
-    "statChanges": []
+    "statChanges": [],
+    "secondaryChances": [
+      30
+    ]
   },
   "all-out-pummeling--physical": {
     "zh": "全力无双激烈拳",
@@ -742,7 +748,7 @@
     "category": "special",
     "power": 80,
     "accuracy": 100,
-    "pp": 10,
+    "pp": 12,
     "priority": 0,
     "effect": "用天使般的歌声攻击对手。会让此回合内能力有提高的宝可梦陷入混乱状态。",
     "effectLang": "zh",
@@ -755,7 +761,10 @@
       }
     ],
     "pinyin": "meiyouzhisheng",
-    "statChanges": []
+    "statChanges": [],
+    "secondaryChances": [
+      100
+    ]
   },
   "ally-switch": {
     "zh": "交换场地",
@@ -764,7 +773,7 @@
     "category": "status",
     "power": null,
     "accuracy": null,
-    "pp": 15,
+    "pp": 16,
     "priority": 2,
     "effect": "用神奇的力量瞬间移动，互换自己和同伴所在的位置。连续使出则容易失败。",
     "effectLang": "zh",
@@ -865,7 +874,7 @@
     "category": "special",
     "power": 60,
     "accuracy": 100,
-    "pp": 5,
+    "pp": 8,
     "priority": 0,
     "effect": "用原始之力进行攻击。有时会提高自己所有的能力。",
     "effectLang": "zh",
@@ -929,6 +938,9 @@
         "stat": "speed",
         "change": 1
       }
+    ],
+    "secondaryChances": [
+      10
     ]
   },
   "apple-acid": {
@@ -936,9 +948,9 @@
     "en": "Apple Acid",
     "type": "grass",
     "category": "special",
-    "power": 80,
+    "power": 90,
     "accuracy": 100,
-    "pp": 10,
+    "pp": 12,
     "priority": 0,
     "effect": "使用从酸苹果中提取出来的酸性液体进行攻击。降低对手的特防。",
     "effectLang": "zh",
@@ -966,6 +978,9 @@
         "stat": "special-defense",
         "change": -1
       }
+    ],
+    "secondaryChances": [
+      100
     ]
   },
   "aqua-cutter": {
@@ -1081,7 +1096,7 @@
     "category": "physical",
     "power": 80,
     "accuracy": 100,
-    "pp": 10,
+    "pp": 12,
     "priority": 0,
     "effect": "以盈盈欲滴的轻快步伐戏耍对手并给予其伤害。会提高自己的速度。",
     "effectLang": "zh",
@@ -1099,6 +1114,9 @@
         "stat": "speed",
         "change": 1
       }
+    ],
+    "secondaryChances": [
+      100
     ]
   },
   "aqua-tail": {
@@ -1108,7 +1126,7 @@
     "category": "physical",
     "power": 90,
     "accuracy": 90,
-    "pp": 10,
+    "pp": 12,
     "priority": 0,
     "effect": "如惊涛骇浪般挥动大尾巴攻击对手。",
     "effectLang": "zh",
@@ -1177,7 +1195,7 @@
     "category": "special",
     "power": 120,
     "accuracy": 100,
-    "pp": 5,
+    "pp": 8,
     "priority": 0,
     "effect": "熊熊燃烧自己的铠甲，将其做成炮弹射出攻击。自己的防御和特防会降低。",
     "effectLang": "zh",
@@ -1344,7 +1362,7 @@
     "category": "physical",
     "power": 60,
     "accuracy": 100,
-    "pp": 10,
+    "pp": 12,
     "priority": 0,
     "effect": "如果此回合内对手已经受到伤害的话，招式威力会变成２倍。",
     "effectLang": "zh",
@@ -1472,7 +1490,7 @@
     "category": "status",
     "power": null,
     "accuracy": 100,
-    "pp": 15,
+    "pp": 16,
     "priority": 0,
     "effect": "♂诱惑♀或♀诱惑♂，让对手着迷。对手将很难使出招式。",
     "effectLang": "zh",
@@ -1556,7 +1574,7 @@
     "category": "physical",
     "power": 110,
     "accuracy": 100,
-    "pp": 10,
+    "pp": 12,
     "priority": 0,
     "effect": "用储存在颊囊里的能量进行攻击，并提高自己的速度。其属性会随着莫鲁贝可的样子而改变。",
     "effectLang": "zh",
@@ -1579,6 +1597,9 @@
         "stat": "speed",
         "change": 1
       }
+    ],
+    "secondaryChances": [
+      100
     ]
   },
   "aurora-beam": {
@@ -1699,7 +1720,7 @@
     "category": "physical",
     "power": 60,
     "accuracy": 100,
-    "pp": 10,
+    "pp": 12,
     "priority": -4,
     "effect": "如果受到对手的招式攻击，就能给予该对手 ２倍威力的攻击。",
     "effectLang": "zh",
@@ -1726,7 +1747,7 @@
     "category": "physical",
     "power": 120,
     "accuracy": 90,
-    "pp": 10,
+    "pp": 12,
     "priority": 0,
     "effect": "将踢起的脚跟往下劈向对手进行攻击。有时会使对手混乱。如果劈偏则自己会受到伤害。",
     "effectLang": "zh",
@@ -1739,7 +1760,10 @@
       }
     ],
     "pinyin": "xiayati",
-    "statChanges": []
+    "statChanges": [],
+    "secondaryChances": [
+      30
+    ]
   },
   "baby-doll-eyes": {
     "zh": "圆瞳",
@@ -1748,7 +1772,7 @@
     "category": "status",
     "power": null,
     "accuracy": 100,
-    "pp": 30,
+    "pp": 20,
     "priority": 1,
     "effect": "用圆瞳凝视对手，从而降低其攻击。必定能够先制攻击。",
     "effectLang": "zh",
@@ -1817,7 +1841,7 @@
     "category": "status",
     "power": null,
     "accuracy": null,
-    "pp": 10,
+    "pp": 8,
     "priority": 4,
     "effect": "防住对手攻击的同时，让接触到自己的对手中毒。",
     "effectLang": "zh",
@@ -1839,7 +1863,7 @@
     "category": "physical",
     "power": 60,
     "accuracy": 100,
-    "pp": 10,
+    "pp": 12,
     "priority": 0,
     "effect": "用无数的毒针进行攻击。有时还会让对手陷入中毒状态。攻击处于中毒状态的对手时，威力会变成２倍。",
     "effectLang": "zh",
@@ -1857,7 +1881,10 @@
       }
     ],
     "pinyin": "duqianzhen",
-    "statChanges": []
+    "statChanges": [],
+    "secondaryChances": [
+      50
+    ]
   },
   "barrage": {
     "zh": "投球",
@@ -1975,7 +2002,7 @@
     "category": "status",
     "power": null,
     "accuracy": null,
-    "pp": 40,
+    "pp": 20,
     "priority": 0,
     "effect": "和后备宝可梦进行替换。换上的宝可梦能直接继承其能力的变化。",
     "effectLang": "zh",
@@ -2020,9 +2047,9 @@
     "en": "Beak Blast",
     "type": "flying",
     "category": "physical",
-    "power": 100,
+    "power": 120,
     "accuracy": 100,
-    "pp": 15,
+    "pp": 8,
     "priority": -3,
     "effect": "先加热鸟嘴后再进行攻击。鸟嘴在加热时对手触碰的话，就会使其灼伤。",
     "effectLang": "zh",
@@ -2044,7 +2071,7 @@
     "category": "physical",
     "power": null,
     "accuracy": 100,
-    "pp": 10,
+    "pp": 12,
     "priority": 0,
     "effect": "我方全员进行攻击。同行的宝可梦越多，招式的攻击次数越多。",
     "effectLang": "zh",
@@ -2140,7 +2167,7 @@
     "category": "special",
     "power": 120,
     "accuracy": 90,
-    "pp": 10,
+    "pp": 12,
     "priority": 0,
     "effect": "朝着对手打嗝，并给予伤害。如果不吃树果则无法使出。",
     "effectLang": "zh",
@@ -2167,7 +2194,7 @@
     "category": "status",
     "power": null,
     "accuracy": null,
-    "pp": 10,
+    "pp": 12,
     "priority": 0,
     "effect": "将自己的ＨＰ减少到最大ＨＰ的一半，从而最大限度提高自己的攻击。",
     "effectLang": "zh",
@@ -2360,7 +2387,7 @@
     "category": "physical",
     "power": 60,
     "accuracy": 100,
-    "pp": 25,
+    "pp": 20,
     "priority": 0,
     "effect": "用尖锐的牙咬住对手进行攻击。有时会使对手畏缩。",
     "effectLang": "zh",
@@ -2413,7 +2440,10 @@
       }
     ],
     "pinyin": "yaozhu",
-    "statChanges": []
+    "statChanges": [],
+    "secondaryChances": [
+      30
+    ]
   },
   "bitter-blade": {
     "zh": "悔念剑",
@@ -2422,7 +2452,7 @@
     "category": "physical",
     "power": 90,
     "accuracy": 100,
-    "pp": 10,
+    "pp": 12,
     "priority": 0,
     "effect": "将对世间的留恋聚集于剑尖，并斩击对手。可以回复给予对手伤害的一半ＨＰ。",
     "effectLang": "zh",
@@ -2449,7 +2479,7 @@
     "category": "special",
     "power": 75,
     "accuracy": 100,
-    "pp": 10,
+    "pp": 12,
     "priority": 0,
     "effect": "用令人毛骨悚然的怨念进行攻击。会降低对手的攻击。",
     "effectLang": "zh",
@@ -2467,7 +2497,10 @@
       }
     ],
     "pinyin": "yuanyuanxiangbao",
-    "statChanges": []
+    "statChanges": [],
+    "secondaryChances": [
+      100
+    ]
   },
   "black-hole-eclipse--physical": {
     "zh": "黑洞吞噬万物灭",
@@ -2530,7 +2563,7 @@
     "category": "special",
     "power": 150,
     "accuracy": 90,
-    "pp": 5,
+    "pp": 8,
     "priority": 0,
     "effect": "用爆炸的火焰烧尽对手进行攻击。下一回合自己将无法动弹。",
     "effectLang": "zh",
@@ -2592,7 +2625,7 @@
     "category": "physical",
     "power": 85,
     "accuracy": 90,
-    "pp": 10,
+    "pp": 12,
     "priority": 0,
     "effect": "攻击对手后，有时会使其陷入灼伤状态。也容易击中要害。",
     "effectLang": "zh",
@@ -2625,7 +2658,10 @@
       }
     ],
     "pinyin": "huoyanti",
-    "statChanges": []
+    "statChanges": [],
+    "secondaryChances": [
+      10
+    ]
   },
   "blazing-torque": {
     "zh": "灼热暴冲",
@@ -2676,7 +2712,7 @@
     "category": "special",
     "power": 110,
     "accuracy": 70,
-    "pp": 5,
+    "pp": 8,
     "priority": 0,
     "effect": "将猛烈的暴风雪刮向对手进行攻击。有时会让对手陷入冰冻状态。",
     "effectLang": "zh",
@@ -2739,7 +2775,10 @@
       }
     ],
     "pinyin": "baofengxue",
-    "statChanges": []
+    "statChanges": [],
+    "secondaryChances": [
+      10
+    ]
   },
   "block": {
     "zh": "挡路",
@@ -2748,7 +2787,7 @@
     "category": "status",
     "power": null,
     "accuracy": null,
-    "pp": 5,
+    "pp": 8,
     "priority": 0,
     "effect": "张开双手进行阻挡，封住对手的退路，使其不能逃走。",
     "effectLang": "zh",
@@ -2893,7 +2932,7 @@
     "category": "physical",
     "power": 80,
     "accuracy": 100,
-    "pp": 10,
+    "pp": 12,
     "priority": 0,
     "effect": "用身体撞向对手进行攻击。防御越高，给予的伤害就越高。",
     "effectLang": "zh",
@@ -2915,7 +2954,7 @@
     "category": "physical",
     "power": 85,
     "accuracy": 100,
-    "pp": 15,
+    "pp": 16,
     "priority": 0,
     "effect": "用整个身体压住对手进行攻击。有时会让对手陷入麻痹状态。",
     "effectLang": "zh",
@@ -2958,7 +2997,10 @@
       }
     ],
     "pinyin": "taishanyading",
-    "statChanges": []
+    "statChanges": [],
+    "secondaryChances": [
+      30
+    ]
   },
   "bolt-beak": {
     "zh": "电喙",
@@ -3061,9 +3103,9 @@
     "en": "Bone Rush",
     "type": "ground",
     "category": "physical",
-    "power": 25,
+    "power": 30,
     "accuracy": 90,
-    "pp": 10,
+    "pp": 12,
     "priority": 0,
     "effect": "用坚硬的骨头殴打对手进行攻击。连续攻击２～５次。",
     "effectLang": "zh",
@@ -3152,7 +3194,7 @@
     "category": "special",
     "power": 140,
     "accuracy": 100,
-    "pp": 10,
+    "pp": 12,
     "priority": 0,
     "effect": "通过震耳欲聋的爆炸声产生的破坏力，攻击自己周围所有的宝可梦。",
     "effectLang": "zh",
@@ -3184,7 +3226,7 @@
     "category": "physical",
     "power": 85,
     "accuracy": 85,
-    "pp": 5,
+    "pp": 8,
     "priority": 0,
     "effect": "弹跳到高高的空中，第２回合攻击对手。有时会让对手陷入麻痹状态。",
     "effectLang": "zh",
@@ -3222,7 +3264,10 @@
       }
     ],
     "pinyin": "tantiao",
-    "statChanges": []
+    "statChanges": [],
+    "secondaryChances": [
+      30
+    ]
   },
   "bouncy-bubble": {
     "zh": "活活气泡",
@@ -3280,7 +3325,7 @@
     "category": "physical",
     "power": 120,
     "accuracy": 100,
-    "pp": 15,
+    "pp": 16,
     "priority": 0,
     "effect": "收拢翅膀，通过低空飞行突击对手。自己也会受到不小的伤害。",
     "effectLang": "zh",
@@ -3322,7 +3367,7 @@
     "category": "physical",
     "power": 60,
     "accuracy": 100,
-    "pp": 15,
+    "pp": 16,
     "priority": 0,
     "effect": "用坚韧的尾巴猛扫对手进行攻击，从而降低对手的攻击。",
     "effectLang": "zh",
@@ -3345,6 +3390,9 @@
         "stat": "attack",
         "change": -1
       }
+    ],
+    "secondaryChances": [
+      100
     ]
   },
   "breakneck-blitz--physical": {
@@ -3408,7 +3456,7 @@
     "category": "physical",
     "power": 75,
     "accuracy": 100,
-    "pp": 15,
+    "pp": 16,
     "priority": 0,
     "effect": "将手刀猛烈地挥下攻击对手。还可以破坏光墙和反射壁等。",
     "effectLang": "zh",
@@ -3690,7 +3738,7 @@
     "category": "special",
     "power": 90,
     "accuracy": 100,
-    "pp": 10,
+    "pp": 12,
     "priority": 0,
     "effect": "利用振动发出音波进行攻击。有时会降低对手的特防。",
     "effectLang": "zh",
@@ -3728,6 +3776,9 @@
         "stat": "special-defense",
         "change": -1
       }
+    ],
+    "secondaryChances": [
+      10
     ]
   },
   "bulk-up": {
@@ -3846,6 +3897,9 @@
         "stat": "speed",
         "change": -1
       }
+    ],
+    "secondaryChances": [
+      100
     ]
   },
   "bullet-punch": {
@@ -3855,7 +3909,7 @@
     "category": "physical",
     "power": 40,
     "accuracy": 100,
-    "pp": 30,
+    "pp": 20,
     "priority": 1,
     "effect": "向对手使出如子弹般快速而坚硬的拳头。必定能够先制攻击。",
     "effectLang": "zh",
@@ -3902,7 +3956,7 @@
     "category": "physical",
     "power": 25,
     "accuracy": 100,
-    "pp": 30,
+    "pp": 20,
     "priority": 0,
     "effect": "向对手猛烈地发射种子进行攻击。连续攻击２～５次。",
     "effectLang": "zh",
@@ -3954,7 +4008,7 @@
     "category": "special",
     "power": 130,
     "accuracy": 100,
-    "pp": 5,
+    "pp": 8,
     "priority": 0,
     "effect": "将自己全身燃烧起火焰来，给予对手大大的伤害。自己的火属性将会消失。",
     "effectLang": "zh",
@@ -3998,7 +4052,7 @@
     "category": "special",
     "power": 70,
     "accuracy": 100,
-    "pp": 5,
+    "pp": 8,
     "priority": 0,
     "effect": "用嫉妒的能量攻击对手。会让在该回合内能力有所提高的宝可梦陷入灼伤状态。",
     "effectLang": "zh",
@@ -4011,7 +4065,10 @@
       }
     ],
     "pinyin": "duhuo",
-    "statChanges": []
+    "statChanges": [],
+    "secondaryChances": [
+      100
+    ]
   },
   "buzzy-buzz": {
     "zh": "麻麻电击",
@@ -4229,7 +4286,7 @@
     "category": "physical",
     "power": 65,
     "accuracy": 90,
-    "pp": 15,
+    "pp": 16,
     "priority": 0,
     "effect": "用贝壳之剑进行攻击。散落的贝壳碎片会散落在对手脚下成为撒菱。",
     "effectLang": "zh",
@@ -4330,7 +4387,7 @@
     "category": "special",
     "power": 50,
     "accuracy": 90,
-    "pp": 10,
+    "pp": 12,
     "priority": 0,
     "effect": "向对手发射电击光束。由于蓄满电流，有时会提高自己的特攻。",
     "effectLang": "zh",
@@ -4368,6 +4425,9 @@
         "stat": "special-attack",
         "change": 1
       }
+    ],
+    "secondaryChances": [
+      70
     ]
   },
   "charm": {
@@ -4499,6 +4559,9 @@
         "stat": "attack",
         "change": -1
       }
+    ],
+    "secondaryChances": [
+      100
     ]
   },
   "chilly-reception": {
@@ -4506,9 +4569,9 @@
     "en": "Chilly Reception",
     "type": "ice",
     "category": "status",
-    "power": 0,
+    "power": null,
     "accuracy": null,
-    "pp": 10,
+    "pp": 12,
     "priority": 0,
     "effect": "留下冷场的冷笑话后，和后备宝可梦进行替换。在５回合内会下雪。",
     "effectLang": "zh",
@@ -4589,7 +4652,7 @@
     "category": "physical",
     "power": 60,
     "accuracy": 90,
-    "pp": 10,
+    "pp": 12,
     "priority": -6,
     "effect": "扔飞对手，强制拉后备宝可梦上场。如果对手为野生宝可梦，战斗将直接结束。",
     "effectLang": "zh",
@@ -4688,7 +4751,7 @@
     "category": "special",
     "power": 110,
     "accuracy": 100,
-    "pp": 5,
+    "pp": 8,
     "priority": 0,
     "effect": "摩擦全身鳞片，发出响亮的声音进行攻击。攻击后自己的防御会降低。",
     "effectLang": "zh",
@@ -4714,8 +4777,8 @@
     "type": "dragon",
     "category": "status",
     "power": null,
-    "accuracy": 100,
-    "pp": 5,
+    "accuracy": null,
+    "pp": 8,
     "priority": 0,
     "effect": "削减少许自己的ＨＰ，使所有能力都提高。",
     "effectLang": "zh",
@@ -4806,7 +4869,7 @@
     "category": "special",
     "power": 50,
     "accuracy": null,
-    "pp": 15,
+    "pp": 16,
     "priority": 0,
     "effect": "向对手投掷特殊的泥块进行攻击。使其能力变回原点。",
     "effectLang": "zh",
@@ -4833,7 +4896,7 @@
     "category": "physical",
     "power": 120,
     "accuracy": 100,
-    "pp": 5,
+    "pp": 8,
     "priority": 0,
     "effect": "放弃守护，向对手的怀里突击。自己的防御和特防会降低。",
     "effectLang": "zh",
@@ -4884,7 +4947,7 @@
     "category": "status",
     "power": null,
     "accuracy": null,
-    "pp": 10,
+    "pp": 12,
     "priority": 0,
     "effect": "通过进行正确合理的指导，提高我方全员的攻击和防御。",
     "effectLang": "zh",
@@ -5047,9 +5110,9 @@
     "en": "Comeuppance",
     "type": "dark",
     "category": "physical",
-    "power": 1,
+    "power": null,
     "accuracy": 100,
-    "pp": 10,
+    "pp": 12,
     "priority": 0,
     "effect": "使出招式前，将最后受到的招式的伤害大力返还给对手。",
     "effectLang": "zh",
@@ -5103,7 +5166,7 @@
     "category": "status",
     "power": null,
     "accuracy": 100,
-    "pp": 10,
+    "pp": 12,
     "priority": 0,
     "effect": "显示奇怪的光，扰乱对手。使对手混乱。",
     "effectLang": "zh",
@@ -5323,7 +5386,7 @@
     "category": "status",
     "power": null,
     "accuracy": null,
-    "pp": 30,
+    "pp": 20,
     "priority": 0,
     "effect": "将自己的属性转换成和已学会的招式中第一个招式相同的属性。",
     "effectLang": "zh",
@@ -5375,7 +5438,7 @@
     "category": "status",
     "power": null,
     "accuracy": null,
-    "pp": 30,
+    "pp": 20,
     "priority": 0,
     "effect": "为了可以抵抗对手最后使用的招式，从而使自己的属性发生变化。",
     "effectLang": "zh",
@@ -5535,7 +5598,7 @@
     "category": "status",
     "power": null,
     "accuracy": 100,
-    "pp": 40,
+    "pp": 20,
     "priority": 0,
     "effect": "用具有强酸性的气体包裹住自己周围所有的宝可梦，并融化其所携带的道具。",
     "effectLang": "zh",
@@ -5608,7 +5671,7 @@
     "category": "status",
     "power": null,
     "accuracy": null,
-    "pp": 10,
+    "pp": 12,
     "priority": 0,
     "effect": "用软绵绵的绒毛包裹住自己的身体进行守护。巨幅提高自己的防御。",
     "effectLang": "zh",
@@ -5645,7 +5708,7 @@
     "category": "status",
     "power": null,
     "accuracy": 100,
-    "pp": 40,
+    "pp": 20,
     "priority": 0,
     "effect": "将棉花般柔软的孢子紧贴对手，从而大幅降低对手的速度。",
     "effectLang": "zh",
@@ -5749,7 +5812,7 @@
     "category": "status",
     "power": null,
     "accuracy": 100,
-    "pp": 10,
+    "pp": 12,
     "priority": 0,
     "effect": "用神奇的力量交换双方的场地效果。",
     "effectLang": "zh",
@@ -5771,7 +5834,7 @@
     "category": "physical",
     "power": 60,
     "accuracy": 100,
-    "pp": 25,
+    "pp": 20,
     "priority": 0,
     "effect": "一边可爱地撒娇，一边靠近对手进行攻击，还能夺取对手携带的道具。",
     "effectLang": "zh",
@@ -5812,8 +5875,8 @@
     "type": "water",
     "category": "physical",
     "power": 100,
-    "accuracy": 90,
-    "pp": 10,
+    "accuracy": 95,
+    "pp": 12,
     "priority": 0,
     "effect": "用大钳子敲打对手进行攻击。容易击中要害。",
     "effectLang": "zh",
@@ -5887,7 +5950,7 @@
     "category": "physical",
     "power": 100,
     "accuracy": 80,
-    "pp": 5,
+    "pp": 8,
     "priority": 0,
     "effect": "用两手呈十字劈打对手进行攻击。容易击中要害。",
     "effectLang": "zh",
@@ -5967,7 +6030,10 @@
       }
     ],
     "pinyin": "shiziduren",
-    "statChanges": []
+    "statChanges": [],
+    "secondaryChances": [
+      10
+    ]
   },
   "crunch": {
     "zh": "咬碎",
@@ -5976,7 +6042,7 @@
     "category": "physical",
     "power": 80,
     "accuracy": 100,
-    "pp": 15,
+    "pp": 16,
     "priority": 0,
     "effect": "用利牙咬碎对手进行攻击。有时会降低对手的防御。",
     "effectLang": "zh",
@@ -6034,6 +6100,9 @@
         "stat": "defense",
         "change": -1
       }
+    ],
+    "secondaryChances": [
+      20
     ]
   },
   "crush-claw": {
@@ -6043,7 +6112,7 @@
     "category": "physical",
     "power": 75,
     "accuracy": 95,
-    "pp": 10,
+    "pp": 12,
     "priority": 0,
     "effect": "用坚硬的锐爪劈开对手进行攻击。有时会降低对手的防御。",
     "effectLang": "zh",
@@ -6081,6 +6150,9 @@
         "stat": "defense",
         "change": -1
       }
+    ],
+    "secondaryChances": [
+      50
     ]
   },
   "crush-grip": {
@@ -6090,9 +6162,9 @@
     "category": "physical",
     "power": null,
     "accuracy": 100,
-    "pp": 5,
+    "pp": 8,
     "priority": 0,
-    "effect": "用骇人的力量捏碎对手。对手剩余的ＨＰ越多，威力越大。",
+    "effect": "用骇人的力量捏碎对手。对手剩余的ＨＰ越多，威力越大（最高120）。",
     "effectLang": "zh",
     "effectSource": "flavor",
     "flavors": [
@@ -6118,7 +6190,8 @@
       }
     ],
     "pinyin": "niesui",
-    "statChanges": []
+    "statChanges": [],
+    "powerCap": 120
   },
   "curse": {
     "zh": "咒术",
@@ -6127,7 +6200,7 @@
     "category": "status",
     "power": null,
     "accuracy": null,
-    "pp": 10,
+    "pp": 12,
     "priority": 0,
     "effect": "使用该招式的宝可梦，其属性是幽灵属性或其他属性时，效果会不一样。",
     "effectLang": "zh",
@@ -6241,7 +6314,7 @@
     "category": "special",
     "power": 80,
     "accuracy": 100,
-    "pp": 15,
+    "pp": 16,
     "priority": 0,
     "effect": "从体内发出充满恶意的恐怖气场。有时会使对手畏缩。",
     "effectLang": "zh",
@@ -6269,7 +6342,10 @@
       }
     ],
     "pinyin": "ezhibodong",
-    "statChanges": []
+    "statChanges": [],
+    "secondaryChances": [
+      20
+    ]
   },
   "dark-void": {
     "zh": "暗黑洞",
@@ -6325,7 +6401,7 @@
     "category": "physical",
     "power": 85,
     "accuracy": 100,
-    "pp": 10,
+    "pp": 12,
     "priority": 0,
     "effect": "旋转双臂打向对手。无视对手的能力变化，直接给予伤害。",
     "effectLang": "zh",
@@ -6347,7 +6423,7 @@
     "category": "special",
     "power": 80,
     "accuracy": 100,
-    "pp": 10,
+    "pp": 12,
     "priority": 0,
     "effect": "向对手发射强光，并给予伤害。",
     "effectLang": "zh",
@@ -6374,7 +6450,7 @@
     "category": "status",
     "power": null,
     "accuracy": null,
-    "pp": 15,
+    "pp": 16,
     "priority": 0,
     "effect": "通过装饰，大幅提高对方的攻击和特攻。",
     "effectLang": "zh",
@@ -6498,7 +6574,7 @@
     "category": "status",
     "power": null,
     "accuracy": null,
-    "pp": 15,
+    "pp": 16,
     "priority": 0,
     "effect": "用强风吹开对手的反射壁或光墙等。也会降低对手的闪避率。",
     "effectLang": "zh",
@@ -6555,7 +6631,7 @@
     "category": "status",
     "power": null,
     "accuracy": null,
-    "pp": 5,
+    "pp": 8,
     "priority": 0,
     "effect": "使出招式后，当受到对手攻击陷入昏厥时，对手也会一同昏厥。连续使出则会失败。",
     "effectLang": "zh",
@@ -6612,7 +6688,7 @@
     "category": "status",
     "power": null,
     "accuracy": null,
-    "pp": 5,
+    "pp": 8,
     "priority": 4,
     "effect": "完全抵挡对手的攻击。连续使出则容易失败。",
     "effectLang": "zh",
@@ -6755,7 +6831,7 @@
     "category": "physical",
     "power": 80,
     "accuracy": 100,
-    "pp": 10,
+    "pp": 12,
     "priority": 0,
     "effect": "第１回合钻入地底，第２回合攻击对手。",
     "effectLang": "zh",
@@ -6827,9 +6903,9 @@
     "category": "physical",
     "power": 80,
     "accuracy": 100,
-    "pp": 15,
+    "pp": 16,
     "priority": 0,
-    "effect": "以破灭之爪进行攻击。有时还会让对手陷入中毒、麻痹、睡眠之中的一种状态。",
+    "effect": "以破灭之爪进行攻击。有30%的几率使对手陷入中毒、麻痹、睡眠之中的一种状态。",
     "effectLang": "zh",
     "effectSource": "flavor",
     "flavors": [
@@ -6845,7 +6921,10 @@
       }
     ],
     "pinyin": "kemingzhua",
-    "statChanges": []
+    "statChanges": [],
+    "secondaryChances": [
+      30
+    ]
   },
   "disable": {
     "zh": "定身法",
@@ -6938,7 +7017,7 @@
     "category": "special",
     "power": 80,
     "accuracy": 100,
-    "pp": 15,
+    "pp": 16,
     "priority": 0,
     "effect": "用耀眼的电击攻击自己周围所有的宝可梦。有时会陷入麻痹状态。",
     "effectLang": "zh",
@@ -6981,7 +7060,10 @@
       }
     ],
     "pinyin": "fangdian",
-    "statChanges": []
+    "statChanges": [],
+    "secondaryChances": [
+      30
+    ]
   },
   "dive": {
     "zh": "潜水",
@@ -6990,7 +7072,7 @@
     "category": "physical",
     "power": 80,
     "accuracy": 100,
-    "pp": 10,
+    "pp": 12,
     "priority": 0,
     "effect": "第１回合潜入水中，第２回合浮上来进行攻击。",
     "effectLang": "zh",
@@ -7102,9 +7184,9 @@
     "en": "Doodle",
     "type": "normal",
     "category": "status",
-    "power": 0,
+    "power": null,
     "accuracy": 100,
-    "pp": 10,
+    "pp": 12,
     "priority": 0,
     "effect": "把握并映射出对手的本质，让自己和同伴宝可梦的特性变得和对手相同。",
     "effectLang": "zh",
@@ -7168,7 +7250,7 @@
     "category": "physical",
     "power": 120,
     "accuracy": 100,
-    "pp": 15,
+    "pp": 16,
     "priority": 0,
     "effect": "拼命地猛撞向对手进行攻击。自己也会受到不小的伤害。",
     "effectLang": "zh",
@@ -7230,7 +7312,7 @@
     "category": "physical",
     "power": 35,
     "accuracy": 90,
-    "pp": 10,
+    "pp": 12,
     "priority": 0,
     "effect": "使用尾巴等拍打对手进行攻击。连续２次给予伤害。",
     "effectLang": "zh",
@@ -7351,7 +7433,7 @@
     "category": "physical",
     "power": 120,
     "accuracy": 100,
-    "pp": 5,
+    "pp": 8,
     "priority": 0,
     "effect": "将全身所有的电力放出，给予对手大大的伤害。自己的电属性将会消失。",
     "effectLang": "zh",
@@ -7425,7 +7507,7 @@
     "category": "status",
     "power": null,
     "accuracy": null,
-    "pp": 15,
+    "pp": 16,
     "priority": 0,
     "effect": "通过快速移动来制造分身，扰乱对手，从而提高闪避率。",
     "effectLang": "zh",
@@ -7482,7 +7564,7 @@
     "category": "special",
     "power": 130,
     "accuracy": 90,
-    "pp": 5,
+    "pp": 8,
     "priority": 0,
     "effect": "从天空中向对手落下陨石。使用之后因为反作用力，自己的特攻会大幅降低。",
     "effectLang": "zh",
@@ -7625,11 +7707,11 @@
     "en": "Dragon Cheer",
     "type": "dragon",
     "category": "status",
-    "power": 0,
-    "accuracy": 0,
-    "pp": 15,
+    "power": null,
+    "accuracy": null,
+    "pp": 16,
     "priority": 0,
-    "effect": "以龙之鼓舞提高士气，让我方的招式变得容易击中要害。对龙属性的鼓舞效果会更强。",
+    "effect": "以龙的呼声鼓舞同伴，使其招式变得容易击中要害。对龙属性同伴效果更强。此招式为声音类招式。",
     "effectLang": "zh",
     "effectSource": "flavor",
     "flavors": [
@@ -7649,7 +7731,7 @@
     "category": "physical",
     "power": 80,
     "accuracy": 100,
-    "pp": 15,
+    "pp": 16,
     "priority": 0,
     "effect": "用尖锐的巨爪劈开对手进行攻击。",
     "effectLang": "zh",
@@ -7752,7 +7834,7 @@
     "category": "physical",
     "power": 50,
     "accuracy": 100,
-    "pp": 10,
+    "pp": 12,
     "priority": 0,
     "effect": "让多龙梅西亚进行２次攻击。如果对手有２只宝可梦，则对它们各进行１次攻击。",
     "effectLang": "zh",
@@ -7774,7 +7856,7 @@
     "category": "special",
     "power": 150,
     "accuracy": 100,
-    "pp": 5,
+    "pp": 8,
     "priority": 0,
     "effect": "把生命力转换为力量攻击对手。自己的ＨＰ越少，招式的威力越小。",
     "effectLang": "zh",
@@ -7818,7 +7900,7 @@
     "category": "special",
     "power": 85,
     "accuracy": 100,
-    "pp": 10,
+    "pp": 12,
     "priority": 0,
     "effect": "从大大的口中掀起冲击波攻击对手。",
     "effectLang": "zh",
@@ -7917,7 +7999,7 @@
     "category": "physical",
     "power": 100,
     "accuracy": 75,
-    "pp": 10,
+    "pp": 12,
     "priority": 0,
     "effect": "释放出骇人的杀气，一边威慑一边撞击对手。有时会使对手畏缩。",
     "effectLang": "zh",
@@ -7940,7 +8022,10 @@
       }
     ],
     "pinyin": "longzhifuchong",
-    "statChanges": []
+    "statChanges": [],
+    "secondaryChances": [
+      20
+    ]
   },
   "dragon-tail": {
     "zh": "龙尾",
@@ -7949,7 +8034,7 @@
     "category": "physical",
     "power": 60,
     "accuracy": 90,
-    "pp": 10,
+    "pp": 12,
     "priority": -6,
     "effect": "弹飞对手，强制拉后备宝可梦上场。如果对手为野生宝可梦，战斗将直接结束。",
     "effectLang": "zh",
@@ -7996,7 +8081,7 @@
     "category": "physical",
     "power": 75,
     "accuracy": 100,
-    "pp": 10,
+    "pp": 12,
     "priority": 0,
     "effect": "用拳头吸取对手的力量。可以回复给予对手伤害的一半ＨＰ。",
     "effectLang": "zh",
@@ -8048,7 +8133,7 @@
     "category": "special",
     "power": 50,
     "accuracy": 100,
-    "pp": 10,
+    "pp": 12,
     "priority": 0,
     "effect": "用一个吻吸取对手的ＨＰ。回复给予对手伤害的一半以上的ＨＰ。",
     "effectLang": "zh",
@@ -8214,7 +8299,7 @@
     "category": "physical",
     "power": 80,
     "accuracy": 95,
-    "pp": 10,
+    "pp": 12,
     "priority": 0,
     "effect": "像钢钻一样，一边旋转身体一边撞击对手。容易击中要害。",
     "effectLang": "zh",
@@ -8246,7 +8331,7 @@
     "category": "physical",
     "power": 80,
     "accuracy": 100,
-    "pp": 10,
+    "pp": 12,
     "priority": 0,
     "effect": "用鼓点来控制鼓的根部进行攻击，从而降低对手的速度。",
     "effectLang": "zh",
@@ -8264,6 +8349,9 @@
         "stat": "speed",
         "change": -1
       }
+    ],
+    "secondaryChances": [
+      100
     ]
   },
   "dual-chop": {
@@ -8305,7 +8393,7 @@
     "category": "physical",
     "power": 40,
     "accuracy": 90,
-    "pp": 10,
+    "pp": 12,
     "priority": 0,
     "effect": "将翅膀撞向对手进行攻击。连续２次给予伤害。",
     "effectLang": "zh",
@@ -8354,7 +8442,7 @@
     "category": "physical",
     "power": 100,
     "accuracy": 50,
-    "pp": 5,
+    "pp": 8,
     "priority": 0,
     "effect": "使出浑身力气出拳进行攻击。必定会使对手混乱。",
     "effectLang": "zh",
@@ -8392,7 +8480,10 @@
       }
     ],
     "pinyin": "baoliequan",
-    "statChanges": []
+    "statChanges": [],
+    "secondaryChances": [
+      100
+    ]
   },
   "earth-power": {
     "zh": "大地之力",
@@ -8401,7 +8492,7 @@
     "category": "special",
     "power": 90,
     "accuracy": 100,
-    "pp": 10,
+    "pp": 12,
     "priority": 0,
     "effect": "向对手脚下释放出大地之力。有时会降低对手的特防。",
     "effectLang": "zh",
@@ -8439,6 +8530,9 @@
         "stat": "special-defense",
         "change": -1
       }
+    ],
+    "secondaryChances": [
+      10
     ]
   },
   "earthquake": {
@@ -8448,7 +8542,7 @@
     "category": "physical",
     "power": 100,
     "accuracy": 100,
-    "pp": 10,
+    "pp": 12,
     "priority": 0,
     "effect": "利用地震的冲击，攻击自己周围所有的宝可梦。",
     "effectLang": "zh",
@@ -8537,7 +8631,7 @@
     "category": "status",
     "power": null,
     "accuracy": 100,
-    "pp": 15,
+    "pp": 16,
     "priority": 0,
     "effect": "从身体放射出怪异电波，让对手沐浴其中，从而大幅降低其特攻。",
     "effectLang": "zh",
@@ -8574,7 +8668,7 @@
     "category": "special",
     "power": 80,
     "accuracy": 100,
-    "pp": 5,
+    "pp": 8,
     "priority": 0,
     "effect": "用强大的精神力量攻击。让对手最后使用的招式减少３ＰＰ。",
     "effectLang": "zh",
@@ -8587,7 +8681,10 @@
       }
     ],
     "pinyin": "guiyizhouyu",
-    "statChanges": []
+    "statChanges": [],
+    "secondaryChances": [
+      100
+    ]
   },
   "egg-bomb": {
     "zh": "炸蛋",
@@ -8648,7 +8745,7 @@
     "category": "status",
     "power": null,
     "accuracy": null,
-    "pp": 10,
+    "pp": 12,
     "priority": 0,
     "effect": "在５回合内变成电气场地。地面上的宝可梦将无法入眠。电属性的招式威力还会提高。",
     "effectLang": "zh",
@@ -8702,7 +8799,7 @@
     "category": "special",
     "power": null,
     "accuracy": 100,
-    "pp": 10,
+    "pp": 12,
     "priority": 0,
     "effect": "用电气团撞向对手。自己比对手速度越快，威力越大。",
     "effectLang": "zh",
@@ -8756,7 +8853,7 @@
     "category": "special",
     "power": 130,
     "accuracy": 100,
-    "pp": 10,
+    "pp": 12,
     "priority": 0,
     "effect": "第１回合收集电力提高特攻，第２回合将高压的电力发射出去。下雨天气时能立刻发射。",
     "effectLang": "zh",
@@ -8783,7 +8880,7 @@
     "category": "special",
     "power": 55,
     "accuracy": 95,
-    "pp": 15,
+    "pp": 16,
     "priority": 0,
     "effect": "用电网捉住对手进行攻击。会降低对手的速度。",
     "effectLang": "zh",
@@ -8816,6 +8913,9 @@
         "stat": "speed",
         "change": -1
       }
+    ],
+    "secondaryChances": [
+      100
     ]
   },
   "embargo": {
@@ -8914,7 +9014,7 @@
     "category": "status",
     "power": null,
     "accuracy": 100,
-    "pp": 5,
+    "pp": 8,
     "priority": 0,
     "effect": "让对手接受再来一次，连续３次使出最后使用的招式。",
     "effectLang": "zh",
@@ -8971,7 +9071,7 @@
     "category": "physical",
     "power": null,
     "accuracy": 100,
-    "pp": 5,
+    "pp": 8,
     "priority": 0,
     "effect": "给予伤害，使对手的ＨＰ变得和自己的ＨＰ一样。",
     "effectLang": "zh",
@@ -9023,7 +9123,7 @@
     "category": "status",
     "power": null,
     "accuracy": null,
-    "pp": 10,
+    "pp": 12,
     "priority": 4,
     "effect": "即使受到攻击，也至少会留下１ＨＰ。连续使出则容易失败。",
     "effectLang": "zh",
@@ -9090,7 +9190,7 @@
     "category": "special",
     "power": 90,
     "accuracy": 100,
-    "pp": 10,
+    "pp": 12,
     "priority": 0,
     "effect": "发射从自然收集的生命力量。有时会降低对手的特防。",
     "effectLang": "zh",
@@ -9128,6 +9228,9 @@
         "stat": "special-defense",
         "change": -1
       }
+    ],
+    "secondaryChances": [
+      10
     ]
   },
   "entrainment": {
@@ -9137,7 +9240,7 @@
     "category": "status",
     "power": null,
     "accuracy": 100,
-    "pp": 15,
+    "pp": 16,
     "priority": 0,
     "effect": "用神奇的节奏跳舞。使对手模仿自己的动作，从而将特性变成一样。",
     "effectLang": "zh",
@@ -9164,7 +9267,7 @@
     "category": "special",
     "power": 150,
     "accuracy": 100,
-    "pp": 5,
+    "pp": 8,
     "priority": 0,
     "effect": "爆发怒火攻击对手。自己的ＨＰ越少，招式的威力越小。",
     "effectLang": "zh",
@@ -9275,7 +9378,7 @@
     "category": "special",
     "power": 80,
     "accuracy": 100,
-    "pp": 10,
+    "pp": 12,
     "priority": 0,
     "effect": "利用精神力量攻击对手。在精神场地上威力会有所提高，能对所有对手造成伤害。",
     "effectLang": "zh",
@@ -9297,7 +9400,7 @@
     "category": "physical",
     "power": 250,
     "accuracy": 100,
-    "pp": 5,
+    "pp": 8,
     "priority": 0,
     "effect": "引发大爆炸，攻击自己周围所有的宝可梦。使用后自己会陷入昏厥。",
     "effectLang": "zh",
@@ -9407,7 +9510,10 @@
       }
     ],
     "pinyin": "shentongli",
-    "statChanges": []
+    "statChanges": [],
+    "secondaryChances": [
+      10
+    ]
   },
   "extreme-evoboost": {
     "zh": "九彩升华齐聚顶",
@@ -9464,7 +9570,7 @@
     "category": "physical",
     "power": 80,
     "accuracy": 100,
-    "pp": 5,
+    "pp": 8,
     "priority": 2,
     "effect": "以迅雷不及掩耳之势猛撞向对手进行攻击。必定能够先制攻击。",
     "effectLang": "zh",
@@ -9573,7 +9679,7 @@
     "category": "status",
     "power": null,
     "accuracy": null,
-    "pp": 10,
+    "pp": 12,
     "priority": 0,
     "effect": "通过封锁，下一回合所有的宝可梦都无法逃走。",
     "effectLang": "zh",
@@ -9627,7 +9733,7 @@
     "category": "physical",
     "power": 40,
     "accuracy": 100,
-    "pp": 10,
+    "pp": 12,
     "priority": 3,
     "effect": "进行先制攻击，使对手畏缩。要在出场后立刻使出才能成功。",
     "effectLang": "zh",
@@ -9665,7 +9771,10 @@
       }
     ],
     "pinyin": "jizhangqixi",
-    "statChanges": []
+    "statChanges": [],
+    "secondaryChances": [
+      100
+    ]
   },
   "fake-tears": {
     "zh": "假哭",
@@ -9795,7 +9904,7 @@
     "category": "status",
     "power": null,
     "accuracy": 100,
-    "pp": 15,
+    "pp": 16,
     "priority": 0,
     "effect": "撒出羽毛，笼罩在对手的周围。大幅降低对手的攻击。",
     "effectLang": "zh",
@@ -9852,7 +9961,7 @@
     "category": "physical",
     "power": 30,
     "accuracy": 100,
-    "pp": 10,
+    "pp": 12,
     "priority": 2,
     "effect": "能够攻击正在使用守住或看穿等招式的对手。解除其守护效果。",
     "effectLang": "zh",
@@ -9946,7 +10055,7 @@
     "category": "physical",
     "power": 50,
     "accuracy": 100,
-    "pp": 25,
+    "pp": 20,
     "priority": 0,
     "effect": "如果使用此招式打倒对手，攻击会巨幅提高。",
     "effectLang": "zh",
@@ -9973,7 +10082,7 @@
     "category": "special",
     "power": 80,
     "accuracy": 100,
-    "pp": 5,
+    "pp": 8,
     "priority": 0,
     "effect": "发射光线进行攻击。有时其他的头也会合力发射镭射，让招式威力变成２倍。",
     "effectLang": "zh",
@@ -9995,7 +10104,7 @@
     "category": "special",
     "power": 80,
     "accuracy": 100,
-    "pp": 10,
+    "pp": 12,
     "priority": 0,
     "effect": "让火焰覆盖全身，振翅攻击对手。有时会提高自己的特攻。",
     "effectLang": "zh",
@@ -10018,6 +10127,9 @@
         "stat": "special-attack",
         "change": 1
       }
+    ],
+    "secondaryChances": [
+      50
     ]
   },
   "fiery-wrath": {
@@ -10084,7 +10196,7 @@
     "category": "special",
     "power": null,
     "accuracy": 100,
-    "pp": 5,
+    "pp": 8,
     "priority": 0,
     "effect": "拼命攻击对手。虽然自己陷入昏厥，但会给予对手和自己目前ＨＰ等量的伤害。",
     "effectLang": "zh",
@@ -10126,7 +10238,7 @@
     "category": "special",
     "power": 110,
     "accuracy": 85,
-    "pp": 5,
+    "pp": 8,
     "priority": 0,
     "effect": "用大字形状的火焰烧尽对手。有时会让对手陷入灼伤状态。",
     "effectLang": "zh",
@@ -10179,7 +10291,10 @@
       }
     ],
     "pinyin": "dazibaoyan",
-    "statChanges": []
+    "statChanges": [],
+    "secondaryChances": [
+      10
+    ]
   },
   "fire-fang": {
     "zh": "火焰牙",
@@ -10188,7 +10303,7 @@
     "category": "physical",
     "power": 65,
     "accuracy": 95,
-    "pp": 15,
+    "pp": 16,
     "priority": 0,
     "effect": "用覆盖着火焰的牙齿咬住对手。有时会使对手畏缩或陷入灼伤状态。",
     "effectLang": "zh",
@@ -10221,16 +10336,20 @@
       }
     ],
     "pinyin": "huoyanya",
-    "statChanges": []
+    "statChanges": [],
+    "secondaryChances": [
+      10,
+      10
+    ]
   },
   "fire-lash": {
     "zh": "火焰鞭",
     "en": "Fire Lash",
     "type": "fire",
     "category": "physical",
-    "power": 80,
+    "power": 90,
     "accuracy": 100,
-    "pp": 15,
+    "pp": 16,
     "priority": 0,
     "effect": "用燃烧的鞭子抽打对手。受到攻击的对手防御会降低。",
     "effectLang": "zh",
@@ -10248,6 +10367,9 @@
         "stat": "defense",
         "change": -1
       }
+    ],
+    "secondaryChances": [
+      100
     ]
   },
   "fire-pledge": {
@@ -10289,7 +10411,7 @@
     "category": "physical",
     "power": 75,
     "accuracy": 100,
-    "pp": 15,
+    "pp": 16,
     "priority": 0,
     "effect": "用充满火焰的拳头攻击对手。有时会让对手陷入灼伤状态。",
     "effectLang": "zh",
@@ -10337,7 +10459,10 @@
       }
     ],
     "pinyin": "huoyanquan",
-    "statChanges": []
+    "statChanges": [],
+    "secondaryChances": [
+      10
+    ]
   },
   "fire-spin": {
     "zh": "火焰旋涡",
@@ -10346,7 +10471,7 @@
     "category": "special",
     "power": 35,
     "accuracy": 85,
-    "pp": 15,
+    "pp": 16,
     "priority": 0,
     "effect": "将对手困在激烈的火焰旋涡中，在４～５回合内进行攻击。",
     "effectLang": "zh",
@@ -10401,9 +10526,9 @@
     "en": "First Impression",
     "type": "bug",
     "category": "physical",
-    "power": 90,
+    "power": 100,
     "accuracy": 100,
-    "pp": 10,
+    "pp": 12,
     "priority": 2,
     "effect": "威力很高的招式，但只有在出场战斗时，立刻使出才能成功。",
     "effectLang": "zh",
@@ -10447,7 +10572,7 @@
     "category": "physical",
     "power": null,
     "accuracy": 30,
-    "pp": 5,
+    "pp": 8,
     "priority": 0,
     "effect": "让对手掉落于地裂的裂缝中进行攻击。只要命中就会一击昏厥。",
     "effectLang": "zh",
@@ -10504,7 +10629,7 @@
     "category": "physical",
     "power": null,
     "accuracy": 100,
-    "pp": 15,
+    "pp": 16,
     "priority": 0,
     "effect": "抓狂般乱打进行攻击。自己的ＨＰ越少，招式的威力越大。",
     "effectLang": "zh",
@@ -10636,6 +10761,9 @@
         "stat": "speed",
         "change": 1
       }
+    ],
+    "secondaryChances": [
+      100
     ]
   },
   "flame-wheel": {
@@ -10697,7 +10825,7 @@
     "category": "special",
     "power": 90,
     "accuracy": 100,
-    "pp": 15,
+    "pp": 16,
     "priority": 0,
     "effect": "向对手发射烈焰进行攻击。有时会让对手陷入灼伤状态。",
     "effectLang": "zh",
@@ -10745,7 +10873,10 @@
       }
     ],
     "pinyin": "penshehuoyan",
-    "statChanges": []
+    "statChanges": [],
+    "secondaryChances": [
+      10
+    ]
   },
   "flare-blitz": {
     "zh": "闪焰冲锋",
@@ -10754,7 +10885,7 @@
     "category": "physical",
     "power": 120,
     "accuracy": 100,
-    "pp": 15,
+    "pp": 16,
     "priority": 0,
     "effect": "让火焰覆盖全身猛撞向对手。自己也会受到不小的伤害。有时会让对手陷入灼伤状态。",
     "effectLang": "zh",
@@ -10797,7 +10928,10 @@
       }
     ],
     "pinyin": "shanyanchongfeng",
-    "statChanges": []
+    "statChanges": [],
+    "secondaryChances": [
+      10
+    ]
   },
   "flash": {
     "zh": "闪光",
@@ -10878,7 +11012,7 @@
     "category": "special",
     "power": 80,
     "accuracy": 100,
-    "pp": 10,
+    "pp": 12,
     "priority": 0,
     "effect": "将身体的光芒聚集在一点释放出去。有时会降低对手的特防。",
     "effectLang": "zh",
@@ -10916,6 +11050,9 @@
         "stat": "special-defense",
         "change": -1
       }
+    ],
+    "secondaryChances": [
+      10
     ]
   },
   "flatter": {
@@ -10925,7 +11062,7 @@
     "category": "status",
     "power": null,
     "accuracy": 100,
-    "pp": 15,
+    "pp": 16,
     "priority": 0,
     "effect": "吹捧对手，使其混乱。同时还会提高对手的特攻。",
     "effectLang": "zh",
@@ -11004,7 +11141,7 @@
     "category": "physical",
     "power": null,
     "accuracy": 100,
-    "pp": 10,
+    "pp": 12,
     "priority": 0,
     "effect": "快速投掷携带的道具进行攻击。根据道具不同，威力和效果会改变。",
     "effectLang": "zh",
@@ -11154,7 +11291,7 @@
     "category": "physical",
     "power": 70,
     "accuracy": null,
-    "pp": 10,
+    "pp": 12,
     "priority": 0,
     "effect": "将做了手脚的花束扔向对手进行攻击。必定会命中，且会击中要害。",
     "effectLang": "zh",
@@ -11176,7 +11313,7 @@
     "category": "physical",
     "power": 90,
     "accuracy": 95,
-    "pp": 15,
+    "pp": 16,
     "priority": 0,
     "effect": "第１回合飞上天空，第２回合攻击对手。",
     "effectLang": "zh",
@@ -11248,7 +11385,7 @@
     "category": "physical",
     "power": 100,
     "accuracy": 95,
-    "pp": 10,
+    "pp": 12,
     "priority": 0,
     "effect": "从空中俯冲向对手。此招式同时带有格斗属性和飞行属性。",
     "effectLang": "zh",
@@ -11275,7 +11412,7 @@
     "category": "special",
     "power": 120,
     "accuracy": 70,
-    "pp": 5,
+    "pp": 8,
     "priority": 0,
     "effect": "提高气势，释放出全部力量。有时会降低对手的特防。",
     "effectLang": "zh",
@@ -11303,6 +11440,9 @@
         "stat": "special-defense",
         "change": -1
       }
+    ],
+    "secondaryChances": [
+      10
     ]
   },
   "focus-energy": {
@@ -11312,7 +11452,7 @@
     "category": "status",
     "power": null,
     "accuracy": null,
-    "pp": 30,
+    "pp": 20,
     "priority": 0,
     "effect": "深深地吸口气，集中精神。自己的攻击会变得容易击中要害。",
     "effectLang": "zh",
@@ -11579,7 +11719,7 @@
     "category": "physical",
     "power": 95,
     "accuracy": 100,
-    "pp": 15,
+    "pp": 16,
     "priority": 0,
     "effect": "利用对手的力量进行攻击。正和自己战斗的对手，其攻击越高，伤害越大。",
     "effectLang": "zh",
@@ -11613,7 +11753,7 @@
     "accuracy": 100,
     "pp": 20,
     "priority": 0,
-    "effect": "急剧冷冻对手，有时会让对手陷入冰冻状态。对于水属性宝可梦也是效果绝佳。",
+    "effect": "急剧冷冻对手进行攻击。对于水属性宝可梦也是效果绝佳。",
     "effectLang": "zh",
     "effectSource": "flavor",
     "flavors": [
@@ -11719,7 +11859,7 @@
     "category": "special",
     "power": 150,
     "accuracy": 90,
-    "pp": 5,
+    "pp": 8,
     "priority": 0,
     "effect": "用大树摔打对手进行攻击。下一回合自己将无法动弹。",
     "effectLang": "zh",
@@ -11765,8 +11905,8 @@
     "type": "ice",
     "category": "special",
     "power": 60,
-    "accuracy": 90,
-    "pp": 10,
+    "accuracy": 100,
+    "pp": 12,
     "priority": 0,
     "effect": "将冰冷的气息吹向对手进行攻击。必定会击中要害。",
     "effectLang": "zh",
@@ -12055,7 +12195,7 @@
     "category": "special",
     "power": 120,
     "accuracy": 100,
-    "pp": 10,
+    "pp": 12,
     "priority": 0,
     "effect": "在使用招式２回合后，向对手发送一团念力进行攻击。",
     "effectLang": "zh",
@@ -12112,7 +12252,7 @@
     "category": "status",
     "power": null,
     "accuracy": 100,
-    "pp": 10,
+    "pp": 12,
     "priority": 0,
     "effect": "将胃液吐向对手的身体。沾上的胃液会消除对手的特性效果。",
     "effectLang": "zh",
@@ -12274,7 +12414,7 @@
     "category": "special",
     "power": 75,
     "accuracy": 100,
-    "pp": 10,
+    "pp": 12,
     "priority": 0,
     "effect": "吸取对手的养分进行攻击。可以回复给予对手伤害的一半ＨＰ。",
     "effectLang": "zh",
@@ -12336,7 +12476,7 @@
     "category": "physical",
     "power": 150,
     "accuracy": 90,
-    "pp": 5,
+    "pp": 8,
     "priority": 0,
     "effect": "使出自己浑身力量突击对手。下一回合自己将无法动弹。",
     "effectLang": "zh",
@@ -12383,7 +12523,7 @@
     "category": "physical",
     "power": 160,
     "accuracy": 100,
-    "pp": 5,
+    "pp": 8,
     "priority": 0,
     "effect": "连同身体转起巨大的锤子进行攻击。这个招式无法连续使出２次。",
     "effectLang": "zh",
@@ -12518,7 +12658,7 @@
     "category": "physical",
     "power": 120,
     "accuracy": 100,
-    "pp": 5,
+    "pp": 8,
     "priority": 0,
     "effect": "有勇无谋的舍身突击。使出招式后，对手的攻击必定会命中，且伤害会变成２倍。",
     "effectLang": "zh",
@@ -12545,7 +12685,7 @@
     "category": "status",
     "power": null,
     "accuracy": 100,
-    "pp": 30,
+    "pp": 20,
     "priority": 0,
     "effect": "用腹部的花纹使对手害怕，从而让其陷入麻痹状态。",
     "effectLang": "zh",
@@ -12757,7 +12897,7 @@
     "category": "status",
     "power": null,
     "accuracy": null,
-    "pp": 10,
+    "pp": 12,
     "priority": 0,
     "effect": "在５回合内变成青草场地。地面上的宝可梦每回合都能回复。草属性的招式威力还会提高。",
     "effectLang": "zh",
@@ -12782,9 +12922,9 @@
     "en": "Grav Apple",
     "type": "grass",
     "category": "physical",
-    "power": 80,
+    "power": 90,
     "accuracy": 100,
-    "pp": 10,
+    "pp": 12,
     "priority": 0,
     "effect": "从高处落下苹果，给予对手伤害。可降低对手的防御。",
     "effectLang": "zh",
@@ -12812,6 +12952,9 @@
         "stat": "defense",
         "change": -1
       }
+    ],
+    "secondaryChances": [
+      100
     ]
   },
   "gravity": {
@@ -12821,7 +12964,7 @@
     "category": "status",
     "power": null,
     "accuracy": null,
-    "pp": 5,
+    "pp": 8,
     "priority": 0,
     "effect": "在５回合内，飘浮特性和飞行属性的宝可梦会被地面属性的招式击中。飞向空中的招式也将无法使用。",
     "effectLang": "zh",
@@ -12911,7 +13054,7 @@
   "growth": {
     "zh": "生长",
     "en": "Growth",
-    "type": "normal",
+    "type": "grass",
     "category": "status",
     "power": null,
     "accuracy": null,
@@ -13028,7 +13171,7 @@
     "category": "status",
     "power": null,
     "accuracy": null,
-    "pp": 10,
+    "pp": 12,
     "priority": 0,
     "effect": "利用超能力将自己和对手的防御和特防相加，再进行平分。",
     "effectLang": "zh",
@@ -13055,7 +13198,7 @@
     "category": "status",
     "power": null,
     "accuracy": null,
-    "pp": 10,
+    "pp": 12,
     "priority": 0,
     "effect": "利用超能力互换自己和对手的防御以及特防的能力变化。",
     "effectLang": "zh",
@@ -13114,7 +13257,7 @@
     "category": "physical",
     "power": null,
     "accuracy": 30,
-    "pp": 5,
+    "pp": 8,
     "priority": 0,
     "effect": "用大钳子或剪刀等夹断对手进行攻击。只要命中就会一击昏厥。",
     "effectLang": "zh",
@@ -13171,7 +13314,7 @@
     "category": "physical",
     "power": 120,
     "accuracy": 80,
-    "pp": 5,
+    "pp": 8,
     "priority": 0,
     "effect": "用肮脏的垃圾撞向对手进行攻击。有时会让对手陷入中毒状态。",
     "effectLang": "zh",
@@ -13194,7 +13337,10 @@
       }
     ],
     "pinyin": "lajisheji",
-    "statChanges": []
+    "statChanges": [],
+    "secondaryChances": [
+      30
+    ]
   },
   "gust": {
     "zh": "起风",
@@ -13240,7 +13386,7 @@
     "category": "physical",
     "power": null,
     "accuracy": 100,
-    "pp": 5,
+    "pp": 8,
     "priority": 0,
     "effect": "让身体高速旋转并撞击对手。速度比对手越慢，威力越大。",
     "effectLang": "zh",
@@ -13314,7 +13460,7 @@
     "category": "physical",
     "power": 100,
     "accuracy": 90,
-    "pp": 10,
+    "pp": 12,
     "priority": 0,
     "effect": "挥舞强力而沉重的拳头，给予对手伤害。自己的速度会降低。",
     "effectLang": "zh",
@@ -13371,11 +13517,11 @@
     "en": "Hard Press",
     "type": "steel",
     "category": "physical",
-    "power": 0,
+    "power": null,
     "accuracy": 100,
-    "pp": 10,
+    "pp": 12,
     "priority": 0,
-    "effect": "用手臂或钳子压迫对手。对手剩余的ＨＰ越多，威力越大。",
+    "effect": "用手臂或钳子压迫对手。对手剩余的ＨＰ越多，威力越大（最高100）。",
     "effectLang": "zh",
     "effectSource": "flavor",
     "flavors": [
@@ -13386,7 +13532,8 @@
       }
     ],
     "pinyin": "yingya",
-    "statChanges": []
+    "statChanges": [],
+    "powerCap": 100
   },
   "harden": {
     "zh": "变硬",
@@ -13452,7 +13599,7 @@
     "category": "status",
     "power": null,
     "accuracy": null,
-    "pp": 30,
+    "pp": 20,
     "priority": 0,
     "effect": "升起黑雾，将正在场上战斗的全体宝可梦的能力变回原点。",
     "effectLang": "zh",
@@ -13531,7 +13678,7 @@
     "category": "physical",
     "power": 150,
     "accuracy": 80,
-    "pp": 5,
+    "pp": 8,
     "priority": 0,
     "effect": "拼命使出浑身力气，向对手进行头锤攻击。自己也会受到非常大的伤害。",
     "effectLang": "zh",
@@ -13650,7 +13797,7 @@
     "category": "physical",
     "power": 120,
     "accuracy": 100,
-    "pp": 5,
+    "pp": 8,
     "priority": 0,
     "effect": "向对手使出灌注了全心全力的撞击。自己的防御和特防会降低。",
     "effectLang": "zh",
@@ -13677,7 +13824,7 @@
     "category": "status",
     "power": null,
     "accuracy": null,
-    "pp": 5,
+    "pp": 8,
     "priority": 0,
     "effect": "让同伴听舒适的铃音，从而治愈我方全员的异常状态。",
     "effectLang": "zh",
@@ -13808,7 +13955,7 @@
     "category": "status",
     "power": null,
     "accuracy": null,
-    "pp": 10,
+    "pp": 12,
     "priority": 0,
     "effect": "放出治愈波动，从而回复对手最大ＨＰ的一半。",
     "effectLang": "zh",
@@ -13845,7 +13992,7 @@
     "category": "status",
     "power": null,
     "accuracy": null,
-    "pp": 10,
+    "pp": 12,
     "priority": 0,
     "effect": "虽然自己陷入昏厥，但可以治愈后备上场的宝可梦的异常状态以及回复ＨＰ。",
     "effectLang": "zh",
@@ -13956,7 +14103,7 @@
     "category": "physical",
     "power": null,
     "accuracy": 100,
-    "pp": 10,
+    "pp": 12,
     "priority": 0,
     "effect": "用燃烧的身体撞向对手进行攻击。自己比对手越重，威力越大。",
     "effectLang": "zh",
@@ -13988,7 +14135,7 @@
     "category": "special",
     "power": 95,
     "accuracy": 90,
-    "pp": 10,
+    "pp": 12,
     "priority": 0,
     "effect": "将炎热的气息吹向对手进行攻击。有时会让对手陷入灼伤状态。",
     "effectLang": "zh",
@@ -14036,7 +14183,10 @@
       }
     ],
     "pinyin": "refeng",
-    "statChanges": []
+    "statChanges": [],
+    "secondaryChances": [
+      10
+    ]
   },
   "heavy-slam": {
     "zh": "重磅冲撞",
@@ -14045,7 +14195,7 @@
     "category": "physical",
     "power": null,
     "accuracy": 100,
-    "pp": 10,
+    "pp": 12,
     "priority": 0,
     "effect": "用沉重的身体撞向对手进行攻击。自己比对手越重，威力越大。",
     "effectLang": "zh",
@@ -14129,7 +14279,7 @@
     "category": "special",
     "power": 65,
     "accuracy": 100,
-    "pp": 10,
+    "pp": 12,
     "priority": 0,
     "effect": "接二连三地进行攻击。对处于异常状态的对手给予较大的伤害。",
     "effectLang": "zh",
@@ -14228,7 +14378,7 @@
     "category": "physical",
     "power": 95,
     "accuracy": 95,
-    "pp": 10,
+    "pp": 12,
     "priority": 0,
     "effect": "使出全身力量，猛攻对手。",
     "effectLang": "zh",
@@ -14250,7 +14400,7 @@
     "category": "physical",
     "power": 130,
     "accuracy": 90,
-    "pp": 10,
+    "pp": 12,
     "priority": 0,
     "effect": "跳起后用膝盖撞对手进行攻击。如果撞偏则自己会受到伤害。",
     "effectLang": "zh",
@@ -14444,7 +14594,7 @@
     "category": "physical",
     "power": null,
     "accuracy": 30,
-    "pp": 5,
+    "pp": 8,
     "priority": 0,
     "effect": "用旋转的角刺入对手进行攻击。只要命中就会一击昏厥。",
     "effectLang": "zh",
@@ -14496,7 +14646,7 @@
     "category": "physical",
     "power": 75,
     "accuracy": 100,
-    "pp": 10,
+    "pp": 12,
     "priority": 0,
     "effect": "将角刺入，吸取对手的养分。可以回复给予对手伤害的一半ＨＰ。",
     "effectLang": "zh",
@@ -14538,7 +14688,7 @@
     "category": "status",
     "power": null,
     "accuracy": null,
-    "pp": 40,
+    "pp": 20,
     "priority": 0,
     "effect": "大声吼叫提高气势，从而提高自己和同伴的攻击。",
     "effectLang": "zh",
@@ -14580,7 +14730,7 @@
     "category": "special",
     "power": 110,
     "accuracy": 70,
-    "pp": 10,
+    "pp": 12,
     "priority": 0,
     "effect": "用强烈的风席卷对手进行攻击。有时会使对手混乱。",
     "effectLang": "zh",
@@ -14613,7 +14763,10 @@
       }
     ],
     "pinyin": "baofeng",
-    "statChanges": []
+    "statChanges": [],
+    "secondaryChances": [
+      30
+    ]
   },
   "hydro-cannon": {
     "zh": "加农水炮",
@@ -14622,7 +14775,7 @@
     "category": "special",
     "power": 150,
     "accuracy": 90,
-    "pp": 5,
+    "pp": 8,
     "priority": 0,
     "effect": "向对手喷射水炮进行攻击。下一回合自己将无法动弹。",
     "effectLang": "zh",
@@ -14674,7 +14827,7 @@
     "category": "special",
     "power": 110,
     "accuracy": 80,
-    "pp": 5,
+    "pp": 8,
     "priority": 0,
     "effect": "向对手猛烈地喷射大量水流进行攻击。",
     "effectLang": "zh",
@@ -14797,7 +14950,7 @@
     "category": "special",
     "power": 150,
     "accuracy": 90,
-    "pp": 5,
+    "pp": 8,
     "priority": 0,
     "effect": "向对手发射强烈的光线进行攻击。下一回合自己将无法动弹。",
     "effectLang": "zh",
@@ -14933,7 +15086,7 @@
     "category": "special",
     "power": 90,
     "accuracy": 100,
-    "pp": 10,
+    "pp": 12,
     "priority": 0,
     "effect": "给予对手又吵又响的巨大震动进行攻击。",
     "effectLang": "zh",
@@ -15153,7 +15306,7 @@
     "category": "special",
     "power": 90,
     "accuracy": 100,
-    "pp": 10,
+    "pp": 12,
     "priority": 0,
     "effect": "向对手发射冰冻光束进行攻击。有时会让对手陷入冰冻状态。",
     "effectLang": "zh",
@@ -15211,7 +15364,10 @@
       }
     ],
     "pinyin": "bingdongguangshu",
-    "statChanges": []
+    "statChanges": [],
+    "secondaryChances": [
+      10
+    ]
   },
   "ice-burn": {
     "zh": "极寒冷焰",
@@ -15247,7 +15403,7 @@
     "category": "physical",
     "power": 65,
     "accuracy": 95,
-    "pp": 15,
+    "pp": 16,
     "priority": 0,
     "effect": "用藏有冷气的牙齿咬住对手。有时会使对手畏缩或陷入冰冻状态。",
     "effectLang": "zh",
@@ -15280,7 +15436,11 @@
       }
     ],
     "pinyin": "bingdongya",
-    "statChanges": []
+    "statChanges": [],
+    "secondaryChances": [
+      10,
+      10
+    ]
   },
   "ice-hammer": {
     "zh": "冰锤",
@@ -15289,7 +15449,7 @@
     "category": "physical",
     "power": 100,
     "accuracy": 90,
-    "pp": 10,
+    "pp": 12,
     "priority": 0,
     "effect": "挥舞强力而沉重的拳头，给予对手伤害。自己的速度会降低。",
     "effectLang": "zh",
@@ -15321,7 +15481,7 @@
     "category": "physical",
     "power": 75,
     "accuracy": 100,
-    "pp": 15,
+    "pp": 16,
     "priority": 0,
     "effect": "用充满寒气的拳头攻击对手。有时会让对手陷入冰冻状态。",
     "effectLang": "zh",
@@ -15379,7 +15539,10 @@
       }
     ],
     "pinyin": "bingdongquan",
-    "statChanges": []
+    "statChanges": [],
+    "secondaryChances": [
+      10
+    ]
   },
   "ice-shard": {
     "zh": "冰砾",
@@ -15388,7 +15551,7 @@
     "category": "physical",
     "power": 40,
     "accuracy": 100,
-    "pp": 30,
+    "pp": 20,
     "priority": 1,
     "effect": "瞬间制作冰块，快速地扔向对手。必定能够先制攻击。",
     "effectLang": "zh",
@@ -15435,7 +15598,7 @@
     "category": "physical",
     "power": 80,
     "accuracy": 100,
-    "pp": 15,
+    "pp": 16,
     "priority": 0,
     "effect": "脚上覆盖薄冰，旋转着撞击对手。通过旋转的动作破坏场地。",
     "effectLang": "zh",
@@ -15457,7 +15620,7 @@
     "category": "physical",
     "power": 85,
     "accuracy": 90,
-    "pp": 10,
+    "pp": 12,
     "priority": 0,
     "effect": "用大冰柱激烈地撞向对手进行攻击。有时会使对手畏缩。",
     "effectLang": "zh",
@@ -15495,7 +15658,10 @@
       }
     ],
     "pinyin": "bingzhuzhuiji",
-    "statChanges": []
+    "statChanges": [],
+    "secondaryChances": [
+      30
+    ]
   },
   "icicle-spear": {
     "zh": "冰锥",
@@ -15504,7 +15670,7 @@
     "category": "physical",
     "power": 25,
     "accuracy": 100,
-    "pp": 30,
+    "pp": 20,
     "priority": 0,
     "effect": "向对手发射锋利的冰柱进行攻击。连续攻击２～５次。",
     "effectLang": "zh",
@@ -15556,7 +15722,7 @@
     "category": "special",
     "power": 55,
     "accuracy": 95,
-    "pp": 15,
+    "pp": 16,
     "priority": 0,
     "effect": "将结冰的冷气吹向对手进行攻击。会降低对手的速度。",
     "effectLang": "zh",
@@ -15619,6 +15785,9 @@
         "stat": "speed",
         "change": -1
       }
+    ],
+    "secondaryChances": [
+      100
     ]
   },
   "imprison": {
@@ -15628,7 +15797,7 @@
     "category": "status",
     "power": null,
     "accuracy": null,
-    "pp": 10,
+    "pp": 12,
     "priority": 0,
     "effect": "如果对手有和自己相同的招式，那么只有对手无法使用该招式。",
     "effectLang": "zh",
@@ -15705,9 +15874,9 @@
     "en": "Infernal Parade",
     "type": "ghost",
     "category": "special",
-    "power": 60,
+    "power": 65,
     "accuracy": 100,
-    "pp": 15,
+    "pp": 16,
     "priority": 0,
     "effect": "用无数的火球进行攻击。有时会让对手陷入灼伤状态。攻击处于异常状态的对手时，威力会变成２倍。",
     "effectLang": "zh",
@@ -15720,7 +15889,10 @@
       }
     ],
     "pinyin": "qunmoluanwu",
-    "statChanges": []
+    "statChanges": [],
+    "secondaryChances": [
+      30
+    ]
   },
   "inferno": {
     "zh": "烈火深渊",
@@ -15729,7 +15901,7 @@
     "category": "special",
     "power": 100,
     "accuracy": 50,
-    "pp": 5,
+    "pp": 8,
     "priority": 0,
     "effect": "用烈焰包裹住对手进行攻击。让对手陷入灼伤状态。",
     "effectLang": "zh",
@@ -15747,7 +15919,10 @@
       }
     ],
     "pinyin": "liehuoshenyuan",
-    "statChanges": []
+    "statChanges": [],
+    "secondaryChances": [
+      100
+    ]
   },
   "inferno-overdrive--physical": {
     "zh": "超强极限爆焰弹",
@@ -15899,7 +16074,7 @@
     "category": "status",
     "power": null,
     "accuracy": null,
-    "pp": 15,
+    "pp": 16,
     "priority": 0,
     "effect": "向对手下达指示，让其再次使出刚才的招式。",
     "effectLang": "zh",
@@ -15953,7 +16128,7 @@
     "category": "status",
     "power": null,
     "accuracy": null,
-    "pp": 15,
+    "pp": 16,
     "priority": 0,
     "effect": "将皮肤变得坚硬如铁，从而大幅提高自己的防御。",
     "effectLang": "zh",
@@ -16005,9 +16180,9 @@
     "category": "physical",
     "power": 80,
     "accuracy": 100,
-    "pp": 15,
+    "pp": 16,
     "priority": 0,
-    "effect": "用钢铁般坚硬的头部进行攻击。有时会使对手畏缩。",
+    "effect": "用钢铁般坚硬的头部进行攻击。有20%的几率使对手畏缩。",
     "effectLang": "zh",
     "effectSource": "flavor",
     "flavors": [
@@ -16038,7 +16213,10 @@
       }
     ],
     "pinyin": "tietou",
-    "statChanges": []
+    "statChanges": [],
+    "secondaryChances": [
+      20
+    ]
   },
   "iron-tail": {
     "zh": "铁尾",
@@ -16047,7 +16225,7 @@
     "category": "physical",
     "power": 100,
     "accuracy": 75,
-    "pp": 15,
+    "pp": 16,
     "priority": 0,
     "effect": "使用坚硬的尾巴摔打对手进行攻击。有时会降低对手的防御。",
     "effectLang": "zh",
@@ -16105,6 +16283,9 @@
         "stat": "defense",
         "change": -1
       }
+    ],
+    "secondaryChances": [
+      30
     ]
   },
   "ivy-cudgel": {
@@ -16136,7 +16317,7 @@
     "category": "physical",
     "power": 80,
     "accuracy": 100,
-    "pp": 10,
+    "pp": 12,
     "priority": 0,
     "effect": "使双方直到一方昏厥为止无法替换宝可梦。其中一方退场则可以解除效果。",
     "effectLang": "zh",
@@ -16163,7 +16344,7 @@
     "category": "physical",
     "power": 60,
     "accuracy": 100,
-    "pp": 15,
+    "pp": 16,
     "priority": 1,
     "effect": "将激流覆盖于拳头，以肉眼无法辨识的速度打出拳击。必定能够先制攻击。",
     "effectLang": "zh",
@@ -16410,7 +16591,7 @@
     "category": "status",
     "power": null,
     "accuracy": null,
-    "pp": 10,
+    "pp": 8,
     "priority": 4,
     "effect": "防住对手攻击的同时，自己变为防御姿态。能够降低所接触到的对手的攻击。",
     "effectLang": "zh",
@@ -16489,7 +16670,7 @@
     "category": "physical",
     "power": 85,
     "accuracy": null,
-    "pp": 10,
+    "pp": 12,
     "priority": 0,
     "effect": "下跪让对手大意后发起袭击劈向对手。攻击必定会命中。",
     "effectLang": "zh",
@@ -16565,7 +16746,7 @@
     "category": "physical",
     "power": 75,
     "accuracy": 100,
-    "pp": 5,
+    "pp": 8,
     "priority": 0,
     "effect": "攻击对手以发泄对其感到的恼怒情绪。如果在该回合内自身能力遭到降低，招式的威力会变成２倍。",
     "effectLang": "zh",
@@ -16587,7 +16768,7 @@
     "category": "physical",
     "power": 140,
     "accuracy": 100,
-    "pp": 5,
+    "pp": 8,
     "priority": 0,
     "effect": "当战斗中已学会的招式全部使用过后，才能开始使出珍藏的招式。",
     "effectLang": "zh",
@@ -16614,7 +16795,7 @@
     "category": "physical",
     "power": 50,
     "accuracy": 100,
-    "pp": 10,
+    "pp": 12,
     "priority": 0,
     "effect": "为了化解伙伴的悔恨而进行攻击。被打倒的我方宝可梦越多，招式的威力越高。",
     "effectLang": "zh",
@@ -16636,7 +16817,7 @@
     "category": "special",
     "power": 80,
     "accuracy": 100,
-    "pp": 15,
+    "pp": 16,
     "priority": 0,
     "effect": "用熊熊烈火攻击自己周围所有的宝可梦。有时会陷入灼伤状态。",
     "effectLang": "zh",
@@ -16679,7 +16860,10 @@
       }
     ],
     "pinyin": "penyan",
-    "statChanges": []
+    "statChanges": [],
+    "secondaryChances": [
+      30
+    ]
   },
   "leaf-blade": {
     "zh": "叶刃",
@@ -16688,7 +16872,7 @@
     "category": "physical",
     "power": 90,
     "accuracy": 100,
-    "pp": 15,
+    "pp": 16,
     "priority": 0,
     "effect": "像用剑一般操纵叶片切斩对手进行攻击。容易击中要害。",
     "effectLang": "zh",
@@ -16735,7 +16919,7 @@
     "category": "special",
     "power": 130,
     "accuracy": 90,
-    "pp": 5,
+    "pp": 8,
     "priority": 0,
     "effect": "用尖尖的叶片向对手卷起风暴。使用之后因为反作用力自己的特攻会大幅降低。",
     "effectLang": "zh",
@@ -16841,7 +17025,7 @@
     "category": "physical",
     "power": 80,
     "accuracy": 100,
-    "pp": 10,
+    "pp": 12,
     "priority": 0,
     "effect": "吸取血液攻击对手。可以回复给予对手伤害的一半ＨＰ。",
     "effectLang": "zh",
@@ -16918,7 +17102,7 @@
     "category": "status",
     "power": null,
     "accuracy": 90,
-    "pp": 10,
+    "pp": 12,
     "priority": 0,
     "effect": "植入寄生种子后，将在每回合一点一点吸取对手的ＨＰ，从而用来回复自己的ＨＰ。",
     "effectLang": "zh",
@@ -17131,7 +17315,7 @@
     "category": "status",
     "power": null,
     "accuracy": null,
-    "pp": 10,
+    "pp": 12,
     "priority": 0,
     "effect": "喷洒出神奇的水，回复自己和场上同伴的ＨＰ。",
     "effectLang": "zh",
@@ -17153,7 +17337,7 @@
     "category": "special",
     "power": 140,
     "accuracy": 90,
-    "pp": 5,
+    "pp": 8,
     "priority": 0,
     "effect": "借用永恒之花的力量，发射出强力的光线。自己也会受到伤害。",
     "effectLang": "zh",
@@ -17185,7 +17369,7 @@
     "category": "status",
     "power": null,
     "accuracy": null,
-    "pp": 30,
+    "pp": 20,
     "priority": 0,
     "effect": "利用神奇的墙壁，在５回合内减弱从对手那里受到的特殊攻击的伤害。",
     "effectLang": "zh",
@@ -17269,7 +17453,7 @@
     "category": "physical",
     "power": 85,
     "accuracy": 100,
-    "pp": 10,
+    "pp": 12,
     "priority": 0,
     "effect": "用水之力量撞向对手进行攻击。有时会降低对手的防御。",
     "effectLang": "zh",
@@ -17302,6 +17486,9 @@
         "stat": "defense",
         "change": -1
       }
+    ],
+    "secondaryChances": [
+      20
     ]
   },
   "lock-on": {
@@ -17311,7 +17498,7 @@
     "category": "status",
     "power": null,
     "accuracy": null,
-    "pp": 5,
+    "pp": 8,
     "priority": 0,
     "effect": "紧紧瞄准对手，下次攻击必定会打中。",
     "effectLang": "zh",
@@ -17495,6 +17682,9 @@
         "stat": "speed",
         "change": -1
       }
+    ],
+    "secondaryChances": [
+      100
     ]
   },
   "lucky-chant": {
@@ -17541,7 +17731,7 @@
     "category": "special",
     "power": 80,
     "accuracy": 100,
-    "pp": 10,
+    "pp": 12,
     "priority": 0,
     "effect": "放出连精神都能影响到的奇妙怪光进行攻击。会大幅降低对方的特防。",
     "effectLang": "zh",
@@ -17559,6 +17749,9 @@
         "stat": "special-defense",
         "change": -2
       }
+    ],
+    "secondaryChances": [
+      100
     ]
   },
   "lunar-blessing": {
@@ -17627,7 +17820,7 @@
     "category": "physical",
     "power": 80,
     "accuracy": 100,
-    "pp": 15,
+    "pp": 16,
     "priority": 0,
     "effect": "全力猛扑对手进行攻击。从而降低对手的攻击。",
     "effectLang": "zh",
@@ -17650,6 +17843,9 @@
         "stat": "attack",
         "change": -1
       }
+    ],
+    "secondaryChances": [
+      100
     ]
   },
   "luster-purge": {
@@ -17659,7 +17855,7 @@
     "category": "special",
     "power": 95,
     "accuracy": 100,
-    "pp": 5,
+    "pp": 8,
     "priority": 0,
     "effect": "释放耀眼的光芒进行攻击。有时会降低对手的特防。",
     "effectLang": "zh",
@@ -17697,6 +17893,9 @@
         "stat": "special-defense",
         "change": -1
       }
+    ],
+    "secondaryChances": [
+      50
     ]
   },
   "mach-punch": {
@@ -17706,7 +17905,7 @@
     "category": "physical",
     "power": 40,
     "accuracy": 100,
-    "pp": 30,
+    "pp": 20,
     "priority": 1,
     "effect": "以迅雷不及掩耳之势出拳。必定能够先制攻击。",
     "effectLang": "zh",
@@ -17837,7 +18036,7 @@
     "category": "status",
     "power": null,
     "accuracy": null,
-    "pp": 10,
+    "pp": 12,
     "priority": 0,
     "effect": "制造出离奇的空间。在５回合内所有宝可梦携带道具的效果都会消失。",
     "effectLang": "zh",
@@ -17926,7 +18125,7 @@
     "category": "special",
     "power": 100,
     "accuracy": 75,
-    "pp": 5,
+    "pp": 8,
     "priority": 0,
     "effect": "将对手困在熊熊燃烧的火焰中，在４～５回合内进行攻击。",
     "effectLang": "zh",
@@ -18010,7 +18209,7 @@
     "category": "status",
     "power": null,
     "accuracy": null,
-    "pp": 10,
+    "pp": 12,
     "priority": 0,
     "effect": "利用电气产生的磁力浮在空中。在５回合内可以飘浮。",
     "effectLang": "zh",
@@ -18134,10 +18333,10 @@
     "type": "steel",
     "category": "special",
     "power": 120,
-    "accuracy": 100,
-    "pp": 5,
+    "accuracy": 95,
+    "pp": 8,
     "priority": 0,
-    "effect": "扔出大量硬币攻击。自己的特攻会降低，战斗后还可以拿到钱。",
+    "effect": "扔出大量硬币攻击。自己的特攻会大幅降低，战斗后还可以拿到钱。",
     "effectLang": "zh",
     "effectSource": "flavor",
     "flavors": [
@@ -18156,7 +18355,7 @@
     "statChanges": [
       {
         "stat": "special-attack",
-        "change": -1
+        "change": -2
       }
     ]
   },
@@ -18243,7 +18442,7 @@
     "category": "special",
     "power": 80,
     "accuracy": 90,
-    "pp": 15,
+    "pp": 16,
     "priority": 0,
     "effect": "发射经搅拌的茶的大炮，可以回复给予对手伤害的一半ＨＰ，有时会让对手陷入灼伤状态。",
     "effectLang": "zh",
@@ -18256,7 +18455,10 @@
       }
     ],
     "pinyin": "shuashuachapao",
-    "statChanges": []
+    "statChanges": [],
+    "secondaryChances": [
+      20
+    ]
   },
   "max-airstream": {
     "zh": "极巨飞冲",
@@ -18720,7 +18922,7 @@
     "category": "status",
     "power": null,
     "accuracy": null,
-    "pp": 5,
+    "pp": 8,
     "priority": 0,
     "effect": "用好似要勾人心魂的黑色目光一动不动地凝视对手，使其不能从战斗中逃走。",
     "effectLang": "zh",
@@ -18881,7 +19083,7 @@
     "category": "physical",
     "power": 120,
     "accuracy": 75,
-    "pp": 5,
+    "pp": 8,
     "priority": 0,
     "effect": "使出力大无穷的重踢踢飞对手进行攻击。",
     "effectLang": "zh",
@@ -18975,7 +19177,7 @@
     "category": "physical",
     "power": 120,
     "accuracy": 85,
-    "pp": 10,
+    "pp": 12,
     "priority": 0,
     "effect": "用坚硬且华丽的角狠狠地刺入对手进行攻击。",
     "effectLang": "zh",
@@ -19022,7 +19224,7 @@
     "category": "status",
     "power": null,
     "accuracy": 100,
-    "pp": 10,
+    "pp": 12,
     "priority": 0,
     "effect": "虽然会使自己陷入昏厥，但是能够大幅降低对手的攻击和特攻。",
     "effectLang": "zh",
@@ -19105,7 +19307,7 @@
     "category": "physical",
     "power": null,
     "accuracy": 100,
-    "pp": 10,
+    "pp": 12,
     "priority": 0,
     "effect": "使出招式前，将最后受到的招式的伤害大力返还给对手。",
     "effectLang": "zh",
@@ -19183,8 +19385,8 @@
     "type": "steel",
     "category": "status",
     "power": null,
-    "accuracy": 85,
-    "pp": 40,
+    "accuracy": 100,
+    "pp": 20,
     "priority": 0,
     "effect": "让对手听摩擦金属般讨厌的声音。大幅降低对手的特防。",
     "effectLang": "zh",
@@ -19234,9 +19436,9 @@
     "en": "Meteor Assault",
     "type": "fighting",
     "category": "physical",
-    "power": 150,
+    "power": 170,
     "accuracy": 100,
-    "pp": 5,
+    "pp": 8,
     "priority": 0,
     "effect": "大力挥舞粗壮的茎进行攻击。但同时自己也会被晃晕，在一小段时间内无法动弹。",
     "effectLang": "zh",
@@ -19263,7 +19465,7 @@
     "category": "special",
     "power": 120,
     "accuracy": 90,
-    "pp": 10,
+    "pp": 12,
     "priority": 0,
     "effect": "第１回合聚集宇宙之力提高特攻，第２回合攻击对手。",
     "effectLang": "zh",
@@ -19290,7 +19492,7 @@
     "category": "physical",
     "power": 90,
     "accuracy": 90,
-    "pp": 10,
+    "pp": 12,
     "priority": 0,
     "effect": "使出彗星般的拳头攻击对手。有时会提高自己的攻击。",
     "effectLang": "zh",
@@ -19328,6 +19530,9 @@
         "stat": "attack",
         "change": 1
       }
+    ],
+    "secondaryChances": [
+      20
     ]
   },
   "metronome": {
@@ -19411,9 +19616,9 @@
     "category": "status",
     "power": null,
     "accuracy": null,
-    "pp": 5,
+    "pp": 8,
     "priority": 0,
-    "effect": "回复自己最大ＨＰ的一半。",
+    "effect": "回复ＨＰ。可以回复自己最大ＨＰ的一半，也可以指定同伴为目标回复其最大ＨＰ的一半，无视守住。",
     "effectLang": "zh",
     "effectSource": "flavor",
     "flavors": [
@@ -19614,7 +19819,7 @@
     "category": "status",
     "power": null,
     "accuracy": null,
-    "pp": 10,
+    "pp": 12,
     "priority": 0,
     "effect": "蜷缩身体显得很小，从而大幅提高自己的闪避率。",
     "effectLang": "zh",
@@ -19916,7 +20121,7 @@
     "category": "special",
     "power": 95,
     "accuracy": 100,
-    "pp": 5,
+    "pp": 8,
     "priority": 0,
     "effect": "用围绕着雾状羽毛的球进行攻击。有时会降低对手的特攻。",
     "effectLang": "zh",
@@ -19954,6 +20159,9 @@
         "stat": "special-attack",
         "change": -1
       }
+    ],
+    "secondaryChances": [
+      50
     ]
   },
   "misty-explosion": {
@@ -19963,7 +20171,7 @@
     "category": "special",
     "power": 100,
     "accuracy": 100,
-    "pp": 5,
+    "pp": 8,
     "priority": 0,
     "effect": "对自己周围的所有宝可梦进行攻击，但使出后，自己会陷入昏厥。在薄雾场地上，招式威力会提高。",
     "effectLang": "zh",
@@ -19990,7 +20198,7 @@
     "category": "status",
     "power": null,
     "accuracy": null,
-    "pp": 10,
+    "pp": 12,
     "priority": 0,
     "effect": "在５回合内，地面上的宝可梦不会陷入异常状态。龙属性招式的伤害也会减半。",
     "effectLang": "zh",
@@ -20017,9 +20225,9 @@
     "category": "special",
     "power": 95,
     "accuracy": 100,
-    "pp": 15,
+    "pp": 16,
     "priority": 0,
-    "effect": "借用月亮的力量攻击对手。有时会降低对手的特攻。",
+    "effect": "借用月亮的力量攻击对手。有10%的几率降低对手的特攻。",
     "effectLang": "zh",
     "effectSource": "flavor",
     "flavors": [
@@ -20055,6 +20263,9 @@
         "stat": "special-attack",
         "change": -1
       }
+    ],
+    "secondaryChances": [
+      10
     ]
   },
   "moongeist-beam": {
@@ -20086,7 +20297,7 @@
     "category": "status",
     "power": null,
     "accuracy": null,
-    "pp": 5,
+    "pp": 8,
     "priority": 0,
     "effect": "回复自己的ＨＰ。根据天气的不同，回复量也会有所变化。",
     "effectLang": "zh",
@@ -20148,7 +20359,7 @@
     "category": "status",
     "power": null,
     "accuracy": null,
-    "pp": 5,
+    "pp": 8,
     "priority": 0,
     "effect": "回复自己的ＨＰ。根据天气的不同，回复量也会有所变化。",
     "effectLang": "zh",
@@ -20210,7 +20421,7 @@
     "category": "physical",
     "power": 30,
     "accuracy": 100,
-    "pp": 15,
+    "pp": 16,
     "priority": 0,
     "effect": "通过旋转来攻击对手。可以摆脱绑紧、紧束、寄生种子等招式。还能让对手陷入中毒状态。",
     "effectLang": "zh",
@@ -20228,16 +20439,19 @@
       }
     ],
     "pinyin": "jingguangzhuanzhuan",
-    "statChanges": []
+    "statChanges": [],
+    "secondaryChances": [
+      100
+    ]
   },
   "mountain-gale": {
     "zh": "冰山风",
     "en": "Mountain Gale",
     "type": "ice",
     "category": "physical",
-    "power": 100,
+    "power": 120,
     "accuracy": 85,
-    "pp": 10,
+    "pp": 12,
     "priority": 0,
     "effect": "将冰山般巨大的冰块砸向对手进行攻击。有时会使对手畏缩。",
     "effectLang": "zh",
@@ -20255,7 +20469,10 @@
       }
     ],
     "pinyin": "bingshanfeng",
-    "statChanges": []
+    "statChanges": [],
+    "secondaryChances": [
+      30
+    ]
   },
   "mud-bomb": {
     "zh": "泥巴炸弹",
@@ -20301,7 +20518,7 @@
     "category": "special",
     "power": 55,
     "accuracy": 95,
-    "pp": 15,
+    "pp": 16,
     "priority": 0,
     "effect": "向对手投掷泥块进行攻击。同时降低对手的速度。",
     "effectLang": "zh",
@@ -20344,6 +20561,9 @@
         "stat": "speed",
         "change": -1
       }
+    ],
+    "secondaryChances": [
+      100
     ]
   },
   "mud-slap": {
@@ -20353,7 +20573,7 @@
     "category": "special",
     "power": 20,
     "accuracy": 100,
-    "pp": 10,
+    "pp": 12,
     "priority": 0,
     "effect": "向对手的脸等投掷泥块进行攻击。会降低对手的命中率。",
     "effectLang": "zh",
@@ -20406,6 +20626,9 @@
         "stat": "accuracy",
         "change": -1
       }
+    ],
+    "secondaryChances": [
+      100
     ]
   },
   "mud-sport": {
@@ -20467,7 +20690,7 @@
     "category": "special",
     "power": 90,
     "accuracy": 85,
-    "pp": 10,
+    "pp": 12,
     "priority": 0,
     "effect": "向对手喷射浑浊的水进行攻击。有时会降低对手的命中率。",
     "effectLang": "zh",
@@ -20520,6 +20743,9 @@
         "stat": "accuracy",
         "change": -1
       }
+    ],
+    "secondaryChances": [
+      30
     ]
   },
   "multi-attack": {
@@ -20551,7 +20777,7 @@
     "category": "special",
     "power": 75,
     "accuracy": 100,
-    "pp": 10,
+    "pp": 12,
     "priority": 0,
     "effect": "从口中喷出特别灼热的火焰进行攻击。降低对手的特攻。",
     "effectLang": "zh",
@@ -20589,6 +20815,9 @@
         "stat": "special-attack",
         "change": -1
       }
+    ],
+    "secondaryChances": [
+      100
     ]
   },
   "mystical-power": {
@@ -20867,9 +21096,9 @@
     "en": "Night Daze",
     "type": "dark",
     "category": "special",
-    "power": 85,
+    "power": 90,
     "accuracy": 95,
-    "pp": 10,
+    "pp": 12,
     "priority": 0,
     "effect": "放出黑暗的冲击波攻击对手。有时会降低对手的命中率。",
     "effectLang": "zh",
@@ -20892,6 +21121,9 @@
         "stat": "accuracy",
         "change": -1
       }
+    ],
+    "secondaryChances": [
+      40
     ]
   },
   "night-shade": {
@@ -20901,7 +21133,7 @@
     "category": "special",
     "power": null,
     "accuracy": 100,
-    "pp": 15,
+    "pp": 16,
     "priority": 0,
     "effect": "显示恐怖幻影，只给予对手和自己等级相同的伤害。",
     "effectLang": "zh",
@@ -20953,7 +21185,7 @@
     "category": "physical",
     "power": 70,
     "accuracy": 100,
-    "pp": 15,
+    "pp": 20,
     "priority": 0,
     "effect": "抓住瞬间的空隙切斩对手。容易击中要害。",
     "effectLang": "zh",
@@ -21059,7 +21291,7 @@
     "category": "status",
     "power": null,
     "accuracy": null,
-    "pp": 5,
+    "pp": 8,
     "priority": 0,
     "effect": "提高自己的所有能力，但无法替换或逃走。",
     "effectLang": "zh",
@@ -21107,7 +21339,7 @@
     "category": "status",
     "power": null,
     "accuracy": 100,
-    "pp": 30,
+    "pp": 20,
     "priority": 0,
     "effect": "发出战吼威吓对手，从而降低对手的攻击和特攻。",
     "effectLang": "zh",
@@ -21176,7 +21408,10 @@
       }
     ],
     "pinyin": "cengcenglianjia",
-    "statChanges": []
+    "statChanges": [],
+    "secondaryChances": [
+      100
+    ]
   },
   "oblivion-wing": {
     "zh": "归天之翼",
@@ -21328,7 +21563,7 @@
     "category": "status",
     "power": null,
     "accuracy": 100,
-    "pp": 15,
+    "pp": 16,
     "priority": 0,
     "effect": "让对手无法逃走。对手被固定后，会在一段时间内持续降低防御和特防。",
     "effectLang": "zh",
@@ -21480,7 +21715,7 @@
     "category": "physical",
     "power": 80,
     "accuracy": 100,
-    "pp": 10,
+    "pp": 12,
     "priority": 0,
     "effect": "以潇洒的身手进行攻击。若口中有米立龙，会按其样子提高能力。",
     "effectLang": "zh",
@@ -21529,7 +21764,7 @@
     "category": "physical",
     "power": 120,
     "accuracy": 100,
-    "pp": 10,
+    "pp": 12,
     "priority": 0,
     "effect": "在２～３回合内，乱打一气地进行攻击。大闹一番后自己会陷入混乱。",
     "effectLang": "zh",
@@ -21591,7 +21826,7 @@
     "category": "special",
     "power": 80,
     "accuracy": 100,
-    "pp": 10,
+    "pp": 12,
     "priority": 0,
     "effect": "奏响吉他和贝斯，释放出发出巨响的剧烈震动攻击对手。",
     "effectLang": "zh",
@@ -21613,7 +21848,7 @@
     "category": "special",
     "power": 130,
     "accuracy": 90,
-    "pp": 5,
+    "pp": 8,
     "priority": 0,
     "effect": "使出全部力量攻击对手。使用之后会因为反作用力，自己的特攻大幅降低。",
     "effectLang": "zh",
@@ -21872,7 +22107,7 @@
     "category": "physical",
     "power": 50,
     "accuracy": 100,
-    "pp": 10,
+    "pp": 12,
     "priority": 0,
     "effect": "蓄力攻击。如果能在对手之后攻击，招式的威力会变成２倍。",
     "effectLang": "zh",
@@ -21956,7 +22191,7 @@
     "category": "status",
     "power": null,
     "accuracy": null,
-    "pp": 5,
+    "pp": 8,
     "priority": 0,
     "effect": "倾听歌声的宝可梦经过３回合陷入昏厥。替换后效果消失。",
     "effectLang": "zh",
@@ -22013,7 +22248,7 @@
     "category": "physical",
     "power": 90,
     "accuracy": 100,
-    "pp": 15,
+    "pp": 16,
     "priority": 0,
     "effect": "猛烈地刮起飞雪般的落花，攻击周围所有的宝可梦，并给予伤害。",
     "effectLang": "zh",
@@ -22040,7 +22275,7 @@
     "category": "special",
     "power": 120,
     "accuracy": 100,
-    "pp": 10,
+    "pp": 12,
     "priority": 0,
     "effect": "在２～３回合内，散落花瓣攻击对手。之后自己会陷入混乱。",
     "effectLang": "zh",
@@ -22107,7 +22342,7 @@
     "category": "physical",
     "power": 90,
     "accuracy": 100,
-    "pp": 10,
+    "pp": 12,
     "priority": 0,
     "effect": "第１回合消失在某处，第２回合攻击对手。可以无视守护进行攻击。",
     "effectLang": "zh",
@@ -22309,7 +22544,7 @@
     "category": "physical",
     "power": 90,
     "accuracy": 90,
-    "pp": 10,
+    "pp": 12,
     "priority": 0,
     "effect": "与对手嬉闹并攻击。有时会降低对手的攻击。",
     "effectLang": "zh",
@@ -22347,6 +22582,9 @@
         "stat": "attack",
         "change": -1
       }
+    ],
+    "secondaryChances": [
+      10
     ]
   },
   "pluck": {
@@ -22388,7 +22626,7 @@
     "category": "physical",
     "power": 50,
     "accuracy": 100,
-    "pp": 15,
+    "pp": 16,
     "priority": 0,
     "effect": "用有毒的牙齿咬住对手进行攻击。有时会使对手中剧毒。",
     "effectLang": "zh",
@@ -22421,7 +22659,10 @@
       }
     ],
     "pinyin": "juduya",
-    "statChanges": []
+    "statChanges": [],
+    "secondaryChances": [
+      50
+    ]
   },
   "poison-gas": {
     "zh": "毒瓦斯",
@@ -22520,7 +22761,10 @@
       }
     ],
     "pinyin": "duji",
-    "statChanges": []
+    "statChanges": [],
+    "secondaryChances": [
+      30
+    ]
   },
   "poison-powder": {
     "zh": "毒粉",
@@ -22529,7 +22773,7 @@
     "category": "status",
     "power": null,
     "accuracy": 75,
-    "pp": 35,
+    "pp": 20,
     "priority": 0,
     "effect": "撒出毒粉，从而让对手陷入中毒状态。",
     "effectLang": "zh",
@@ -22695,7 +22939,7 @@
     "category": "special",
     "power": 90,
     "accuracy": 100,
-    "pp": 15,
+    "pp": 16,
     "priority": 0,
     "effect": "对敌人使用是会爆炸的团子。对我方使用则是给予回复的团子。",
     "effectLang": "zh",
@@ -22717,7 +22961,7 @@
     "category": "physical",
     "power": 110,
     "accuracy": 90,
-    "pp": 5,
+    "pp": 8,
     "priority": 0,
     "effect": "操纵对手的持有物进行攻击。当对手没有携带道具时，使出此招式时便会失败。",
     "effectLang": "zh",
@@ -22739,7 +22983,7 @@
     "category": "physical",
     "power": 20,
     "accuracy": 90,
-    "pp": 10,
+    "pp": 12,
     "priority": 0,
     "effect": "伙伴们会纷纷赶来集合，以群体行动给予对手攻击。连续命中１～１０次。",
     "effectLang": "zh",
@@ -22779,6 +23023,9 @@
         "stat": "speed",
         "change": -1
       }
+    ],
+    "secondaryChances": [
+      100
     ]
   },
   "pound": {
@@ -22788,7 +23035,7 @@
     "category": "physical",
     "power": 40,
     "accuracy": 100,
-    "pp": 35,
+    "pp": 20,
     "priority": 0,
     "effect": "使用长长的尾巴或手等拍打对手进行攻击。",
     "effectLang": "zh",
@@ -22973,7 +23220,7 @@
     "category": "status",
     "power": null,
     "accuracy": null,
-    "pp": 10,
+    "pp": 12,
     "priority": 0,
     "effect": "利用超能力将自己和对手的攻击和特攻相加，再进行平分。",
     "effectLang": "zh",
@@ -23000,7 +23247,7 @@
     "category": "status",
     "power": null,
     "accuracy": null,
-    "pp": 10,
+    "pp": 12,
     "priority": 0,
     "effect": "利用超能力互换自己和对手的攻击以及特攻的能力变化。",
     "effectLang": "zh",
@@ -23027,7 +23274,7 @@
     "category": "status",
     "power": null,
     "accuracy": null,
-    "pp": 10,
+    "pp": 12,
     "priority": 0,
     "effect": "利用超能力交换自己的攻击和防御的力量。",
     "effectLang": "zh",
@@ -23054,7 +23301,7 @@
     "category": "physical",
     "power": 20,
     "accuracy": 100,
-    "pp": 10,
+    "pp": 12,
     "priority": 0,
     "effect": "耀武扬威地攻击对手，自己的能力提高得越多，威力就越大。",
     "effectLang": "zh",
@@ -23113,7 +23360,7 @@
     "category": "physical",
     "power": 120,
     "accuracy": 85,
-    "pp": 10,
+    "pp": 12,
     "priority": 0,
     "effect": "激烈地挥舞青藤或触手摔打对手进行攻击。",
     "effectLang": "zh",
@@ -23246,7 +23493,7 @@
     "category": "status",
     "power": null,
     "accuracy": null,
-    "pp": 10,
+    "pp": 8,
     "priority": 4,
     "effect": "完全抵挡对手的攻击。连续使出则容易失败。",
     "effectLang": "zh",
@@ -23372,7 +23619,7 @@
     "category": "status",
     "power": null,
     "accuracy": null,
-    "pp": 10,
+    "pp": 12,
     "priority": 0,
     "effect": "向自己施以自我暗示，将能力变化的状态变得和对手一样。",
     "effectLang": "zh",
@@ -23419,7 +23666,7 @@
     "category": "special",
     "power": 90,
     "accuracy": 100,
-    "pp": 10,
+    "pp": 12,
     "priority": 0,
     "effect": "向对手发送强大的念力进行攻击。有时会降低对手的特防。",
     "effectLang": "zh",
@@ -23477,6 +23724,9 @@
         "stat": "special-defense",
         "change": -1
       }
+    ],
+    "secondaryChances": [
+      10
     ]
   },
   "psychic-fangs": {
@@ -23486,7 +23736,7 @@
     "category": "physical",
     "power": 85,
     "accuracy": 100,
-    "pp": 10,
+    "pp": 12,
     "priority": 0,
     "effect": "利用精神力量咬住对手进行攻击。还可以破坏光墙和反射壁等。",
     "effectLang": "zh",
@@ -23508,7 +23758,7 @@
     "category": "special",
     "power": 75,
     "accuracy": 100,
-    "pp": 10,
+    "pp": 12,
     "priority": 0,
     "effect": "用令对手不舒服的音波进行攻击。让对手在２回合内无法通过招式、特性或携带的道具回复ＨＰ。",
     "effectLang": "zh",
@@ -23521,7 +23771,10 @@
       }
     ],
     "pinyin": "jingshenzaoyin",
-    "statChanges": []
+    "statChanges": [],
+    "secondaryChances": [
+      100
+    ]
   },
   "psychic-terrain": {
     "zh": "精神场地",
@@ -23530,7 +23783,7 @@
     "category": "status",
     "power": null,
     "accuracy": null,
-    "pp": 10,
+    "pp": 12,
     "priority": 0,
     "effect": "在５回合内，地面上的宝可梦不会受到先制招式的攻击。超能力属性的招式威力会提高。",
     "effectLang": "zh",
@@ -23661,9 +23914,9 @@
     "en": "Psyshield Bash",
     "type": "psychic",
     "category": "physical",
-    "power": 70,
+    "power": 90,
     "accuracy": 90,
-    "pp": 10,
+    "pp": 12,
     "priority": 0,
     "effect": "让意念的能量覆盖全身，撞向对手进行攻击。会提高自己的防御。",
     "effectLang": "zh",
@@ -23681,7 +23934,10 @@
       }
     ],
     "pinyin": "pingzhangmenggong",
-    "statChanges": []
+    "statChanges": [],
+    "secondaryChances": [
+      100
+    ]
   },
   "psyshock": {
     "zh": "精神冲击",
@@ -23690,7 +23946,7 @@
     "category": "special",
     "power": 80,
     "accuracy": 100,
-    "pp": 10,
+    "pp": 12,
     "priority": 0,
     "effect": "将神奇的念波实体化攻击对手。给予物理伤害。",
     "effectLang": "zh",
@@ -23959,7 +24215,7 @@
     "category": "physical",
     "power": 120,
     "accuracy": 90,
-    "pp": 5,
+    "pp": 8,
     "priority": 0,
     "effect": "点燃小石子，形成火球攻击对手。有时会使对手陷入灼伤状态。",
     "effectLang": "zh",
@@ -23972,7 +24228,10 @@
       }
     ],
     "pinyin": "huoyanqiu",
-    "statChanges": []
+    "statChanges": [],
+    "secondaryChances": [
+      10
+    ]
   },
   "quash": {
     "zh": "延后",
@@ -23981,7 +24240,7 @@
     "category": "status",
     "power": null,
     "accuracy": 100,
-    "pp": 15,
+    "pp": 16,
     "priority": 0,
     "effect": "压制对手，从而将其行动顺序放到最后。",
     "effectLang": "zh",
@@ -24008,7 +24267,7 @@
     "category": "physical",
     "power": 40,
     "accuracy": 100,
-    "pp": 30,
+    "pp": 20,
     "priority": 1,
     "effect": "以迅雷不及掩耳之势扑向对手。必定能够先制攻击。",
     "effectLang": "zh",
@@ -24070,7 +24329,7 @@
     "category": "status",
     "power": null,
     "accuracy": null,
-    "pp": 15,
+    "pp": 16,
     "priority": 3,
     "effect": "守护自己和同伴，以防对手的先制攻击。",
     "effectLang": "zh",
@@ -24199,9 +24458,9 @@
     "category": "physical",
     "power": 50,
     "accuracy": 100,
-    "pp": 10,
+    "pp": 12,
     "priority": 0,
-    "effect": "将愤怒化为力量攻击。受到攻击的次数越多，招式的威力越高。",
+    "effect": "将愤怒化为力量攻击。受到攻击的次数越多，招式的威力越高（最高350）。换下后威力重置。",
     "effectLang": "zh",
     "effectSource": "flavor",
     "flavors": [
@@ -24248,7 +24507,7 @@
     "category": "physical",
     "power": 90,
     "accuracy": 100,
-    "pp": 10,
+    "pp": 12,
     "priority": 0,
     "effect": "狂怒暴牛的猛烈冲撞。招式的属性随形态改变，光墙和反射壁等招式也能破坏。",
     "effectLang": "zh",
@@ -24270,7 +24529,7 @@
     "category": "physical",
     "power": 120,
     "accuracy": 100,
-    "pp": 10,
+    "pp": 12,
     "priority": 0,
     "effect": "在２～３回合内，一边放出火焰，一边疯狂乱打。大闹一番后自己会陷入混乱。",
     "effectLang": "zh",
@@ -24297,7 +24556,7 @@
     "category": "status",
     "power": null,
     "accuracy": null,
-    "pp": 5,
+    "pp": 8,
     "priority": 0,
     "effect": "在５回合内一直降雨，从而提高水属性的招式威力。火属性的招式威力则降低。",
     "effectLang": "zh",
@@ -24344,7 +24603,7 @@
     "category": "physical",
     "power": 50,
     "accuracy": 100,
-    "pp": 40,
+    "pp": 20,
     "priority": 0,
     "effect": "通过旋转来攻击对手。可以摆脱绑紧、紧束、寄生种子等招式。还能提高自己的速度。",
     "effectLang": "zh",
@@ -24392,6 +24651,9 @@
         "stat": "speed",
         "change": 1
       }
+    ],
+    "secondaryChances": [
+      100
     ]
   },
   "razor-leaf": {
@@ -24458,7 +24720,7 @@
     "category": "physical",
     "power": 75,
     "accuracy": 95,
-    "pp": 10,
+    "pp": 12,
     "priority": 0,
     "effect": "用锋利的贝壳切斩对手进行攻击。有时会降低对手的防御。",
     "effectLang": "zh",
@@ -24481,6 +24743,9 @@
         "stat": "defense",
         "change": -1
       }
+    ],
+    "secondaryChances": [
+      50
     ]
   },
   "razor-wind": {
@@ -24552,7 +24817,7 @@
     "category": "status",
     "power": null,
     "accuracy": null,
-    "pp": 5,
+    "pp": 8,
     "priority": 0,
     "effect": "让细胞再生，从而回复自己最大ＨＰ的一半。",
     "effectLang": "zh",
@@ -24629,7 +24894,7 @@
     "category": "status",
     "power": null,
     "accuracy": null,
-    "pp": 10,
+    "pp": 12,
     "priority": 0,
     "effect": "使战斗中已经消耗掉的自己的持有物再生，并可以再次使用。",
     "effectLang": "zh",
@@ -24733,7 +24998,7 @@
     "category": "status",
     "power": null,
     "accuracy": null,
-    "pp": 15,
+    "pp": 16,
     "priority": 0,
     "effect": "反射对手的属性，让自己也变成一样的属性。",
     "effectLang": "zh",
@@ -24844,7 +25109,7 @@
     "category": "status",
     "power": null,
     "accuracy": null,
-    "pp": 5,
+    "pp": 8,
     "priority": 0,
     "effect": "连续睡上２回合。回复自己的全部ＨＰ 以及治愈所有异常状态。",
     "effectLang": "zh",
@@ -25064,7 +25329,7 @@
     "category": "physical",
     "power": null,
     "accuracy": 100,
-    "pp": 15,
+    "pp": 16,
     "priority": 0,
     "effect": "竭尽全力进行攻击。自己的ＨＰ越少，招式的威力越大。",
     "effectLang": "zh",
@@ -25119,7 +25384,7 @@
     "en": "Revival Blessing",
     "type": "normal",
     "category": "status",
-    "power": 0,
+    "power": null,
     "accuracy": null,
     "pp": 1,
     "priority": 0,
@@ -25284,7 +25549,7 @@
     "category": "physical",
     "power": 25,
     "accuracy": 90,
-    "pp": 10,
+    "pp": 12,
     "priority": 0,
     "effect": "向对手发射坚硬的岩石进行攻击。连续攻击２～５次。",
     "effectLang": "zh",
@@ -25409,10 +25674,10 @@
     "type": "rock",
     "category": "physical",
     "power": 75,
-    "accuracy": 90,
-    "pp": 10,
+    "accuracy": 95,
+    "pp": 12,
     "priority": 0,
-    "effect": "将大岩石猛烈地撞向对手进行攻击。有时会使对手畏缩。",
+    "effect": "将大岩石猛烈地撞向对手进行攻击。有20%的几率使对手畏缩。",
     "effectLang": "zh",
     "effectSource": "flavor",
     "flavors": [
@@ -25468,7 +25733,10 @@
       }
     ],
     "pinyin": "yanbeng",
-    "statChanges": []
+    "statChanges": [],
+    "secondaryChances": [
+      20
+    ]
   },
   "rock-smash": {
     "zh": "碎岩",
@@ -25616,7 +25884,7 @@
     "category": "physical",
     "power": 60,
     "accuracy": 95,
-    "pp": 15,
+    "pp": 16,
     "priority": 0,
     "effect": "投掷岩石进行攻击。封住对手的行动，从而降低速度。",
     "effectLang": "zh",
@@ -25659,6 +25927,9 @@
         "stat": "speed",
         "change": -1
       }
+    ],
+    "secondaryChances": [
+      100
     ]
   },
   "rock-wrecker": {
@@ -25668,7 +25939,7 @@
     "category": "physical",
     "power": 150,
     "accuracy": 90,
-    "pp": 5,
+    "pp": 8,
     "priority": 0,
     "effect": "向对手发射巨大的岩石进行攻击。下一回合自己将无法动弹。",
     "effectLang": "zh",
@@ -25700,7 +25971,7 @@
     "category": "status",
     "power": null,
     "accuracy": null,
-    "pp": 10,
+    "pp": 12,
     "priority": 0,
     "effect": "扮演对手，让自己的特性变得和对手相同。",
     "effectLang": "zh",
@@ -25866,7 +26137,7 @@
     "category": "status",
     "power": null,
     "accuracy": null,
-    "pp": 5,
+    "pp": 8,
     "priority": 0,
     "effect": "降到地面，使身体休息。回复自己最大ＨＰ的一半。",
     "effectLang": "zh",
@@ -25954,7 +26225,7 @@
     "category": "special",
     "power": 60,
     "accuracy": 100,
-    "pp": 15,
+    "pp": 16,
     "priority": 0,
     "effect": "用歌声攻击对手。大家一起轮唱便可以接连使出，威力也会提高。",
     "effectLang": "zh",
@@ -26065,7 +26336,7 @@
     "category": "physical",
     "power": 90,
     "accuracy": 100,
-    "pp": 15,
+    "pp": 16,
     "priority": 0,
     "effect": "用剑切斩对手进行攻击。无视对手的能力变化，直接给予伤害。",
     "effectLang": "zh",
@@ -26097,7 +26368,7 @@
     "category": "status",
     "power": null,
     "accuracy": null,
-    "pp": 25,
+    "pp": 20,
     "priority": 0,
     "effect": "在５回合内被神奇的力量守护，从而不会陷入异常状态。",
     "effectLang": "zh",
@@ -26149,9 +26420,9 @@
     "category": "physical",
     "power": 40,
     "accuracy": 100,
-    "pp": 15,
+    "pp": 16,
     "priority": 0,
-    "effect": "使对手陷入盐腌状态，每回合给予对手伤害。对手为钢或水属性时会更痛苦。",
+    "effect": "使对手陷入盐腌状态，每回合给予对手最大ＨＰ的1/16伤害。对手为钢或水属性时，每回合给予1/8伤害。",
     "effectLang": "zh",
     "effectSource": "flavor",
     "flavors": [
@@ -26167,7 +26438,10 @@
       }
     ],
     "pinyin": "yanyan",
-    "statChanges": []
+    "statChanges": [],
+    "secondaryChances": [
+      100
+    ]
   },
   "sand-attack": {
     "zh": "泼沙",
@@ -26223,7 +26497,7 @@
     "category": "physical",
     "power": 35,
     "accuracy": 85,
-    "pp": 15,
+    "pp": 16,
     "priority": 0,
     "effect": "将对手困在铺天盖地的沙暴中，在４～５回合内进行攻击。",
     "effectLang": "zh",
@@ -26302,7 +26576,7 @@
     "category": "status",
     "power": null,
     "accuracy": null,
-    "pp": 10,
+    "pp": 8,
     "priority": 0,
     "effect": "在５回合内扬起沙暴，除岩石、地面和钢属性以外的宝可梦，都会受到伤害。岩石属性的特防还会提高。",
     "effectLang": "zh",
@@ -26430,7 +26704,7 @@
     "category": "special",
     "power": 80,
     "accuracy": 100,
-    "pp": 15,
+    "pp": 16,
     "priority": 0,
     "effect": "向对手喷射煮得翻滚的开水进行攻击。有时会让对手陷入灼伤状态。",
     "effectLang": "zh",
@@ -26448,7 +26722,10 @@
       }
     ],
     "pinyin": "reshui",
-    "statChanges": []
+    "statChanges": [],
+    "secondaryChances": [
+      30
+    ]
   },
   "scale-shot": {
     "zh": "鳞射",
@@ -26484,7 +26761,7 @@
     "category": "status",
     "power": null,
     "accuracy": 100,
-    "pp": 10,
+    "pp": 12,
     "priority": 0,
     "effect": "用恐怖的表情瞪着对手，使其害怕，从而大幅降低对手的速度。",
     "effectLang": "zh",
@@ -26541,7 +26818,7 @@
     "category": "special",
     "power": 70,
     "accuracy": 100,
-    "pp": 10,
+    "pp": 12,
     "priority": 0,
     "effect": "将滚烫的沙子砸向对手进行攻击。有时会让对手陷入灼伤状态。",
     "effectLang": "zh",
@@ -26554,7 +26831,10 @@
       }
     ],
     "pinyin": "reshadadi",
-    "statChanges": []
+    "statChanges": [],
+    "secondaryChances": [
+      30
+    ]
   },
   "scratch": {
     "zh": "抓",
@@ -26609,8 +26889,8 @@
     "type": "normal",
     "category": "status",
     "power": null,
-    "accuracy": 85,
-    "pp": 40,
+    "accuracy": 100,
+    "pp": 20,
     "priority": 0,
     "effect": "发出不由自主想要捂起耳朵的刺耳声，从而大幅降低对手的防御。",
     "effectLang": "zh",
@@ -26815,7 +27095,7 @@
     "category": "physical",
     "power": 80,
     "accuracy": 100,
-    "pp": 15,
+    "pp": 16,
     "priority": 0,
     "effect": "将外壳坚硬的大种子，从上方砸下攻击对手。",
     "effectLang": "zh",
@@ -26946,7 +27226,7 @@
     "category": "physical",
     "power": 200,
     "accuracy": 100,
-    "pp": 5,
+    "pp": 8,
     "priority": 0,
     "effect": "引发爆炸，攻击自己周围所有的宝可梦。使用后陷入昏厥。",
     "effectLang": "zh",
@@ -27018,7 +27298,7 @@
     "category": "special",
     "power": 80,
     "accuracy": 100,
-    "pp": 15,
+    "pp": 16,
     "priority": 0,
     "effect": "投掷一团黑影进行攻击。有时会降低对手的特防。",
     "effectLang": "zh",
@@ -27076,6 +27356,9 @@
         "stat": "special-defense",
         "change": -1
       }
+    ],
+    "secondaryChances": [
+      20
     ]
   },
   "shadow-blast": {
@@ -27187,7 +27470,7 @@
     "category": "physical",
     "power": 70,
     "accuracy": 100,
-    "pp": 15,
+    "pp": 16,
     "priority": 0,
     "effect": "以影子做成的锐爪，劈开对手。容易击中要害。",
     "effectLang": "zh",
@@ -27498,7 +27781,7 @@
     "category": "physical",
     "power": 40,
     "accuracy": 100,
-    "pp": 30,
+    "pp": 20,
     "priority": 1,
     "effect": "伸长影子，从对手的背后进行攻击。必定能够先制攻击。",
     "effectLang": "zh",
@@ -27679,9 +27962,9 @@
     "en": "Shed Tail",
     "type": "normal",
     "category": "status",
-    "power": 0,
+    "power": null,
     "accuracy": null,
-    "pp": 10,
+    "pp": 12,
     "priority": 0,
     "effect": "削减自己的ＨＰ，制造分身后会返回，并和后备宝可梦进行替换。",
     "effectLang": "zh",
@@ -27708,7 +27991,7 @@
     "category": "special",
     "power": null,
     "accuracy": 30,
-    "pp": 5,
+    "pp": 8,
     "priority": 0,
     "effect": "给对手一击昏厥。如果是冰属性以外的宝可梦使用，就会难以打中。",
     "effectLang": "zh",
@@ -27765,7 +28048,7 @@
     "category": "special",
     "power": 90,
     "accuracy": 100,
-    "pp": 10,
+    "pp": 12,
     "priority": 0,
     "effect": "从物理攻击和特殊攻击中选择可造成较多伤害的方式进行攻击。有时会让对手陷入中毒状态。",
     "effectLang": "zh",
@@ -27778,7 +28061,10 @@
       }
     ],
     "pinyin": "bibeiwuqi",
-    "statChanges": []
+    "statChanges": [],
+    "secondaryChances": [
+      20
+    ]
   },
   "shell-smash": {
     "zh": "破壳",
@@ -27787,7 +28073,7 @@
     "category": "status",
     "power": null,
     "accuracy": null,
-    "pp": 15,
+    "pp": 16,
     "priority": 0,
     "effect": "打破外壳，降低自己的防御和特防，但大幅提高攻击、特攻和速度。",
     "effectLang": "zh",
@@ -27860,9 +28146,9 @@
     "en": "Shelter",
     "type": "steel",
     "category": "status",
-    "power": 0,
+    "power": null,
     "accuracy": null,
-    "pp": 10,
+    "pp": 12,
     "priority": 0,
     "effect": "将皮肤变得坚硬如铁盾，从而大幅提高自己的防御。",
     "effectLang": "zh",
@@ -27889,7 +28175,7 @@
     "category": "status",
     "power": null,
     "accuracy": null,
-    "pp": 10,
+    "pp": 12,
     "priority": 0,
     "effect": "转动齿轮，不仅提高自己的攻击，还会大幅提高速度。",
     "effectLang": "zh",
@@ -28156,7 +28442,7 @@
     "category": "status",
     "power": null,
     "accuracy": 100,
-    "pp": 15,
+    "pp": 16,
     "priority": 0,
     "effect": "向对手发送谜之念波。接收到念波的对手，其特性会变为单纯。",
     "effectLang": "zh",
@@ -28183,7 +28469,7 @@
     "category": "status",
     "power": null,
     "accuracy": 55,
-    "pp": 15,
+    "pp": 16,
     "priority": 0,
     "effect": "让对手听舒适、美妙的歌声，从而陷入睡眠状态。",
     "effectLang": "zh",
@@ -28341,7 +28627,7 @@
     "category": "status",
     "power": null,
     "accuracy": null,
-    "pp": 10,
+    "pp": 12,
     "priority": 0,
     "effect": "利用超能力互换自己和对手的特性。",
     "effectLang": "zh",
@@ -28383,7 +28669,7 @@
     "category": "physical",
     "power": 70,
     "accuracy": 90,
-    "pp": 10,
+    "pp": 12,
     "priority": 0,
     "effect": "从对手背后爬近后进行攻击。会降低对手的特攻。",
     "effectLang": "zh",
@@ -28401,6 +28687,9 @@
         "stat": "special-attack",
         "change": -1
       }
+    ],
+    "secondaryChances": [
+      100
     ]
   },
   "skull-bash": {
@@ -28462,7 +28751,7 @@
     "category": "physical",
     "power": 140,
     "accuracy": 90,
-    "pp": 5,
+    "pp": 8,
     "priority": 0,
     "effect": "第２回合攻击对手。偶尔使对手畏缩。也容易击中要害。",
     "effectLang": "zh",
@@ -28510,7 +28799,10 @@
       }
     ],
     "pinyin": "shenniaomengji",
-    "statChanges": []
+    "statChanges": [],
+    "secondaryChances": [
+      30
+    ]
   },
   "sky-drop": {
     "zh": "自由落体",
@@ -28598,7 +28890,7 @@
     "category": "status",
     "power": null,
     "accuracy": null,
-    "pp": 5,
+    "pp": 8,
     "priority": 0,
     "effect": "偷懒休息。回复自己最大ＨＰ的一半。",
     "effectLang": "zh",
@@ -28695,7 +28987,7 @@
     "en": "Slash",
     "type": "normal",
     "category": "physical",
-    "power": 70,
+    "power": 80,
     "accuracy": 100,
     "pp": 20,
     "priority": 0,
@@ -28749,7 +29041,7 @@
     "category": "status",
     "power": null,
     "accuracy": 75,
-    "pp": 15,
+    "pp": 16,
     "priority": 0,
     "effect": "撒出催眠粉，从而让对手陷入睡眠状态。",
     "effectLang": "zh",
@@ -28811,7 +29103,7 @@
     "category": "status",
     "power": null,
     "accuracy": null,
-    "pp": 10,
+    "pp": 12,
     "priority": 0,
     "effect": "从自己已学会的招式中任意使出１个。只能在自己睡觉时使用。",
     "effectLang": "zh",
@@ -28905,7 +29197,7 @@
     "category": "special",
     "power": 90,
     "accuracy": 100,
-    "pp": 10,
+    "pp": 12,
     "priority": 0,
     "effect": "用污泥投掷对手进行攻击。有时会让对手陷入中毒状态。",
     "effectLang": "zh",
@@ -28953,7 +29245,10 @@
       }
     ],
     "pinyin": "wunizhadan",
-    "statChanges": []
+    "statChanges": [],
+    "secondaryChances": [
+      30
+    ]
   },
   "sludge-wave": {
     "zh": "污泥波",
@@ -28962,7 +29257,7 @@
     "category": "special",
     "power": 95,
     "accuracy": 100,
-    "pp": 10,
+    "pp": 12,
     "priority": 0,
     "effect": "用污泥波攻击自己周围所有的宝可梦。有时会陷入中毒状态。",
     "effectLang": "zh",
@@ -29000,7 +29295,10 @@
       }
     ],
     "pinyin": "wunibo",
-    "statChanges": []
+    "statChanges": [],
+    "secondaryChances": [
+      10
+    ]
   },
   "smack-down": {
     "zh": "击落",
@@ -29009,7 +29307,7 @@
     "category": "physical",
     "power": 50,
     "accuracy": 100,
-    "pp": 15,
+    "pp": 16,
     "priority": 0,
     "effect": "扔石头或炮弹，攻击飞行的对手。对手会被击落，掉到地面。",
     "effectLang": "zh",
@@ -29041,7 +29339,7 @@
     "category": "physical",
     "power": 70,
     "accuracy": null,
-    "pp": 10,
+    "pp": 12,
     "priority": 0,
     "effect": "用尖尖的角刺入对手进行攻击。攻击必定会命中。",
     "effectLang": "zh",
@@ -29215,11 +29513,11 @@
   "snap-trap": {
     "zh": "捕兽夹",
     "en": "Snap Trap",
-    "type": "grass",
+    "type": "steel",
     "category": "physical",
     "power": 35,
     "accuracy": 100,
-    "pp": 15,
+    "pp": 16,
     "priority": 0,
     "effect": "使用捕兽夹，在４～５回合内，夹住对手进行攻击。",
     "effectLang": "zh",
@@ -29241,7 +29539,7 @@
     "category": "special",
     "power": 55,
     "accuracy": 95,
-    "pp": 15,
+    "pp": 16,
     "priority": 0,
     "effect": "没完没了地大声斥责，从而降低对手的特攻。",
     "effectLang": "zh",
@@ -29284,6 +29582,9 @@
         "stat": "special-attack",
         "change": -1
       }
+    ],
+    "secondaryChances": [
+      100
     ]
   },
   "snatch": {
@@ -29343,9 +29644,9 @@
     "en": "Snipe Shot",
     "type": "water",
     "category": "special",
-    "power": 80,
+    "power": 85,
     "accuracy": 100,
-    "pp": 15,
+    "pp": 16,
     "priority": 0,
     "effect": "能无视具有吸引对手招式效果的特性或招式的影响。可以向选定的对手进行攻击。",
     "effectLang": "zh",
@@ -29367,7 +29668,7 @@
     "category": "special",
     "power": 50,
     "accuracy": 100,
-    "pp": 15,
+    "pp": 16,
     "priority": 0,
     "effect": "在自己睡觉时，发出噪音进行攻击。有时会使对手畏缩。",
     "effectLang": "zh",
@@ -29405,16 +29706,19 @@
       }
     ],
     "pinyin": "dahan",
-    "statChanges": []
+    "statChanges": [],
+    "secondaryChances": [
+      30
+    ]
   },
   "snowscape": {
     "zh": "雪景",
     "en": "Snowscape",
     "type": "ice",
     "category": "status",
-    "power": 0,
+    "power": null,
     "accuracy": null,
-    "pp": 10,
+    "pp": 8,
     "priority": 0,
     "effect": "在５回合内会下雪。冰属性的防御会提高。",
     "effectLang": "zh",
@@ -29545,7 +29849,7 @@
     "category": "special",
     "power": 120,
     "accuracy": 100,
-    "pp": 10,
+    "pp": 12,
     "priority": 0,
     "effect": "第１回合收集满满的日光，第２回合发射光束进行攻击。",
     "effectLang": "zh",
@@ -29602,7 +29906,7 @@
     "category": "physical",
     "power": 125,
     "accuracy": 100,
-    "pp": 10,
+    "pp": 12,
     "priority": 0,
     "effect": "第１回合收集满满的日光，第２回合将此力量集中在剑上进行攻击。",
     "effectLang": "zh",
@@ -29787,7 +30091,7 @@
     "category": "special",
     "power": 90,
     "accuracy": 100,
-    "pp": 10,
+    "pp": 12,
     "priority": 0,
     "effect": "随着唱歌会放出很多气球。受到此招式攻击时，灼伤会被治愈。",
     "effectLang": "zh",
@@ -29800,7 +30104,10 @@
       }
     ],
     "pinyin": "paoyingdeyongtandiao",
-    "statChanges": []
+    "statChanges": [],
+    "secondaryChances": [
+      100
+    ]
   },
   "sparkly-swirl": {
     "zh": "亮亮风暴",
@@ -29858,7 +30165,7 @@
     "category": "status",
     "power": null,
     "accuracy": null,
-    "pp": 10,
+    "pp": 12,
     "priority": 0,
     "effect": "将对手和自己的速度进行互换。",
     "effectLang": "zh",
@@ -29878,9 +30185,9 @@
     "en": "Spicy Extract",
     "type": "grass",
     "category": "status",
-    "power": 0,
+    "power": null,
     "accuracy": null,
-    "pp": 15,
+    "pp": 16,
     "priority": 0,
     "effect": "放出极为辛辣的精华。对手的攻击会大幅提高，防御会大幅降低。",
     "effectLang": "zh",
@@ -30092,7 +30399,7 @@
     "category": "status",
     "power": null,
     "accuracy": null,
-    "pp": 10,
+    "pp": 8,
     "priority": 4,
     "effect": "防住对手攻击的同时，削减接触到自己的对手的体力。",
     "effectLang": "zh",
@@ -30146,7 +30453,7 @@
     "category": "physical",
     "power": 75,
     "accuracy": 100,
-    "pp": 15,
+    "pp": 16,
     "priority": 0,
     "effect": "用足以让对手一蹶不振的气势进行攻击。会降低对手的特攻。",
     "effectLang": "zh",
@@ -30164,6 +30471,9 @@
         "stat": "special-attack",
         "change": -1
       }
+    ],
+    "secondaryChances": [
+      100
     ]
   },
   "spirit-shackle": {
@@ -30171,9 +30481,9 @@
     "en": "Spirit Shackle",
     "type": "ghost",
     "category": "physical",
-    "power": 80,
+    "power": 90,
     "accuracy": 100,
-    "pp": 10,
+    "pp": 12,
     "priority": 0,
     "effect": "攻击的同时，缝住对手的影子，使其无法逃走。",
     "effectLang": "zh",
@@ -30186,7 +30496,10 @@
       }
     ],
     "pinyin": "fengying",
-    "statChanges": []
+    "statChanges": [],
+    "secondaryChances": [
+      100
+    ]
   },
   "spit-up": {
     "zh": "喷出",
@@ -30195,7 +30508,7 @@
     "category": "special",
     "power": null,
     "accuracy": 100,
-    "pp": 10,
+    "pp": 12,
     "priority": 0,
     "effect": "将积蓄的力量撞向对手进行攻击。积蓄得越多，威力越大。",
     "effectLang": "zh",
@@ -30247,7 +30560,7 @@
     "category": "status",
     "power": null,
     "accuracy": 100,
-    "pp": 10,
+    "pp": 12,
     "priority": 0,
     "effect": "对对手最后使用的招式怀有怨恨，减少４ＰＰ该招式。",
     "effectLang": "zh",
@@ -30642,7 +30955,7 @@
     "category": "special",
     "power": 140,
     "accuracy": 95,
-    "pp": 5,
+    "pp": 8,
     "priority": 0,
     "effect": "将从全身聚集的钢铁化为光束，激烈地发射出去。自己也会受到伤害。",
     "effectLang": "zh",
@@ -30664,7 +30977,7 @@
     "category": "physical",
     "power": 130,
     "accuracy": 100,
-    "pp": 5,
+    "pp": 8,
     "priority": 0,
     "effect": "在破坏场地的同时攻击对手。如果脚下没有任何场地状态存在，使出此招式时便会失败。",
     "effectLang": "zh",
@@ -30685,8 +30998,8 @@
     "type": "steel",
     "category": "physical",
     "power": 70,
-    "accuracy": 90,
-    "pp": 25,
+    "accuracy": 100,
+    "pp": 20,
     "priority": 0,
     "effect": "用坚硬的翅膀敲打对手进行攻击。有时会提高自己的防御。",
     "effectLang": "zh",
@@ -30734,6 +31047,9 @@
         "stat": "defense",
         "change": 1
       }
+    ],
+    "secondaryChances": [
+      10
     ]
   },
   "sticky-web": {
@@ -30900,7 +31216,7 @@
     "category": "physical",
     "power": 75,
     "accuracy": 100,
-    "pp": 10,
+    "pp": 12,
     "priority": 0,
     "effect": "化悔恨为力量进行攻击。如果上一回合招式没有打中，威力就会翻倍。",
     "effectLang": "zh",
@@ -30922,7 +31238,7 @@
     "category": "physical",
     "power": 65,
     "accuracy": 90,
-    "pp": 15,
+    "pp": 16,
     "priority": 0,
     "effect": "用岩石之斧进行攻击。散落的岩石碎片会飘浮在对手周围。",
     "effectLang": "zh",
@@ -30949,7 +31265,7 @@
     "category": "physical",
     "power": 100,
     "accuracy": 80,
-    "pp": 5,
+    "pp": 8,
     "priority": 0,
     "effect": "用尖尖的岩石刺入对手进行攻击。容易击中要害。",
     "effectLang": "zh",
@@ -30986,7 +31302,7 @@
     "category": "special",
     "power": 20,
     "accuracy": 100,
-    "pp": 10,
+    "pp": 12,
     "priority": 0,
     "effect": "用蓄积起来的力量攻击对手。自己的能力提高得越多，威力就越大。",
     "effectLang": "zh",
@@ -31018,7 +31334,7 @@
     "category": "physical",
     "power": 60,
     "accuracy": 100,
-    "pp": 10,
+    "pp": 12,
     "priority": 0,
     "effect": "向对手使出强烈的一击。攻击必定会击中要害。",
     "effectLang": "zh",
@@ -31129,7 +31445,7 @@
     "category": "status",
     "power": null,
     "accuracy": 100,
-    "pp": 10,
+    "pp": 8,
     "priority": 0,
     "effect": "给自己回复和对手攻击力相同数值的ＨＰ，然后降低对手的攻击。",
     "effectLang": "zh",
@@ -31166,7 +31482,7 @@
     "category": "status",
     "power": null,
     "accuracy": 95,
-    "pp": 40,
+    "pp": 20,
     "priority": 0,
     "effect": "用口中吐出的丝缠绕对手，从而大幅降低对手的速度。",
     "effectLang": "zh",
@@ -31328,6 +31644,9 @@
         "stat": "special-attack",
         "change": -1
       }
+    ],
+    "secondaryChances": [
+      100
     ]
   },
   "stuff-cheeks": {
@@ -31337,7 +31656,7 @@
     "category": "status",
     "power": null,
     "accuracy": null,
-    "pp": 10,
+    "pp": 12,
     "priority": 0,
     "effect": "吃掉携带的树果，大幅提高防御。",
     "effectLang": "zh",
@@ -31364,7 +31683,7 @@
     "category": "status",
     "power": null,
     "accuracy": 75,
-    "pp": 30,
+    "pp": 20,
     "priority": 0,
     "effect": "撒出麻痹粉，从而让对手陷入麻痹状态。",
     "effectLang": "zh",
@@ -31483,7 +31802,7 @@
     "category": "status",
     "power": null,
     "accuracy": null,
-    "pp": 10,
+    "pp": 12,
     "priority": 0,
     "effect": "削减少许自己的ＨＰ，制造分身。分身将成为自己的替身。",
     "effectLang": "zh",
@@ -31599,7 +31918,7 @@
     "category": "physical",
     "power": 70,
     "accuracy": 100,
-    "pp": 5,
+    "pp": 8,
     "priority": 1,
     "effect": "可以比对手先攻击。对手使出的招式如果不是攻击招式则会失败。",
     "effectLang": "zh",
@@ -31631,7 +31950,7 @@
     "category": "status",
     "power": null,
     "accuracy": null,
-    "pp": 5,
+    "pp": 8,
     "priority": 0,
     "effect": "在５回合内让日照变得强烈，从而提高火属性的招式威力。水属性的招式威力则降低。",
     "effectLang": "zh",
@@ -31700,7 +32019,7 @@
     "category": "physical",
     "power": null,
     "accuracy": 90,
-    "pp": 10,
+    "pp": 12,
     "priority": 0,
     "effect": "用锋利的门牙猛烈地咬住对手进行攻击。对手的ＨＰ减半。",
     "effectLang": "zh",
@@ -31767,7 +32086,7 @@
     "category": "physical",
     "power": 100,
     "accuracy": 95,
-    "pp": 15,
+    "pp": 16,
     "priority": 0,
     "effect": "让身体带电后压向对手。如果没有命中则自己会受到伤害。",
     "effectLang": "zh",
@@ -31789,7 +32108,7 @@
     "category": "physical",
     "power": 120,
     "accuracy": 100,
-    "pp": 5,
+    "pp": 8,
     "priority": 0,
     "effect": "发挥惊人的力量攻击对手。自己的攻击和防御会降低。",
     "effectLang": "zh",
@@ -31946,7 +32265,7 @@
     "category": "special",
     "power": 90,
     "accuracy": 100,
-    "pp": 15,
+    "pp": 16,
     "priority": 0,
     "effect": "利用大浪攻击自己周围所有的宝可梦。",
     "effectLang": "zh",
@@ -32040,7 +32359,7 @@
     "category": "status",
     "power": null,
     "accuracy": 85,
-    "pp": 15,
+    "pp": 16,
     "priority": 0,
     "effect": "激怒对手，使其混乱。因为愤怒，对手的攻击会大幅提高。",
     "effectLang": "zh",
@@ -32107,7 +32426,7 @@
     "category": "status",
     "power": null,
     "accuracy": null,
-    "pp": 10,
+    "pp": 12,
     "priority": 0,
     "effect": "将积蓄的力量吞下，从而回复自己的ＨＰ。积蓄得越多，回复越大。",
     "effectLang": "zh",
@@ -32164,7 +32483,7 @@
     "category": "status",
     "power": null,
     "accuracy": 75,
-    "pp": 10,
+    "pp": 12,
     "priority": 0,
     "effect": "像天使般可爱地亲吻对手，从而使对手混乱。",
     "effectLang": "zh",
@@ -32340,7 +32659,7 @@
     "category": "status",
     "power": null,
     "accuracy": 100,
-    "pp": 10,
+    "pp": 12,
     "priority": 0,
     "effect": "用一闪而过的速度交换自己和对手的持有物。",
     "effectLang": "zh",
@@ -32466,7 +32785,7 @@
     "category": "status",
     "power": null,
     "accuracy": null,
-    "pp": 5,
+    "pp": 8,
     "priority": 0,
     "effect": "回复自己的ＨＰ。根据天气的不同，回复量也会有所变化。",
     "effectLang": "zh",
@@ -32527,8 +32846,8 @@
     "type": "grass",
     "category": "special",
     "power": 60,
-    "accuracy": 85,
-    "pp": 10,
+    "accuracy": 90,
+    "pp": 12,
     "priority": 0,
     "effect": "使粘稠的麦芽糖浆爆炸，让对手陷入满身糖状态，在３回合内持续降低其速度。",
     "effectLang": "zh",
@@ -32546,6 +32865,9 @@
         "stat": "speed",
         "change": -1
       }
+    ],
+    "secondaryChances": [
+      100
     ]
   },
   "tachyon-cutter": {
@@ -32681,7 +33003,7 @@
     "category": "physical",
     "power": 25,
     "accuracy": 85,
-    "pp": 10,
+    "pp": 12,
     "priority": 0,
     "effect": "用坚硬的尾巴拍打对手进行攻击。连续攻击２～５次。",
     "effectLang": "zh",
@@ -32770,7 +33092,7 @@
     "category": "status",
     "power": null,
     "accuracy": null,
-    "pp": 15,
+    "pp": 16,
     "priority": 0,
     "effect": "刮起猛烈的旋风，在４回合内提高我方全员的速度。",
     "effectLang": "zh",
@@ -33001,7 +33323,7 @@
     "category": "status",
     "power": null,
     "accuracy": null,
-    "pp": 10,
+    "pp": 12,
     "priority": 0,
     "effect": "举办一场茶会，场上的所有宝可梦都会吃掉自己携带的树果。",
     "effectLang": "zh",
@@ -33265,7 +33587,7 @@
     "category": "physical",
     "power": 75,
     "accuracy": 100,
-    "pp": 10,
+    "pp": 12,
     "priority": 0,
     "effect": "以自暴自弃的气势进行攻击。如果上一回合招式没有命中，威力就会翻倍。",
     "effectLang": "zh",
@@ -33340,7 +33662,7 @@
     "category": "special",
     "power": 50,
     "accuracy": 100,
-    "pp": 10,
+    "pp": 12,
     "priority": 0,
     "effect": "借助场地的力量进行攻击。视使出招式时场地状态不同，招式的属性和威力会有所变化。",
     "effectLang": "zh",
@@ -33362,7 +33684,7 @@
     "category": "physical",
     "power": 60,
     "accuracy": 100,
-    "pp": 25,
+    "pp": 20,
     "priority": 0,
     "effect": "攻击的同时盗取道具。当自己携带道具时，不会去盗取。",
     "effectLang": "zh",
@@ -33478,7 +33800,7 @@
     "category": "physical",
     "power": 120,
     "accuracy": 100,
-    "pp": 10,
+    "pp": 12,
     "priority": 0,
     "effect": "在２～３回合内，乱打一气地攻击对手。大闹一番后自己会陷入混乱。",
     "effectLang": "zh",
@@ -33525,7 +33847,7 @@
     "category": "physical",
     "power": 80,
     "accuracy": 100,
-    "pp": 15,
+    "pp": 16,
     "priority": 0,
     "effect": "受到此招式攻击的对手，会因为地狱般的痛苦，在２回合内，变得无法使出声音类招式。",
     "effectLang": "zh",
@@ -33548,7 +33870,10 @@
       }
     ],
     "pinyin": "shenyuantuci",
-    "statChanges": []
+    "statChanges": [],
+    "secondaryChances": [
+      100
+    ]
   },
   "thunder": {
     "zh": "打雷",
@@ -33557,7 +33882,7 @@
     "category": "special",
     "power": 110,
     "accuracy": 70,
-    "pp": 10,
+    "pp": 12,
     "priority": 0,
     "effect": "向对手劈下暴雷进行攻击。有时会让对手陷入麻痹状态。",
     "effectLang": "zh",
@@ -33605,7 +33930,10 @@
       }
     ],
     "pinyin": "dalei",
-    "statChanges": []
+    "statChanges": [],
+    "secondaryChances": [
+      30
+    ]
   },
   "thunder-cage": {
     "zh": "雷电囚笼",
@@ -33614,7 +33942,7 @@
     "category": "special",
     "power": 80,
     "accuracy": 90,
-    "pp": 15,
+    "pp": 16,
     "priority": 0,
     "effect": "将对手困在电流四溅的囚笼中，在４～５回合内进行攻击。",
     "effectLang": "zh",
@@ -33636,7 +33964,7 @@
     "category": "physical",
     "power": 65,
     "accuracy": 95,
-    "pp": 15,
+    "pp": 16,
     "priority": 0,
     "effect": "用蓄满电流的牙齿咬住对手。有时会使对手畏缩或陷入麻痹状态。",
     "effectLang": "zh",
@@ -33674,7 +34002,11 @@
       }
     ],
     "pinyin": "leidianya",
-    "statChanges": []
+    "statChanges": [],
+    "secondaryChances": [
+      10,
+      10
+    ]
   },
   "thunder-punch": {
     "zh": "雷电拳",
@@ -33683,7 +34015,7 @@
     "category": "physical",
     "power": 75,
     "accuracy": 100,
-    "pp": 15,
+    "pp": 16,
     "priority": 0,
     "effect": "用充满电流的拳头攻击对手。有时会让对手陷入麻痹状态。",
     "effectLang": "zh",
@@ -33736,7 +34068,10 @@
       }
     ],
     "pinyin": "leidianquan",
-    "statChanges": []
+    "statChanges": [],
+    "secondaryChances": [
+      10
+    ]
   },
   "thunder-shock": {
     "zh": "电击",
@@ -33859,7 +34194,7 @@
     "category": "special",
     "power": 90,
     "accuracy": 100,
-    "pp": 15,
+    "pp": 16,
     "priority": 0,
     "effect": "向对手发出强力电击进行攻击。有时会让对手陷入麻痹状态。",
     "effectLang": "zh",
@@ -33907,7 +34242,10 @@
       }
     ],
     "pinyin": "shiwanfute",
-    "statChanges": []
+    "statChanges": [],
+    "secondaryChances": [
+      10
+    ]
   },
   "thunderclap": {
     "zh": "迅雷",
@@ -34014,9 +34352,9 @@
     "en": "Tidy Up",
     "type": "normal",
     "category": "status",
-    "power": 0,
+    "power": null,
     "accuracy": null,
-    "pp": 10,
+    "pp": 12,
     "priority": 0,
     "effect": "将撒菱、隐形岩、黏黏网、毒菱、替身全部扫除掉。自己的攻击和速度会提高。",
     "effectLang": "zh",
@@ -34074,7 +34412,7 @@
     "category": "special",
     "power": 80,
     "accuracy": 100,
-    "pp": 10,
+    "pp": 12,
     "priority": 0,
     "effect": "如唱歌一样喷出熊熊燃烧的火焰烧焦对手。会提高自己的特攻。",
     "effectLang": "zh",
@@ -34092,6 +34430,9 @@
         "stat": "special-attack",
         "change": 1
       }
+    ],
+    "secondaryChances": [
+      100
     ]
   },
   "torment": {
@@ -34101,7 +34442,7 @@
     "category": "status",
     "power": null,
     "accuracy": 100,
-    "pp": 15,
+    "pp": 16,
     "priority": 0,
     "effect": "向对手无理取闹，令其不能连续２次使出相同招式。",
     "effectLang": "zh",
@@ -34148,7 +34489,7 @@
     "category": "status",
     "power": null,
     "accuracy": 90,
-    "pp": 10,
+    "pp": 12,
     "priority": 0,
     "effect": "让对手陷入剧毒状态。随着回合的推进，中毒伤害会增加。",
     "effectLang": "zh",
@@ -34239,7 +34580,7 @@
     "accuracy": 100,
     "pp": 20,
     "priority": 0,
-    "effect": "将混有毒的丝吐向对手。使其中毒，从而降低对手的速度。",
+    "effect": "将混有毒的丝吐向对手。使其中毒，从而大幅降低对手的速度。",
     "effectLang": "zh",
     "effectSource": "flavor",
     "flavors": [
@@ -34253,7 +34594,7 @@
     "statChanges": [
       {
         "stat": "speed",
-        "change": -1
+        "change": -2
       }
     ]
   },
@@ -34287,6 +34628,9 @@
         "stat": "speed",
         "change": 1
       }
+    ],
+    "secondaryChances": [
+      100
     ]
   },
   "transform": {
@@ -34296,7 +34640,7 @@
     "category": "status",
     "power": null,
     "accuracy": null,
-    "pp": 10,
+    "pp": 12,
     "priority": 0,
     "effect": "变身成对手宝可梦的样子，能够使用和对手完全相同的招式。",
     "effectLang": "zh",
@@ -34343,7 +34687,7 @@
     "category": "special",
     "power": 80,
     "accuracy": 100,
-    "pp": 10,
+    "pp": 12,
     "priority": 0,
     "effect": "用３种光线进行攻击。有时会让对手陷入麻痹、灼伤或冰冻的状态。",
     "effectLang": "zh",
@@ -34391,7 +34735,10 @@
       }
     ],
     "pinyin": "sanchonggongji",
-    "statChanges": []
+    "statChanges": [],
+    "secondaryChances": [
+      20
+    ]
   },
   "trick": {
     "zh": "戏法",
@@ -34400,7 +34747,7 @@
     "category": "status",
     "power": null,
     "accuracy": 100,
-    "pp": 10,
+    "pp": 12,
     "priority": 0,
     "effect": "抓住对手的空隙，交换自己和对手的持有物。",
     "effectLang": "zh",
@@ -34469,7 +34816,7 @@
     "category": "status",
     "power": null,
     "accuracy": null,
-    "pp": 5,
+    "pp": 8,
     "priority": -7,
     "effect": "制造出离奇的空间。在５回合内速度慢的宝可梦可以先行动。",
     "effectLang": "zh",
@@ -34496,7 +34843,7 @@
     "category": "physical",
     "power": 90,
     "accuracy": 100,
-    "pp": 10,
+    "pp": 12,
     "priority": 0,
     "effect": "使出一记腿技后同时发射３箭。有时会降低对手的防御或使对手畏缩。容易击中要害。",
     "effectLang": "zh",
@@ -34514,7 +34861,11 @@
       }
     ],
     "pinyin": "sanlianjian",
-    "statChanges": []
+    "statChanges": [],
+    "secondaryChances": [
+      50,
+      30
+    ]
   },
   "triple-axel": {
     "zh": "三旋击",
@@ -34523,7 +34874,7 @@
     "category": "physical",
     "power": 20,
     "accuracy": 90,
-    "pp": 10,
+    "pp": 12,
     "priority": 0,
     "effect": "连续３次踢对手进行攻击。每踢中一次，威力就会提高。",
     "effectLang": "zh",
@@ -34617,9 +34968,9 @@
     "en": "Trop Kick",
     "type": "grass",
     "category": "physical",
-    "power": 70,
+    "power": 85,
     "accuracy": 100,
-    "pp": 15,
+    "pp": 16,
     "priority": 0,
     "effect": "向对手使出来自南国的火热脚踢。从而降低对手的攻击。",
     "effectLang": "zh",
@@ -34637,6 +34988,9 @@
         "stat": "attack",
         "change": -1
       }
+    ],
+    "secondaryChances": [
+      100
     ]
   },
   "trump-card": {
@@ -34693,7 +35047,7 @@
     "category": "special",
     "power": 40,
     "accuracy": 100,
-    "pp": 10,
+    "pp": 12,
     "priority": 0,
     "effect": "从两眼发射出神奇的光线攻击。连续２次给予伤害。",
     "effectLang": "zh",
@@ -34935,7 +35289,7 @@
     "category": "physical",
     "power": 65,
     "accuracy": 100,
-    "pp": 15,
+    "pp": 16,
     "priority": 3,
     "effect": "察觉到对手的动作后用掌根攻击，让对手畏缩。如果对手使出的招式不是先制攻击，则会失败。",
     "effectLang": "zh",
@@ -34948,7 +35302,10 @@
       }
     ],
     "pinyin": "kuaishouhuanji",
-    "statChanges": []
+    "statChanges": [],
+    "secondaryChances": [
+      100
+    ]
   },
   "uproar": {
     "zh": "吵闹",
@@ -34957,7 +35314,7 @@
     "category": "special",
     "power": 90,
     "accuracy": 100,
-    "pp": 10,
+    "pp": 12,
     "priority": 0,
     "effect": "在３回合内大吵大闹攻击对手。在此期间谁都不能入眠。",
     "effectLang": "zh",
@@ -35049,7 +35406,7 @@
     "category": "special",
     "power": 40,
     "accuracy": 100,
-    "pp": 30,
+    "pp": 20,
     "priority": 1,
     "effect": "挥动拳头，掀起真空波。必定能够先制攻击。",
     "effectLang": "zh",
@@ -35148,7 +35505,7 @@
     "category": "special",
     "power": 65,
     "accuracy": 100,
-    "pp": 10,
+    "pp": 12,
     "priority": 0,
     "effect": "将特殊的毒液泼向对手。对处于中毒状态的对手，威力会变成２倍。",
     "effectLang": "zh",
@@ -35390,7 +35747,7 @@
     "category": "physical",
     "power": 120,
     "accuracy": 100,
-    "pp": 15,
+    "pp": 16,
     "priority": 0,
     "effect": "让电流覆盖全身进行猛撞攻击。自己也会受到伤害。有时也会让对手陷入麻痹状态。",
     "effectLang": "zh",
@@ -35438,7 +35795,10 @@
       }
     ],
     "pinyin": "futegongji",
-    "statChanges": []
+    "statChanges": [],
+    "secondaryChances": [
+      10
+    ]
   },
   "wake-up-slap": {
     "zh": "唤醒巴掌",
@@ -35606,7 +35966,10 @@
       }
     ],
     "pinyin": "shuizhibodong",
-    "statChanges": []
+    "statChanges": [],
+    "secondaryChances": [
+      20
+    ]
   },
   "water-shuriken": {
     "zh": "飞水手里剑",
@@ -35699,7 +36062,7 @@
     "category": "special",
     "power": 150,
     "accuracy": 100,
-    "pp": 5,
+    "pp": 8,
     "priority": 0,
     "effect": "掀起潮水进行攻击。自己的ＨＰ越少，招式的威力越小。",
     "effectLang": "zh",
@@ -35761,7 +36124,7 @@
     "category": "physical",
     "power": 80,
     "accuracy": 100,
-    "pp": 15,
+    "pp": 16,
     "priority": 0,
     "effect": "以惊人的气势扑向对手。有时会使对手畏缩。",
     "effectLang": "zh",
@@ -35824,7 +36187,10 @@
       }
     ],
     "pinyin": "panpu",
-    "statChanges": []
+    "statChanges": [],
+    "secondaryChances": [
+      20
+    ]
   },
   "wave-crash": {
     "zh": "波动冲",
@@ -35833,7 +36199,7 @@
     "category": "physical",
     "power": 120,
     "accuracy": 100,
-    "pp": 10,
+    "pp": 12,
     "priority": 0,
     "effect": "让水覆盖全身后撞向对手。自己也会受到不少伤害。",
     "effectLang": "zh",
@@ -35860,7 +36226,7 @@
     "category": "special",
     "power": 50,
     "accuracy": 100,
-    "pp": 10,
+    "pp": 12,
     "priority": 0,
     "effect": "根据使用时的天气，招式属性和威力会改变。",
     "effectLang": "zh",
@@ -35902,7 +36268,7 @@
     "category": "special",
     "power": 35,
     "accuracy": 85,
-    "pp": 15,
+    "pp": 16,
     "priority": 0,
     "effect": "将对手困在激烈的水流旋涡中，在４～５回合内进行攻击。",
     "effectLang": "zh",
@@ -36073,7 +36439,7 @@
     "category": "status",
     "power": null,
     "accuracy": null,
-    "pp": 10,
+    "pp": 12,
     "priority": 3,
     "effect": "在１回合内防住击打我方全员的攻击。",
     "effectLang": "zh",
@@ -36105,7 +36471,7 @@
     "category": "physical",
     "power": 90,
     "accuracy": 100,
-    "pp": 15,
+    "pp": 16,
     "priority": 0,
     "effect": "让电流覆盖全身，撞向对手进行攻击。自己也会受到少许伤害。",
     "effectLang": "zh",
@@ -36174,7 +36540,7 @@
     "category": "status",
     "power": null,
     "accuracy": 85,
-    "pp": 15,
+    "pp": 16,
     "priority": 0,
     "effect": "放出怪异的火焰，从而让对手陷入灼伤状态。",
     "effectLang": "zh",
@@ -36263,7 +36629,7 @@
     "category": "status",
     "power": null,
     "accuracy": null,
-    "pp": 10,
+    "pp": 8,
     "priority": 0,
     "effect": "在下一回合回复自己或是替换出场的宝可梦最大ＨＰ的一半。",
     "effectLang": "zh",
@@ -36377,7 +36743,7 @@
     "category": "status",
     "power": null,
     "accuracy": null,
-    "pp": 10,
+    "pp": 12,
     "priority": 0,
     "effect": "制造出离奇的空间。在５回合内互换所有宝可梦的防御和特防。",
     "effectLang": "zh",
@@ -36404,7 +36770,7 @@
     "category": "physical",
     "power": 120,
     "accuracy": 100,
-    "pp": 15,
+    "pp": 16,
     "priority": 0,
     "effect": "用坚硬的躯体撞击对手进行攻击。自己也会受到不小的伤害。",
     "effectLang": "zh",
@@ -36492,7 +36858,7 @@
     "category": "status",
     "power": null,
     "accuracy": 100,
-    "pp": 10,
+    "pp": 12,
     "priority": 0,
     "effect": "种植心神不宁的种子。使对手不能入眠，并将特性变成不眠。",
     "effectLang": "zh",
@@ -36613,7 +36979,7 @@
     "category": "physical",
     "power": 80,
     "accuracy": 100,
-    "pp": 15,
+    "pp": 16,
     "priority": 0,
     "effect": "将镰刀或爪子像剪刀般地交叉，顺势劈开对手。",
     "effectLang": "zh",
@@ -36650,7 +37016,7 @@
     "category": "status",
     "power": null,
     "accuracy": null,
-    "pp": 10,
+    "pp": 12,
     "priority": 0,
     "effect": "打个大哈欠引起睡意。在下一回合让对手陷入睡眠状态。",
     "effectLang": "zh",
@@ -36692,7 +37058,7 @@
     "category": "special",
     "power": 120,
     "accuracy": 50,
-    "pp": 5,
+    "pp": 8,
     "priority": 0,
     "effect": "发射大炮一样的电流进行攻击。让对手陷入麻痹状态。",
     "effectLang": "zh",
@@ -36735,7 +37101,10 @@
       }
     ],
     "pinyin": "diancipao",
-    "statChanges": []
+    "statChanges": [],
+    "secondaryChances": [
+      100
+    ]
   },
   "zen-headbutt": {
     "zh": "意念头锤",
@@ -36744,7 +37113,7 @@
     "category": "physical",
     "power": 80,
     "accuracy": 90,
-    "pp": 15,
+    "pp": 16,
     "priority": 0,
     "effect": "将思念的力量集中在前额进行攻击。有时会使对手畏缩。",
     "effectLang": "zh",
@@ -36787,7 +37156,10 @@
       }
     ],
     "pinyin": "yiniantouchui",
-    "statChanges": []
+    "statChanges": [],
+    "secondaryChances": [
+      20
+    ]
   },
   "zing-zap": {
     "zh": "麻麻刺刺",
@@ -36796,7 +37168,7 @@
     "category": "physical",
     "power": 80,
     "accuracy": 100,
-    "pp": 10,
+    "pp": 12,
     "priority": 0,
     "effect": "撞向对手，并发出强电，使其感到麻麻刺刺的。有时会使对手畏缩。",
     "effectLang": "zh",
@@ -36809,7 +37181,10 @@
       }
     ],
     "pinyin": "mamacici",
-    "statChanges": []
+    "statChanges": [],
+    "secondaryChances": [
+      30
+    ]
   },
   "zippy-zap": {
     "zh": "电电加速",

@@ -1852,7 +1852,7 @@
   },
   "commander": {
     "zh": "发号施令",
-    "effect": "出场时，若我方当中有吃吼霸，就会进入其口中，并从其口中发出指令。",
+    "effect": "出场时，若我方当中有吃吼霸，就会进入其口中，并从其口中发出指令。吃吼霸的攻击、防御、特攻、特防和速度都会大幅提高。",
     "effectLang": "zh",
     "effectSource": "flavor",
     "pinyin": "fahaoshiling",
@@ -3598,7 +3598,7 @@
   },
   "flash-fire": {
     "zh": "引火",
-    "effect": "受到火属性的招式攻击时，吸收火焰，自己使出的火属性招式会变强。",
+    "effect": "受到火属性的招式攻击时，吸收火焰，获得火力提升状态，自己使出的火属性招式威力变为1.5倍。火力提升状态在超级进化后也会保留。",
     "effectLang": "zh",
     "effectSource": "flavor",
     "pinyin": "yinhuo",
@@ -5074,7 +5074,7 @@
   },
   "healer": {
     "zh": "治愈之心",
-    "effect": "有时会治愈异常状态的同伴。",
+    "effect": "每回合结束时，有50%的几率治愈同伴的异常状态。",
     "effectLang": "zh",
     "effectSource": "flavor",
     "pinyin": "zhiyuzhixin",
@@ -13063,7 +13063,7 @@
   },
   "run-away": {
     "zh": "逃跑",
-    "effect": "一定能从野生宝可梦那儿逃走。",
+    "effect": "一定能从野生宝可梦那儿逃走。即使被束缚，也可以替换下场。",
     "effectLang": "zh",
     "effectSource": "flavor",
     "pinyin": "taopao",
@@ -15871,7 +15871,7 @@
   },
   "stalwart": {
     "zh": "坚毅",
-    "effect": "能无视具有吸引对手招式效果的特性或招式的影响。",
+    "effect": "能无视具有吸引对手招式效果的特性或招式的影响。使用招式时，无视对手的替身。",
     "effectLang": "zh",
     "effectSource": "flavor",
     "pinyin": "jianyi",
@@ -18961,7 +18961,7 @@
   },
   "toxic-boost": {
     "zh": "中毒激升",
-    "effect": "变为中毒状态时，物理招式的威力会提高。",
+    "effect": "变为中毒状态时，物理招式的威力变为2倍。",
     "effectLang": "zh",
     "effectSource": "flavor",
     "pinyin": "zhongdujisheng",
@@ -19546,7 +19546,7 @@
   },
   "unseen-fist": {
     "zh": "无形拳",
-    "effect": "如果使出的是接触到对手的招式，就可以无视守护效果进行攻击。",
+    "effect": "如果使出的是接触到对手的招式，就可以无视守护效果进行攻击，但伤害变为原来的1/4。",
     "effectLang": "zh",
     "effectSource": "flavor",
     "pinyin": "wuxingquan",

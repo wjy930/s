@@ -2137,6 +2137,10 @@ export interface MoveDetail {
   flavors?: FlavorTextRow[]
   /** 结构化能力变化（PokeAPI move.stat_changes），如剑舞 [{ stat: 'attack', change: 2 }]；无变化为空数组。 */
   statChanges?: Array<{ stat: string; change: number }>
+  /** 追加效果概率（宝冠军口径，Showdown champions mod）；无追加效果为空/缺省。 */
+  secondaryChances?: number[]
+  /** 可变威力上限（捏碎 120 / 硬压 100，宝冠军口径）；power 为 null 时显示。 */
+  powerCap?: number
 }
 
 /* ------------------------------------------------------------------ */
@@ -2159,6 +2163,8 @@ export interface SeedMoveDetail {
   flavors?: FlavorTextRow[] | null
   pinyin?: string | null
   statChanges?: Array<{ stat: string; change: number }>
+  secondaryChances?: number[]
+  powerCap?: number
 }
 
 export interface SeedAbilityOwner {
@@ -2584,6 +2590,8 @@ export async function getMoveDetail(moveEn: string): Promise<MoveDetail> {
         effectEn: entry.effectLang === 'en' ? entry.effect ?? undefined : undefined,
         flavors: entry.flavors ?? undefined,
         statChanges: entry.statChanges ?? [],
+        secondaryChances: entry.secondaryChances ?? [],
+        powerCap: entry.powerCap,
       }
     }
     // 种子没有才实时取 PokeAPI。一次抖动不直接报错：等 800ms 再试一次，

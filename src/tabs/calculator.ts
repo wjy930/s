@@ -1500,7 +1500,7 @@ export function createPicker(host: HTMLElement, opts: PickerOptions): PickerHand
         <div class="calc-move-detail-card">
           <strong>${esc(m.nameZh ?? m.nameEn)}</strong> ${m.nameZh ? `(${esc(m.nameEn)})` : ''}
           ${typePillHtml(m.type)}
-          <span class="calc-move-detail-stats">类别 ${cls} · 威力 ${m.power ?? '—'} · 命中 ${m.accuracy ?? '—'} · PP ${m.pp ?? '—'} · 优先度 ${m.priority >= 0 ? `+${m.priority}` : m.priority}</span>
+          <span class="calc-move-detail-stats">类别 ${cls} · 威力 ${m.power ?? (m.powerCap ? `可变（最高${m.powerCap}）` : '—')} · 命中 ${m.accuracy ?? '—'} · PP ${m.pp ?? '—'} · 优先度 ${m.priority >= 0 ? `+${m.priority}` : m.priority}${m.secondaryChances?.length ? ` · 追加效果 ${m.secondaryChances.map((c) => `${c}%`).join('/')}` : ''}</span>
           ${
             m.effectZh
               ? `<p>${esc(m.effectZh)}</p>`
