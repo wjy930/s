@@ -1,35 +1,35 @@
 {
-  "generatedAt": "2026-12-26T20:14:24.375Z",
+  "generatedAt": "2026-12-27T20:49:03.199Z",
   "season": "M9",
   "regulation": "M-D",
   "status": "partial",
   "sources": {
     "metapulse": {
-      "teams": 27,
+      "teams": 28,
       "failures": []
     },
     "poch": {
-      "teams": 257,
-      "rawEntries": 346,
-      "deduped": 2,
-      "rosterOnlySkipped": 87,
+      "teams": 273,
+      "rawEntries": 351,
+      "deduped": 5,
+      "rosterOnlySkipped": 73,
       "regulationInferred": {
-        "M-D": 99,
+        "M-D": 102,
         "M-C": 0
       },
       "failures": []
     },
     "pokemonchamp": {
-      "teams": 443,
+      "teams": 450,
       "pages": 19,
-      "ids": 443,
+      "ids": 450,
       "failures": []
     },
     "pokefeed": {
-      "teams": 364,
+      "teams": 369,
       "byRegulation": {
-        "M-D": 70,
-        "M-C": 205,
+        "M-D": 76,
+        "M-C": 204,
         "M-B": 89
       },
       "failures": []
@@ -57,19 +57,24 @@
       "failures": []
     },
     "victoryroad": {
-      "teams": 29,
+      "teams": 28,
+      "carriedOver": 28,
       "tournamentsSeen": 2,
-      "candidates": 32,
-      "withOts": 29,
-      "otsOk": 29,
+      "candidates": 0,
+      "withOts": 0,
+      "otsOk": 0,
       "otsFail": 0,
-      "failures": []
+      "failures": [
+        "2027 Hong Kong Premier Ball League 页面抓取失败：fetch failed",
+        "2027 Singapore Premier Ball League 页面抓取失败：fetch failed",
+        "整源抓取失败（0 支），沿用现有种子该源 28 支"
+      ]
     }
   },
   "deduped": {
-    "mergedRaw": 1786,
+    "mergedRaw": 1814,
     "byRentalCode": 2,
-    "byConfig": 125
+    "byConfig": 129
   },
   "droppedNoPoints": {
     "total": 96,
@@ -79,15 +84,15 @@
     }
   },
   "droppedIllegal": {
-    "total": 13,
+    "total": 14,
     "bySource": {
-      "metapulse": 11,
+      "metapulse": 12,
       "poch": 1,
       "pokemonchamp": 1
     }
   },
   "ordering": "regulation desc, updatedAt desc",
-  "totalTeams": 1550,
+  "totalTeams": 1573,
   "rankedNames": 288,
   "invalidPointsMembers": {
     "metapulse": 0,
@@ -99,7 +104,10 @@
     "pokefeed": null
   },
   "zhUnmapped": {
-    "count": 0,
-    "sample": []
+    "count": 2,
+    "sample": [
+      "Pretty Shell",
+      "Wave Crush"
+    ]
   }
 }
