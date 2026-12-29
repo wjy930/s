@@ -535,6 +535,14 @@ const NAME_FIXES = {
     // 出现在闪焰王牌招式位，中文页为换场 = Court Change（官方名换场，
     // 勿与 Ally Switch 交换场地混淆）。
     'Switch field': 'Court Change',
+    // 源站拼写错误（2026-12-29 Mark 批准）：poch 同一队 6 处拼错 +
+    // Wave Crush（poch 超级巨沼怪招式位，无此招式，同配置队写 Wave Crash）。
+    'Acident Power': 'Ancient Power',
+    Bizzard: 'Blizzard',
+    'Calma Mind': 'Calm Mind',
+    'Earth Powe': 'Earth Power',
+    'Grassy Gilde': 'Grassy Glide',
+    'Wave Crush': 'Wave Crash',
   },
   ability: {
     Adatability: 'Adaptability',
@@ -563,6 +571,8 @@ const NAME_FIXES = {
     // poch 日文直译（2026-12-23 Mark 批准）：Magicmirror（マジックミラー）
     // 出现在布莉姆温特性位 = Magic Bounce（魔法镜）。
     Magicmirror: 'Magic Bounce',
+    // 源站拼写错误（2026-12-29 Mark 批准）：poch 雪妖女特性位。
+    'Snow Warming': 'Snow Warning',
   },
   item: {
     King: "King's Rock",
@@ -590,6 +600,11 @@ const NAME_FIXES = {
     // 烈咬陆鲨没有 Y 石（只有普通石与 Z 石）；选手把 Z 写成 Y 且拼错石名
     // （2026-12-15 Mark 定按 Z 石改，特攻配置与种子内 Z 石配置一致）。
     'Garchomposite Y': 'Garchompite Z',
+    // 源站拼写/机翻错误（2026-12-29 Mark 批准）：Choise Scarf 是 poch
+    // 烈咬陆鲨道具位拼错 = Choice Scarf（讲究围巾）；Pretty Shell 是
+    // pokemonchamp 超坏星道具位机翻，中文页为美丽空壳 = Shed Shell。
+    'Choise Scarf': 'Choice Scarf',
+    'Pretty Shell': 'Shed Shell',
   },
 }
 
