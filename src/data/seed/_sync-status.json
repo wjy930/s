@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-29T00:11:24.910Z",
+  "generatedAt": "2026-12-29T00:41:55.053Z",
   "season": "M9",
   "regulation": "M-D",
   "status": "partial",
@@ -57,24 +57,19 @@
       "failures": []
     },
     "victoryroad": {
-      "teams": 28,
-      "carriedOver": 28,
+      "teams": 30,
       "tournamentsSeen": 2,
-      "candidates": 0,
-      "withOts": 0,
-      "otsOk": 0,
+      "candidates": 32,
+      "withOts": 30,
+      "otsOk": 30,
       "otsFail": 0,
-      "failures": [
-        "2027 Hong Kong Premier Ball League 页面抓取失败：fetch failed",
-        "2027 Singapore Premier Ball League 页面抓取失败：fetch failed",
-        "整源抓取失败（0 支），沿用现有种子该源 28 支"
-      ]
+      "failures": []
     }
   },
   "deduped": {
-    "mergedRaw": 1841,
+    "mergedRaw": 1843,
     "byRentalCode": 2,
-    "byConfig": 130
+    "byConfig": 131
   },
   "droppedNoPoints": {
     "total": 98,
@@ -84,9 +79,9 @@
     }
   },
   "droppedIllegal": {
-    "total": 11,
+    "total": 12,
     "bySource": {
-      "metapulse": 9,
+      "metapulse": 10,
       "poch": 1,
       "pokemonchamp": 1
     }
