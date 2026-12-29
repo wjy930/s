@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-29T09:37:04.854Z",
+  "generatedAt": "2026-12-29T22:17:11.853Z",
   "season": "M9",
   "regulation": "M-D",
   "status": "partial",
@@ -9,26 +9,26 @@
       "failures": []
     },
     "poch": {
-      "teams": 278,
-      "rawEntries": 330,
-      "deduped": 7,
-      "rosterOnlySkipped": 45,
+      "teams": 294,
+      "rawEntries": 353,
+      "deduped": 8,
+      "rosterOnlySkipped": 51,
       "regulationInferred": {
-        "M-D": 85,
+        "M-D": 94,
         "M-C": 0
       },
       "failures": []
     },
     "pokemonchamp": {
-      "teams": 452,
-      "pages": 19,
-      "ids": 452,
+      "teams": 460,
+      "pages": 20,
+      "ids": 460,
       "failures": []
     },
     "pokefeed": {
-      "teams": 368,
+      "teams": 369,
       "byRegulation": {
-        "M-D": 84,
+        "M-D": 85,
         "M-C": 195,
         "M-B": 89
       },
@@ -67,8 +67,8 @@
     }
   },
   "deduped": {
-    "mergedRaw": 1819,
-    "byRentalCode": 2,
+    "mergedRaw": 1844,
+    "byRentalCode": 3,
     "byConfig": 131
   },
   "droppedNoPoints": {
@@ -79,15 +79,15 @@
     }
   },
   "droppedIllegal": {
-    "total": 12,
+    "total": 13,
     "bySource": {
-      "metapulse": 10,
+      "metapulse": 11,
       "poch": 1,
       "pokemonchamp": 1
     }
   },
   "ordering": "regulation desc, updatedAt desc",
-  "totalTeams": 1576,
+  "totalTeams": 1599,
   "rankedNames": 288,
   "invalidPointsMembers": {
     "metapulse": 0,
@@ -99,7 +99,10 @@
     "pokefeed": null
   },
   "zhUnmapped": {
-    "count": 0,
-    "sample": []
+    "count": 2,
+    "sample": [
+      "Charmingvoice",
+      "Icybreath"
+    ]
   }
 }
