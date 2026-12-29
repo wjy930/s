@@ -1,14 +1,15 @@
 {
-  "generatedAt": "2026-12-27T20:54:44.887Z",
-  "resolved": 347,
-  "total": 349,
+  "generatedAt": "2026-12-29T00:16:46.464Z",
+  "resolved": 352,
+  "total": 355,
   "missing": [
     "Greninja（羁绊Transform）|",
-    "Tatsugiri（Bowed posture）|超级进化"
+    "Tatsugiri（Bowed posture）|超级进化",
+    "Tatsugiri（Bowed posture）|"
   ],
-  "fallbacks": 347,
-  "champions": 333,
-  "artworkFallbackCount": 14,
+  "fallbacks": 352,
+  "champions": 337,
+  "artworkFallbackCount": 15,
   "pixelFallback": 0,
   "usageResolved": 288,
   "usageChampions": 277,
@@ -21,13 +22,14 @@
     "Pawmot|",
     "Lucario|超级进化Z",
     "Porygon-Z|",
+    "Tatsugiri (Stretchy)|超级进化",
+    "Mr. Rime|",
     "Qwilfish (Hisui)|",
     "Tauros (Paldea-Blaze)|",
     "Tauros-Paldea-Aqua|",
     "Tauros Paldea Aqua|",
     "Toxtricity Low Key|",
-    "Meowstic|超级进化",
-    "Mr. Rime|"
+    "Meowstic|超级进化"
   ],
   "usageArtworkFallback": [
     "greninja-bond",

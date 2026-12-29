@@ -1,17 +1,17 @@
 {
-  "generatedAt": "2026-12-27T20:49:03.199Z",
+  "generatedAt": "2026-12-29T00:11:24.910Z",
   "season": "M9",
   "regulation": "M-D",
   "status": "partial",
   "sources": {
     "metapulse": {
-      "teams": 28,
+      "teams": 25,
       "failures": []
     },
     "poch": {
-      "teams": 273,
-      "rawEntries": 351,
-      "deduped": 5,
+      "teams": 302,
+      "rawEntries": 383,
+      "deduped": 8,
       "rosterOnlySkipped": 73,
       "regulationInferred": {
         "M-D": 102,
@@ -20,16 +20,16 @@
       "failures": []
     },
     "pokemonchamp": {
-      "teams": 450,
+      "teams": 452,
       "pages": 19,
-      "ids": 450,
+      "ids": 452,
       "failures": []
     },
     "pokefeed": {
-      "teams": 369,
+      "teams": 368,
       "byRegulation": {
-        "M-D": 76,
-        "M-C": 204,
+        "M-D": 84,
+        "M-C": 195,
         "M-B": 89
       },
       "failures": []
@@ -72,41 +72,48 @@
     }
   },
   "deduped": {
-    "mergedRaw": 1814,
+    "mergedRaw": 1841,
     "byRentalCode": 2,
-    "byConfig": 129
+    "byConfig": 130
   },
   "droppedNoPoints": {
-    "total": 96,
+    "total": 98,
     "bySource": {
-      "pokemonchamp": 42,
-      "pokefeed": 54
+      "pokemonchamp": 43,
+      "pokefeed": 55
     }
   },
   "droppedIllegal": {
-    "total": 14,
+    "total": 11,
     "bySource": {
-      "metapulse": 12,
+      "metapulse": 9,
       "poch": 1,
       "pokemonchamp": 1
     }
   },
   "ordering": "regulation desc, updatedAt desc",
-  "totalTeams": 1573,
+  "totalTeams": 1600,
   "rankedNames": 288,
   "invalidPointsMembers": {
     "metapulse": 0,
     "poch": 0,
-    "pokemonchamp": 87,
+    "pokemonchamp": 88,
     "pikalytics": 0,
     "limitless": 0,
     "victoryroad": 0,
     "pokefeed": null
   },
   "zhUnmapped": {
-    "count": 2,
+    "count": 9,
     "sample": [
+      "Acident Power",
+      "Bizzard",
+      "Calma Mind",
+      "Choise Scarf",
+      "Earth Powe",
+      "Grassy Gilde",
       "Pretty Shell",
+      "Snow Warming",
       "Wave Crush"
     ]
   }
