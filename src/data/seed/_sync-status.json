@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-29T00:41:55.053Z",
+  "generatedAt": "2026-12-29T09:37:04.854Z",
   "season": "M9",
   "regulation": "M-D",
   "status": "partial",
@@ -9,12 +9,12 @@
       "failures": []
     },
     "poch": {
-      "teams": 302,
-      "rawEntries": 383,
-      "deduped": 8,
-      "rosterOnlySkipped": 73,
+      "teams": 278,
+      "rawEntries": 330,
+      "deduped": 7,
+      "rosterOnlySkipped": 45,
       "regulationInferred": {
-        "M-D": 102,
+        "M-D": 85,
         "M-C": 0
       },
       "failures": []
@@ -67,7 +67,7 @@
     }
   },
   "deduped": {
-    "mergedRaw": 1843,
+    "mergedRaw": 1819,
     "byRentalCode": 2,
     "byConfig": 131
   },
@@ -87,7 +87,7 @@
     }
   },
   "ordering": "regulation desc, updatedAt desc",
-  "totalTeams": 1600,
+  "totalTeams": 1576,
   "rankedNames": 288,
   "invalidPointsMembers": {
     "metapulse": 0,
@@ -99,17 +99,7 @@
     "pokefeed": null
   },
   "zhUnmapped": {
-    "count": 9,
-    "sample": [
-      "Acident Power",
-      "Bizzard",
-      "Calma Mind",
-      "Choise Scarf",
-      "Earth Powe",
-      "Grassy Gilde",
-      "Pretty Shell",
-      "Snow Warming",
-      "Wave Crush"
-    ]
+    "count": 0,
+    "sample": []
   }
 }
