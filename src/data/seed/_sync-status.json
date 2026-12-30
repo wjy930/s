@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-29T22:17:11.853Z",
+  "generatedAt": "2026-12-30T02:38:51.097Z",
   "season": "M9",
   "regulation": "M-D",
   "status": "partial",
@@ -99,10 +99,7 @@
     "pokefeed": null
   },
   "zhUnmapped": {
-    "count": 2,
-    "sample": [
-      "Charmingvoice",
-      "Icybreath"
-    ]
+    "count": 0,
+    "sample": []
   }
 }
