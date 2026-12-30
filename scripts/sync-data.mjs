@@ -543,6 +543,11 @@ const NAME_FIXES = {
     'Earth Powe': 'Earth Power',
     'Grassy Gilde': 'Grassy Glide',
     'Wave Crush': 'Wave Crash',
+    // poch 日文名机翻（2026-12-30 Mark 批准）：Charmingvoice
+    // （チャームボイス）出现在美纳斯招式位 = Disarming Voice（魅惑之声）；
+    // Icybreath（こおりのいぶき）出现在暴雪王招式位 = Frost Breath（冰息）。
+    Charmingvoice: 'Disarming Voice',
+    Icybreath: 'Frost Breath',
   },
   ability: {
     Adatability: 'Adaptability',
