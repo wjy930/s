@@ -70,13 +70,14 @@ function itemIconHtml(slug: string, alt: string): string {
 }
 
 /** 道具图 slug：英文名小写、空格转连字符（PokeAPI sprites 仓库命名）。
- * 17 个地址发布前逐个核实过 200。 */
+ * 地址发布前逐个核实过 200。 */
 function itemSlug(en: string): string {
   return en.toLowerCase().replace(/ /g, '-')
 }
 
-/** 道具列表只收真实道具：HELD_ITEMS 首项是计算器的「无道具」占位（en 为空，没有实物图）。 */
-const REAL_HELD_ITEMS = HELD_ITEMS.filter((it) => it.en !== '')
+/** 道具列表只收真实道具：HELD_ITEMS 首项是计算器的「无道具」占位（en 为空，没有实物图）；
+ * legacyOnly（进化奇石 / 防尘护目镜）不在宝冠军池内，只为计算器老存档保留，资料页不列。 */
+const REAL_HELD_ITEMS = HELD_ITEMS.filter((it) => it.en !== '' && !it.legacyOnly)
 
 export function mountReference(el: HTMLElement): void {
   el.innerHTML = `

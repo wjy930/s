@@ -12,6 +12,14 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.4.6',
+    notes: [
+      '修复未进入宝可梦冠军的宝可梦习得表标注不准确的问题',
+      '修复计算器中妖精之羽未生效、胆怯球无法选择的问题',
+      '修正异常状态、特性与道具说明为宝可梦冠军的规则数值',
+    ],
+  },
+  {
     version: '1.4.5',
     notes: [
       '优化使用率详情展开、图鉴排序与队伍列表的操作流畅度',

@@ -930,7 +930,8 @@ export function mountDex(el: HTMLElement): void {
    * 种子里查不到属性的招式进“其他”组、排最后。分流依据 HoopaDex
    * 冠军招式池（M-D，种子 src/data/seed/champions-learnsets.json，
    * 见生成脚本 scripts/gen-champions-learnsets.mjs）；物种不在池子里
-   * 时不分流、标题保持“习得表（主系列）”；池子里没有的招式按白皮书
+   * 时不分流、标题保持“习得表（主系列）”、页签标“宝冠军（未进）”并
+   * 明说未进宝冠军；池子里没有的招式按白皮书
    * 规则当“未知”处理，单独成组、不贴“宝冠军不可学”标签。
    * 分组顺序按 TYPES（冠军内部的属性顺序）；组内保持原习得顺序。
    * 招式行做成招式图鉴样式（v1.3.9）：中文名 + 英文名、属性徽标、
@@ -943,7 +944,7 @@ export function mountDex(el: HTMLElement): void {
   async function renderLearnsetByType(form: DexFormData): Promise<void> {
     const container = detailHost().querySelector('[data-learnset]') as HTMLElement | null
     if (!container) return
-    await Promise.all([loadSeedMoveDetails(), loadChampionsLearnsets()])
+    const [, championsLearnsets] = await Promise.all([loadSeedMoveDetails(), loadChampionsLearnsets()])
     // 形态切换会重绘 body、旧容器脱离文档：只给还连着的容器填。
     if (!container.isConnected) return
     // 版本视图（朱 / 紫、剑 / 盾）不走冠军分流，按学习方式分组渲染。
@@ -1010,13 +1011,27 @@ export function mountDex(el: HTMLElement): void {
     const championsMoves = sid ? await getChampionsMoves(sid) : undefined
     if (!container.isConnected) return
     const split = partitionLearnset(flat, championsMoves)
+    // 池外判定（2026-12-31 Mark 反馈白马蕾冠王）：种子加载成功且 sid 不在
+    // 导出里 = 该宝可梦未进宝冠军；种子没加载 / sid 算不出时不下结论。
+    const outOfPool = !!(sid && championsLearnsets && !(sid in championsLearnsets.species))
     // 标题随分流走：分流时“习得表”，不分流（物种不在冠军池里）时保持
     // “习得表（主系列）”——从版本视图切回来时也要恢复，不能残留旧标题。
+    // 池外时页签改标“宝冠军（未进）”并在表头明说，避免把主系列习得表
+    // 误读成宝冠军能学的招式（与计算器“不在宝冠军池里，列主系列习得表”
+    // 同一口径）；切形态进池时恢复“宝冠军”。
     const card = container.closest('.card')
     const title = card?.querySelector('h2')
-    if (!split || (split.nonChampions.length === 0 && split.unknown.length === 0)) {
+    const championsChip = card?.querySelector('[data-dex-version="champions"]')
+    if (championsChip) championsChip.textContent = outOfPool ? '宝冠军（未进）' : '宝冠军'
+    if (!split) {
       if (title) title.textContent = '习得表（主系列）'
-      container.innerHTML = renderTypeGroups(flat)
+      container.innerHTML =
+        (outOfPool ? '<p class="dex-note">该宝可梦未进宝冠军，以下是主系列习得表。</p>' : '') +
+        renderTypeGroups(flat)
+    } else if (split.nonChampions.length === 0 && split.unknown.length === 0) {
+      // 池内且主系列招式全部宝冠军可学：标题不带“（主系列）”，整表即宝冠军可学。
+      if (title) title.textContent = '习得表'
+      container.innerHTML = `<div class="dex-learnset-split"><h3>宝冠军可学</h3>${renderTypeGroups(split.champions)}</div>`
     } else {
       if (title) title.textContent = '习得表'
       const sections: string[] = [

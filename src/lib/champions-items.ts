@@ -1,5 +1,6 @@
 // 由 src/data/seed/item-details.json 生成：宝冠军可带道具（champions=true，
-// 含 Mega 石 85 个，共 177 个）+ 属性增强道具的类型映射。
+// 含 Mega 石 85 个，共 178 个；胆怯球种子标记漏收，由生成脚本补收）+
+// 属性增强道具的类型映射（18 件，含妖精之羽）。
 // 不要手改本文件；种子更新后重新运行：node scripts/gen-champions-items.mjs
 // 中文名覆盖（src/data/seed/item-zh-override.json）：roseli-berry、spell-tag。
 // 属性增强映射由种子 effect 文本 "...-Type moves do 20% more damage" 解析得到，
@@ -56,6 +57,7 @@ export const CHAMPIONS_ITEMS: ChampionsItem[] = [
   { en: "Slowbronite", zh: "呆壳兽进化石", pinyin: "daikeshoujinhuashi", category: "mega-stones", flavor: "让呆壳兽携带后，在战斗时就能进行超级进化的一种神奇超级石。" },
   { en: "Kangaskhanite", zh: "袋兽进化石", pinyin: "daishoujinhuashi", category: "mega-stones", flavor: "让袋兽携带后，在战斗时就能进行超级进化的一种神奇超级石。" },
   { en: "Feraligite", zh: "大力鳄进化石", pinyin: "daliejinhuashi", category: "mega-stones", flavor: "让大力鳄携带后，在战斗时就能进行超级进化的一种神奇超级石。" },
+  { en: "Adrenaline Orb", zh: "胆怯球", pinyin: "danqieqiu", category: "held-items", flavor: "让宝可梦携带后，在受到威吓时速度会提高。" },
   { en: "Expert Belt", zh: "达人带", pinyin: "darendai", category: "held-items", flavor: "用惯了的黑色带子。携带后，效果绝佳时的招式威力就会少量提高。" },
   { en: "Victreebelite", zh: "大食花进化石", pinyin: "dashihuajinhuashi", category: "mega-stones", flavor: "让大食花携带后，在战斗时就能进行超级进化的一种神奇超级石。" },
   { en: "Beedrillite", zh: "大针蜂进化石", pinyin: "dazhenfengjinhuashi", category: "mega-stones", flavor: "大针蜂携带后，在战斗时就能进行超级进化的一种神奇超级石。" },
@@ -218,4 +220,5 @@ export const TYPE_BOOST_ITEMS: Record<string, string> = {
   "Silver Powder": "bug",
   "Hard Stone": "rock",
   "Spell Tag": "ghost",
+  "Fairy Feather": "fairy",
 }

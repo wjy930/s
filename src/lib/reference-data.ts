@@ -398,9 +398,9 @@ export const STATUS_TABLE: StatusRow[] = [
   { nameZh: '灼伤', nameEn: 'Burn', effect: '物理招式威力 ×0.5；每回合结束损失最大 HP 的 1/16' },
   { nameZh: '中毒', nameEn: 'Poison', effect: '每回合结束损失最大 HP 的 1/8' },
   { nameZh: '剧毒', nameEn: 'Badly Poisoned', effect: '每回合损失量递增（1/16、2/16、3/16……）' },
-  { nameZh: '麻痹', nameEn: 'Paralysis', effect: '速度 ×0.5；每回合 25% 无法行动' },
-  { nameZh: '睡眠', nameEn: 'Sleep', effect: '1–3 回合无法行动（提早醒来除外）；睡着时可用梦话、打鼾' },
-  { nameZh: '冰冻', nameEn: 'Freeze', effect: '无法行动；受到火属性招式攻击或使用火属性招式时解冻' },
+  { nameZh: '麻痹', nameEn: 'Paralysis', effect: '速度 ×0.5；每回合 12.5% 无法行动（宝冠军口径，主系列为 25%）' },
+  { nameZh: '睡眠', nameEn: 'Sleep', effect: '第 1 回合无法行动，第 2 回合 33.3% 醒来，第 3 回合必定醒来（宝冠军口径）；睡着时可用梦话、打鼾' },
+  { nameZh: '冰冻', nameEn: 'Freeze', effect: '无法行动；每次尝试行动 25% 解冻，第 3 回合必定解冻（宝冠军口径）；受到火属性招式攻击或使用火属性招式时也会解冻' },
   { nameZh: '混乱', nameEn: 'Confusion', effect: '1–4 回合，33% 概率攻击自己（威力 40 的无属性物理招式）' },
   { nameZh: '着迷', nameEn: 'Infatuation', effect: '50% 概率无法行动；换下场或对手离场后解除' },
   { nameZh: '畏缩', nameEn: 'Flinch', effect: '本回合无法行动；仅当对手后出手且招式带畏缩效果时触发' },
@@ -495,7 +495,7 @@ export function buildChampionsRules(seasonNum: number): RuleRow[] {
     { title: '赛季 / 规则', body: `当前赛季 M${seasonNum}，规则 M-D（规则与禁赛名单以游戏内公告为准）。` },
     { title: '超级进化', body: '每场对战至多一只宝可梦可以超级进化；超级进化后种族值、属性、特性按 Mega 形态计算。' },
     { title: '排位形式', body: '排位以双打为主，另有单打；使用率数据来自 Pokémon HOME 官方排位数据。' },
-    { title: '习得表', body: '本站图鉴习得表来自 PokeAPI，是主系列游戏的习得表，不是宝冠军习得表；宝冠军招式合法性请以游戏内为准。' },
+    { title: '习得表', body: '图鉴习得表按宝冠军招式池分流：池内宝可梦分“宝冠军可学 / 不可学”，未进宝冠军的只列主系列习得表并标注；招式合法性请以游戏内为准。' },
   ]
 }
 
@@ -518,6 +518,8 @@ export interface HeldItemInfo {
     | 'other'
   mult: number
   desc: string
+  /** 非宝冠军池内道具：只为计算器保留老存档值，资料页不列。 */
+  legacyOnly?: boolean
 }
 
 export const HELD_ITEMS: HeldItemInfo[] = [
@@ -527,7 +529,7 @@ export const HELD_ITEMS: HeldItemInfo[] = [
   { en: 'Choice Specs', zh: '讲究眼镜', kind: 'spa-mult', mult: 1.5, desc: '特攻 ×1.5，只能使用同一个招式' },
   { en: 'Choice Scarf', zh: '讲究围巾', kind: 'spe-mult', mult: 1.5, desc: '速度 ×1.5，只能使用同一个招式' },
   { en: 'Assault Vest', zh: '突击背心', kind: 'spd-mult', mult: 1.5, desc: '特防 ×1.5，只能使用攻击招式' },
-  { en: 'Eviolite', zh: '进化奇石', kind: 'def-mult', mult: 1.5, desc: '未进化的宝可梦防御、特防 ×1.5' },
+  { en: 'Eviolite', zh: '进化奇石', kind: 'def-mult', mult: 1.5, desc: '未进化的宝可梦防御、特防 ×1.5', legacyOnly: true },
   { en: 'Expert Belt', zh: '达人带', kind: 'damage-mult', mult: 1.2, desc: '效果绝佳时招式威力 ×1.2（计算器按效果绝佳时估算）' },
   { en: 'Muscle Band', zh: '力量头带', kind: 'damage-mult', mult: 1.1, desc: '物理招式威力 ×1.1' },
   { en: 'Wise Glasses', zh: '博识眼镜', kind: 'damage-mult', mult: 1.1, desc: '特殊招式威力 ×1.1' },
@@ -536,7 +538,7 @@ export const HELD_ITEMS: HeldItemInfo[] = [
   { en: 'Rocky Helmet', zh: '凸凸头盔', kind: 'other', mult: 1, desc: '受到接触类招式攻击时，对手损失最大 HP 的 1/6' },
   { en: 'Weakness Policy', zh: '弱点保险', kind: 'other', mult: 1, desc: '受到效果绝佳招式攻击时，攻击、特攻各 +2 级' },
   { en: 'Light Clay', zh: '光之黏土', kind: 'other', mult: 1, desc: '光墙、反射壁持续时间延长至 8 回合' },
-  { en: 'Safety Goggles', zh: '防尘护目镜', kind: 'other', mult: 1, desc: '不受天气伤害与粉末类招式影响' },
+  { en: 'Safety Goggles', zh: '防尘护目镜', kind: 'other', mult: 1, desc: '不受天气伤害与粉末类招式影响', legacyOnly: true },
   { en: 'Mental Herb', zh: '心灵香草', kind: 'other', mult: 1, desc: '一次性解除挑衅、着迷、再来一次等状态' },
   { en: 'Sitrus Berry', zh: '文柚果', kind: 'other', mult: 1, desc: 'HP 低于一半时恢复最大 HP 的 1/4' },
 ]
@@ -768,7 +770,7 @@ for (const m of CHAMPIONS_CORE_MOVES) {
 /**
  * 图鉴习得表补名（PokeAPI move 接口 zh-hans，喷火龙全表核对过）：
  * 核心表（202 条）之外的招式中文名。只并入中文名映射，不进
- * CHAMPIONS_CORE_MOVES / CHAMPIONS_CORE_MOVE_SET，不影响计算器分级。
+ * CHAMPIONS_CORE_MOVES / CHAMPIONS_CORE_MOVE_SET，只补中文名。
  * 例外：Inferno 在 PokeAPI zh-hans 里错写成“烈火深渊”，官方简体译名是
  * “炼狱”（zh-hant「煉獄」佐证），这里直接用炼狱。
  */

@@ -2282,6 +2282,16 @@ export function loadSeedAbilityDetails(): Promise<Record<string, SeedAbilityDeta
         const res = await fetch(abilityDetailsUrl)
         if (!res.ok) return {}
         const json = (await res.json()) as Record<string, SeedAbilityDetail>
+        // 种子纠错（不改种子文件，加载时覆盖）：Special Order 官方中文名
+        // “特级”（神奇宝贝百科 / Bulbapedia 一致，2026-12-27 核实），种子 zh
+        // 为空、说明少“1阶”；315 个特性里唯一无中文名的一条。
+        const specialOrder = json['special-order']
+        if (specialOrder) {
+          specialOrder.zh = '特级'
+          specialOrder.pinyin = 'teji'
+          specialOrder.effect = '出场时，特攻会提高1阶。'
+          specialOrder.effectLang = 'zh'
+        }
         seedAbilityDetails = json
         return json
       } catch {
@@ -2391,6 +2401,80 @@ export function loadSeedItemDetails(): Promise<Record<string, SeedItemDetail>> {
           }
         } catch {
           // 回落种子值
+        }
+        // 种子纠错（不改种子文件，加载时覆盖；2026-12-27 数据层审计）：
+        // - 胆怯球是宝冠军可带道具，种子 champions=false（生成时漏收
+        //   Serebii Miscellaneous 区），可带总数应为 178；
+        // - 妖精之羽是妖精属性强化道具（×1.2），种子分类写成携带道具、
+        //   无 effect，计算器映射在 champions-items.ts 同步修正；
+        // - 洛玫果种子无中文名/说明（中文名走 item-zh-override 覆盖表），
+        //   说明按其它属性抗性树果的官方句式补；
+        // - 一批 PokeAPI 英文 effect 是旧世代口径（一般宝石 ×1.5、节拍器
+        //   10%、先制之爪 18.75%、光粉回避率等），按现行数值改正。
+        const itemFixes: Record<string, Partial<SeedItemDetail>> = {
+          'adrenaline-orb': {
+            champions: true,
+            effect: 'Held: When the holder is affected by Intimidate, its Speed is raised by one stage.',
+          },
+          'fairy-feather': {
+            category: 'type-enhancement',
+            categoryZh: '属性强化',
+            effect: 'Held: Fairy-Type moves from holder do 20% more damage.',
+            effectLang: 'en',
+          },
+          'roseli-berry': {
+            flavor: '让宝可梦携带后，在受到效果绝佳的妖精属性招式攻击时，能令其威力减弱。',
+            effect: 'Held: Consumed when struck by a super-effective Fairy-type attack to halve the damage.',
+            effectLang: 'en',
+          },
+          'normal-gem': {
+            effect: 'Held: When the holder uses a damaging Normal-type move, the move has 1.3× power and this item is consumed.',
+          },
+          metronome: {
+            effect: 'Held: Consecutive uses of the same move gain a cumulative 20% damage boost each time, up to 100%.',
+          },
+          'quick-claw': {
+            effect: 'Held: Holder has a 20% chance to move first in its priority bracket.',
+          },
+          'bright-powder': {
+            effect: 'Held: The accuracy of attacks against the holder is 0.9×.',
+          },
+          // 大葱在种子里的 slug 是 stick（PokeAPI 旧名），不是 leek。
+          stick: {
+            effect: 'Held: Raises the critical hit ratio of Farfetch’d and Sirfetch’d by two stages.',
+          },
+          'light-clay': {
+            effect: 'Held: Light Screen, Reflect, and Aurora Veil used by the holder last 8 rounds instead of 5.',
+          },
+          'icy-rock': {
+            effect: 'Held: Snow set by the holder lasts 8 rounds instead of 5.',
+          },
+          'mental-herb': {
+            effect: 'Held: Consumed to cure infatuation, Taunt, Encore, Torment, Disable, Heal Block, and Cursed Body.',
+          },
+          'binding-band': {
+            effect: 'Held: Multi-turn trapping moves deal 1/6 of the target’s max HP per turn instead of 1/8.',
+          },
+          'white-herb': {
+            effect: 'Held: Consumed when one of the holder’s stats is lowered, restoring it to normal.',
+          },
+          'kings-rock': {
+            effect: 'Held: Damaging moves gain a 10% chance to make their target flinch.',
+          },
+          'light-ball': {
+            effect: 'Held: Doubles Pikachu’s Attack and Special Attack.',
+          },
+          'iron-ball': {
+            effect: 'Held: Holder’s Speed is halved and it becomes grounded: Ground-type moves, Spikes, Toxic Spikes, and Arena Trap affect it.',
+          },
+          'mirror-herb': {
+            effect: 'Held: Consumed to copy an opponent’s stat increases once.',
+            effectLang: 'en',
+          },
+        }
+        for (const [slug, fix] of Object.entries(itemFixes)) {
+          const it = json[slug]
+          if (it) Object.assign(it, fix)
         }
         seedItemDetails = json
         return json

@@ -622,8 +622,8 @@ function itemDescFor(en: string): string {
 }
 
 /**
- * 道具下拉的选项：宝冠军可带 177 项（种子派生，含 Mega 石）+ 无道具。
- * 已保存的老队伍里若有不在 177 项内的道具（进化奇石 / 防尘护目镜等，
+ * 道具下拉的选项：宝冠军可带 178 项（种子派生，含 Mega 石）+ 无道具。
+ * 已保存的老队伍里若有不在 178 项内的道具（进化奇石 / 防尘护目镜等，
  * 种子里 champions=false），额外保留该项，避免存档值被悄悄丢掉。
  */
 function itemOptionsFor(stateItemEn: string): Array<{ en: string; zh: string; pinyin: string; desc: string }> {
@@ -643,7 +643,7 @@ function itemOptionsFor(stateItemEn: string): Array<{ en: string; zh: string; pi
   return list
 }
 
-/** 道具是否可选进下拉框：177 项可带道具 + 老存档里遗留的手写表道具。 */
+/** 道具是否可选进下拉框：178 项可带道具 + 老存档里遗留的手写表道具。 */
 function isSelectableItem(en: string): boolean {
   return (
     en === '' ||
@@ -2651,7 +2651,7 @@ export function mountCalculator(el: HTMLElement): void {
         if (it.en === 'Life Orb') return { statMult: 1, dmgMult: it.mult }
       }
     }
-    // 属性增强道具（木炭 / 神秘水滴等 17 件）：招式属性对得上时威力 ×1.2。
+    // 属性增强道具（木炭 / 神秘水滴 / 妖精之羽等 18 件）：招式属性对得上时威力 ×1.2。
     if (moveType && TYPE_BOOST_ITEMS[itemEn] === moveType) return { statMult: 1, dmgMult: 1.2 }
     return { statMult: 1, dmgMult: 1 }
   }

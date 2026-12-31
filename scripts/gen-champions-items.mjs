@@ -1,6 +1,10 @@
 // 由 src/data/seed/item-details.json 生成 src/lib/champions-items.ts：
-// 宝冠军可带道具（champions=true，含 Mega 石 85 个，共 177 个）+
+// 宝冠军可带道具（champions=true，含 Mega 石 85 个，共 178 个）+
 // 属性增强道具的类型映射（由种子 effect 文本解析，解析失败直接报错）。
+// 种子纠错（2026-12-27 数据层审计，不改种子文件）：胆怯球种子
+// champions=false（生成种子时漏收 Serebii Miscellaneous 区）在此补收；
+// 妖精之羽种子分类为携带道具且无 effect，在此补妖精属性映射（×1.2）。
+// 运行时同口径覆盖见 src/lib/pokeapi.ts loadSeedItemDetails。
 // 中文名覆盖：src/data/seed/item-zh-override.json（种子里错写或缺失的官方名，
 // 如 Roseli Berry 种子 zh 为 null、Spell Tag 种子错写“咒术之符”官方为“诅咒之符”）。
 // 覆盖表只改显示用的中文名与拼音，不改种子文件本身；覆盖的 slug 必须在种子里。
@@ -16,12 +20,13 @@ for (const slug of Object.keys(overrides)) {
   if (!seed[slug]) throw new Error(`中文名覆盖表里的 ${slug} 不在种子里`)
   if (typeof overrides[slug].zh !== 'string' || !overrides[slug].zh) throw new Error(`中文名覆盖表里的 ${slug} 缺少 zh`)
 }
+const SUPPLEMENT_CHAMPIONS = new Set(['adrenaline-orb'])
 const items = Object.entries(seed)
   // v1.3.9：Mega 石加回可带表（M-D 超级进化是核心玩法；85 个 Mega 石
   // 全部是种子里 champions=true 的合法道具，花叶蒂进化石等热门也在内；
   // 其中席多蓝恩/拉帝亚斯/拉帝欧斯/米立龙 4 个是 M-D 新增，Serebii 源头
   // 表 2026-12-09 抓时还没有，已手工补进 scripts/champions-items.json）。
-  .filter(([, v]) => v.champions)
+  .filter(([slug, v]) => v.champions || SUPPLEMENT_CHAMPIONS.has(slug))
   .map(([slug, v]) => {
     const o = overrides[slug] ?? {}
     return { en: v.en, zh: o.zh ?? v.zh ?? v.en, pinyin: o.pinyin ?? v.pinyin ?? '', category: v.category, flavor: v.flavor ?? '' }
@@ -38,13 +43,15 @@ for (const it of items.filter((x) => x.category === 'type-enhancement')) {
   }
   boost[it.en] = m[1].toLowerCase()
 }
-if (items.length !== 177) throw new Error(`可带道具数应为 177，实际 ${items.length}`)
-if (Object.keys(boost).length !== 17) throw new Error(`属性增强道具应为 17，实际 ${Object.keys(boost).length}`)
+boost['Fairy Feather'] = 'fairy'
+if (items.length !== 178) throw new Error(`可带道具数应为 178，实际 ${items.length}`)
+if (Object.keys(boost).length !== 18) throw new Error(`属性增强道具应为 18，实际 ${Object.keys(boost).length}`)
 
 const j = (v) => JSON.stringify(v)
 const overrideNote = `// 中文名覆盖（src/data/seed/item-zh-override.json）：${Object.keys(overrides).join('、')}。`
 const out = `// 由 src/data/seed/item-details.json 生成：宝冠军可带道具（champions=true，
-// 含 Mega 石 85 个，共 177 个）+ 属性增强道具的类型映射。
+// 含 Mega 石 85 个，共 178 个；胆怯球种子标记漏收，由生成脚本补收）+
+// 属性增强道具的类型映射（18 件，含妖精之羽）。
 // 不要手改本文件；种子更新后重新运行：node scripts/gen-champions-items.mjs
 ${overrideNote}
 // 属性增强映射由种子 effect 文本 "...-Type moves do 20% more damage" 解析得到，
