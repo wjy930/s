@@ -1,13 +1,13 @@
 {
-  "generatedAt": "2026-12-31T09:58:03.047Z",
+  "generatedAt": "2026-12-31T11:03:38.324Z",
   "season": "M9",
   "regulation": "M-D",
   "status": "partial",
   "sources": {
     "poch": {
-      "teams": 317,
+      "teams": 316,
       "rawEntries": 371,
-      "deduped": 9,
+      "deduped": 10,
       "rosterOnlySkipped": 45,
       "regulationInferred": {
         "M-D": 86,
@@ -63,9 +63,9 @@
     }
   },
   "deduped": {
-    "mergedRaw": 1847,
+    "mergedRaw": 1846,
     "byRentalCode": 3,
-    "byConfig": 134
+    "byConfig": 131
   },
   "droppedNoPoints": {
     "total": 98,
@@ -75,14 +75,83 @@
     }
   },
   "droppedIllegal": {
-    "total": 2,
+    "total": 1,
     "bySource": {
-      "poch": 1,
       "pokemonchamp": 1
     }
   },
+  "droppedAtkSpaMismatch": {
+    "total": 5,
+    "teams": [
+      {
+        "id": "pokemonchamp-5877",
+        "source": "pokemonchamp",
+        "species": "路卡利欧",
+        "stat": "atk",
+        "points": 32,
+        "moves": [
+          "波导弹",
+          "加农光炮",
+          "恶之波动",
+          "诡计"
+        ]
+      },
+      {
+        "id": "pokemonchamp-3568",
+        "source": "pokemonchamp",
+        "species": "布莉姆温",
+        "stat": "atk",
+        "points": 20,
+        "moves": [
+          "戏法空间",
+          "广域战力",
+          "守住",
+          "魔法闪耀"
+        ]
+      },
+      {
+        "id": "pokefeed-infernape",
+        "source": "pokefeed",
+        "species": "烈咬陆鲨",
+        "stat": "atk",
+        "points": 32,
+        "moves": [
+          "守住",
+          "大地之力",
+          "力量宝石",
+          "龙之波动"
+        ]
+      },
+      {
+        "id": "pokefeed-fun-in-the-sun",
+        "source": "pokefeed",
+        "species": "化石翼龙",
+        "stat": "spa",
+        "points": 32,
+        "moves": [
+          "守住",
+          "大晴天",
+          "顺风",
+          "岩崩"
+        ]
+      },
+      {
+        "id": "pokefeed-asdf",
+        "source": "pokefeed",
+        "species": "红莲铠骑",
+        "stat": "atk",
+        "points": 27,
+        "moves": [
+          "冥想",
+          "清除之烟",
+          "铠农炮",
+          "燃尽"
+        ]
+      }
+    ]
+  },
   "ordering": "regulation desc, updatedAt desc",
-  "totalTeams": 1610,
+  "totalTeams": 1608,
   "rankedNames": 288,
   "invalidPointsMembers": {
     "poch": 0,
