@@ -1,14 +1,14 @@
 {
-  "generatedAt": "2026-12-30T22:21:18.981Z",
-  "resolved": 352,
-  "total": 355,
+  "generatedAt": "2026-12-31T10:03:08.219Z",
+  "resolved": 351,
+  "total": 354,
   "missing": [
     "Greninja（羁绊Transform）|",
     "Tatsugiri（Bowed posture）|超级进化",
     "Tatsugiri（Bowed posture）|"
   ],
-  "fallbacks": 352,
-  "champions": 338,
+  "fallbacks": 351,
+  "champions": 337,
   "artworkFallbackCount": 14,
   "pixelFallback": 0,
   "usageResolved": 288,
