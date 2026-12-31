@@ -1,24 +1,22 @@
 #!/usr/bin/env node
 /**
- * 数据同步脚本 — 从六个高手队伍来源拉取最新队伍，写入 src/data/seed/。
+ * 数据同步脚本 — 从高手队伍来源拉取最新队伍，写入 src/data/seed/。
+ * MetaPulse 已于 2026-12-31 移除（合成拼队配置对不上，Mark 决定全删）。
  *
  * 来源（见 docs/data-sources.md，2026-12-04 实测）：
- *  1. MetaPulse — https://metapulse.minim-labs.app/en/usage/vgc-reg-md/teams
- *     列表页枚举队伍 slug，详情页解析 <pre id="paste"> 里的完整 Showdown 文本
- *     + 胜率 / 对局数 / 使用人数。无 JSON API，无 CORS，只能构建时拉取。
- *  2. poch.ms — https://poch.ms/en/leaderboard
+ *  1. poch.ms — https://poch.ms/en/leaderboard
  *     从 Next.js flight payload（self.__next_f）提取队伍 JSON。
  *     注意：poch 不公布能力点数，队伍的 points 记为未知（UI 显示“未公布”）。
- *  3. pokemonchamp.club — https://www.pokemonchamp.club/en/teams/ + /page/N/
+ *  2. pokemonchamp.club — https://www.pokemonchamp.club/en/teams/ + /page/N/
  *     列表页枚举队伍 id 与元数据（赛制/名次/更新日期/租借码），详情页解析
  *     member-card（道具/特性/性格/能力点数/招式）。必须发浏览器 UA（默认
  *     curl UA 会 403）。绝对不碰 /api/（robots.txt 明确禁止）。
- *  4. PokeFeed — https://pokefeed.app/teams（Next.js，RSC payload）
+ *  3. PokeFeed — https://pokefeed.app/teams（Next.js，RSC payload）
  *     按规则分页枚举（m-d/m-c/m-b，列表默认按投票排序），详情页 payload
  *     里取完整配队 JSON（物种/特性/道具/性格/招式/能力点数）+ 租借码字段
  *     code + 名称映射 names。robots.txt 允许抓取 /teams。无 CORS，只能
  *     构建时拉取。
- *  5. Pikalytics — https://www.pikalytics.com/tournaments（真实锦标赛队伍表）
+ *  4. Pikalytics — https://www.pikalytics.com/tournaments（真实锦标赛队伍表）
  *     只接锦标赛队伍表（Reg M-D，来源是 Limitless / RK9 的公开队伍单），
  *     不接 Showdown 模拟器使用率数据，也不合成能力点。锦标赛详情页嵌有
  *     window.__TOURNAMENTS_DATA__ JSON（含选手/名次/战绩/六只成员的物种/
@@ -27,7 +25,7 @@
  *     的 Showdown 文本里补。能力点一律记为未知（UI 显示“未公布”）。
  *     只取有分量的子集：最近 50 场赛事里 M-D 规则、已完赛、32 人以上
  *     的赛事，每场取前 8 名。robots.txt 放行（User-agent: * Allow: /）。
- *  6. Limitless VGC 官方大赛 — https://limitlessvgc.com/tournaments
+ *  5. Limitless VGC 官方大赛 — https://limitlessvgc.com/tournaments
  *     官方 Regional / International / Worlds 完整队伍表（源自 rk9.gg 等
  *     公开队伍单），SSR、无登录、robots 全放行。最近 15 场、宝冠军规则
  *     （M-A 到 M-D）、每场前 32 名；能力点不公布，显示“未公布”。
@@ -59,7 +57,7 @@ const BROWSER_UA =
   'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36'
 const FETCH_TIMEOUT_MS = 30_000
 
-const failures = { metapulse: [], poch: [], pokemonchamp: [], pokefeed: [], pikalytics: [], limitless: [], victoryroad: [] }
+const failures = { poch: [], pokemonchamp: [], pokefeed: [], pikalytics: [], limitless: [], victoryroad: [] }
 function fail(source, message) {
   failures[source].push(message)
   console.warn(`[sync-data:${source}] ${message}`)
@@ -641,7 +639,7 @@ const ROTOM_FORM_ZH = {
 
 /** 来源公布的能力点数无效（每项 0–32 但合计 ≠66，源站自己也标注数据存疑）时，
  *  不展示错误数值，改按“未公布”处理；计数汇总到 _sync-status.json。 */
-const invalidPointsBySource = { metapulse: 0, poch: 0, pokemonchamp: 0, pikalytics: 0, limitless: 0, victoryroad: 0 }
+const invalidPointsBySource = { poch: 0, pokemonchamp: 0, pikalytics: 0, limitless: 0, victoryroad: 0 }
 
 /**
  * @param raw { speciesEn, dexNum?, itemEn?, abilityEn?, natureEn?, points?, pointsUnknown?, movesEn }
@@ -766,7 +764,7 @@ async function buildTeam({ id, title, format, source, rank, winRate, battles, pl
 }
 
 // ---------------------------------------------------------------------------
-// Showdown 文本解析（MetaPulse <pre id="paste">）
+// Showdown 文本解析
 // ---------------------------------------------------------------------------
 
 const SHOWDOWN_STAT = { HP: 'hp', Atk: 'atk', Def: 'def', SpA: 'spa', SpD: 'spd', Spe: 'spe' }
@@ -834,71 +832,7 @@ function parseShowdownPaste(paste) {
   return members
 }
 
-// ---------------------------------------------------------------------------
-// 来源 1：MetaPulse
-// ---------------------------------------------------------------------------
-
-async function fetchMetapulse() {
-  const teams = []
-  // 列表页默认是近 7 天窗口；再拉近 24 小时窗口（两边队伍不同，合并去重）。
-  // ?window=30d 经实测返回空列表，不拉。
-  const slugWindow = new Map() // slug -> '7d' | '24h'
-  for (const [window, listUrl] of [
-    ['7d', 'https://metapulse.minim-labs.app/en/usage/vgc-reg-md/teams'],
-    ['24h', 'https://metapulse.minim-labs.app/en/usage/vgc-reg-md/teams?window=24h'],
-  ]) {
-    let listHtml
-    try {
-      listHtml = await fetchText(listUrl)
-    } catch (e) {
-      fail('metapulse', `列表页（${window}）抓取失败：${e.message}`)
-      continue
-    }
-    const found = [
-      ...new Set(
-        [...listHtml.matchAll(/href="\/en\/usage\/vgc-reg-md\/teams\/([a-z0-9-]+)"/g)].map(
-          (m) => m[1],
-        ),
-      ),
-    ]
-    for (const s of found) if (!slugWindow.has(s)) slugWindow.set(s, window)
-    console.log(`[sync-data:metapulse] 列表页（${window}）发现 ${found.length} 支队伍`)
-  }
-  const slugs = [...slugWindow.keys()]
-  console.log(`[sync-data:metapulse] 合并去重后 ${slugs.length} 支队伍`)
-  const descriptors = []
-  for (const [i, slug] of slugs.entries()) {
-    const detailUrl = `https://metapulse.minim-labs.app/en/usage/vgc-reg-md/teams/${slug}`
-    try {
-      const html = await fetchText(detailUrl)
-      const pre = html.match(/<pre[^>]*id="paste"[^>]*>([\s\S]*?)<\/pre>/)
-      if (!pre) {
-        fail('metapulse', `${slug}：详情页无 <pre id="paste">，跳过`)
-        continue
-      }
-      const paste = decodeEntities(pre[1])
-      const rawMembers = parseShowdownPaste(paste)
-      const winMatch = html.match(/(\d+(?:\.\d+)?)% win/)
-      const gamesMatch = html.match(/(\d+)\s*players\s*·\s*(\d+)\s*games/)
-      descriptors.push({
-        id: `metapulse-${slug}`,
-        title: '',
-        format: 'double', // VGC 规则即双打
-        source: 'metapulse',
-        rank: i + 1,
-        winRate: winMatch ? Number(winMatch[1]) : undefined,
-        players: gamesMatch ? Number(gamesMatch[1]) : undefined,
-        battles: gamesMatch ? Number(gamesMatch[2]) : undefined,
-        regulation: 'M-D',
-        updatedAt: generatedAt,
-        rawMembers,
-      })
-    } catch (e) {
-      fail('metapulse', `${slug}：详情页抓取失败：${e.message}`)
-    }
-  }
-  return assembleTeams(descriptors)
-}
+// MetaPulse 已于 2026-12-31 按 Mark 决定移除：合成拼队性格/能力点与招式对不上，不再抓取。
 
 /**
  * 预取一批原始队伍涉及的全部中文名（并发 5，命中磁盘缓存的不再请求），
@@ -2213,8 +2147,6 @@ console.log(`[sync-data] 开始同步（generatedAt: ${generatedAt}）`)
 await mkdir(seedDir, { recursive: true })
 await loadNameCache()
 
-const metapulseTeams = await fetchMetapulse()
-console.log(`[sync-data:metapulse] 成功 ${metapulseTeams.length} 支`)
 const pochResult = await fetchPoch()
 console.log(
   `[sync-data:poch] 成功 ${pochResult.teams.length} 支（原始 ${pochResult.rawEntries} 条，去重 ${pochResult.deduped} 条，仅阵容跳过 ${pochResult.rosterOnly} 条，规则按日期推断 M-D ${pochResult.inferredRegulation['M-D']} / M-C ${pochResult.inferredRegulation['M-C']}）`,
@@ -2256,7 +2188,6 @@ console.log(
 const carriedOver = {}
 {
   const sourceTeams = {
-    metapulse: metapulseTeams,
     poch: pochResult.teams,
     pokemonchamp: pccResult.teams,
     pokefeed: pokefeedResult.teams,
@@ -2287,7 +2218,6 @@ const carriedOver = {}
 }
 
 const mergedRaw = [
-  ...metapulseTeams,
   ...pochResult.teams,
   ...pccResult.teams,
   ...pokefeedResult.teams,
@@ -2354,7 +2284,6 @@ const status = {
   season: 'M9',
   regulation: 'M-D',
   status:
-    failures.metapulse.length +
       failures.poch.length +
       failures.pokemonchamp.length +
       failures.pokefeed.length +
@@ -2365,7 +2294,6 @@ const status = {
       ? 'partial'
       : 'ok',
   sources: {
-    metapulse: { teams: metapulseTeams.length, ...(carriedOver.metapulse ? { carriedOver: carriedOver.metapulse } : {}), failures: failures.metapulse },
     poch: {
       teams: pochResult.teams.length, ...(carriedOver.poch ? { carriedOver: carriedOver.poch } : {}),
       rawEntries: pochResult.rawEntries,
@@ -2425,7 +2353,7 @@ const status = {
     total: deduped.teams.length - withPoints.length,
     bySource: droppedNoPoints,
   },
-  /** 违反道具/物种条款剔除的队伍，按来源计（2026-12-09 起所有来源都查道具重复，含 metapulse）。 */
+  /** 违反道具/物种条款剔除的队伍，按来源计（2026-12-09 起所有来源都查道具重复，）。 */
   droppedIllegal: {
     total: withPoints.length - legalTeams.length,
     bySource: droppedIllegal,
@@ -2463,5 +2391,5 @@ try {
 console.log(`[sync-data] 完成：共 ${allTeams.length} 支队伍 → src/data/seed/teams.json`)
 console.log(`[sync-data] 未找到中文译名：${zhUnmapped.length} 个（见 _sync-status.json）`)
 console.log(
-  `[sync-data] 失败记录：MetaPulse ${failures.metapulse.length} / poch ${failures.poch.length} / pokemonchamp ${failures.pokemonchamp.length} / pokefeed ${failures.pokefeed.length} / pikalytics ${failures.pikalytics.length} / limitless ${failures.limitless.length} / victoryroad ${failures.victoryroad.length}`,
+  `[sync-data] 失败记录：poch ${failures.poch.length} / pokemonchamp ${failures.pokemonchamp.length} / pokefeed ${failures.pokefeed.length} / pikalytics ${failures.pikalytics.length} / limitless ${failures.limitless.length} / victoryroad ${failures.victoryroad.length}`,
 )
