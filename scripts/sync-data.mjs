@@ -2139,6 +2139,66 @@ function hasLegalItemsAndSpecies(team) {
   return true
 }
 
+/**
+ * 攻防硬伤拦截（2026-12-31，Mark 决定）：成员能力点已知、物攻点 >=20 却
+ * 没有任何物攻招，或特攻点 >=20 却没有任何特攻招，整队不进种子。
+ * 起因：源站单只配错/抄错（如固执物攻 32 路卡利欧带全特攻招、爽朗
+ * 特攻 32 化石翼龙唯一攻击招是岩崩），点数全浪费在用不上的攻击项上。
+ * 边界（宁漏勿误杀）：
+ * - 能力点未公布（pointsUnknown / 无 points）的赛事队不拦截；
+ * - 招式类别查不到（move-details.json 里没有，如源站拼写错）时该成员
+ *   不判，免得把拼写问题误判成攻防硬伤；
+ * - 按招式类别判：精神冲击/精神击破/神秘之剑类别是特攻、吃特攻，
+ *   正常计入特攻招；扑击（吃防御）/移花接木（吃对手物攻）类别是
+ *   物攻、计入物攻招——这类成员物攻点浪费了也放行，保守不误杀；
+ * - 光子喷涌/臂贝武器类别是特攻但吃物攻特攻较高者，物攻点不算浪费，
+ *   单独豁免。
+ * 招式类别取仓库现有种子 move-details.json，不新抓外部源；读不到时
+ * 整道拦截跳过并告警，不拖垮同步。
+ */
+const ATK_USING_SPECIAL_MOVES = new Set(['photon-geyser', 'shell-side-arm'])
+
+function moveSlug(name) {
+  return String(name ?? '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+}
+
+async function loadMoveCategories() {
+  try {
+    const details = JSON.parse(await readFile(join(seedDir, 'move-details.json'), 'utf8'))
+    const categories = new Map()
+    for (const [slug, d] of Object.entries(details)) {
+      if (d && typeof d.category === 'string') categories.set(slug, d.category)
+    }
+    return categories
+  } catch (e) {
+    console.warn(`[sync-data] 读取 move-details.json 失败，攻防硬伤拦截本轮跳过：${e.message}`)
+    return null
+  }
+}
+
+/** 返回硬伤成员描述（物种/哪项点数/招式），无硬伤返回 null。 */
+function atkSpaMismatch(team, moveCategories) {
+  if (!moveCategories || !Array.isArray(team.members)) return null
+  for (const m of team.members) {
+    if (m.pointsUnknown || !m.points) continue
+    const slugs = (m.movesEn ?? []).map(moveSlug)
+    const categories = slugs.map((s) => moveCategories.get(s))
+    if (categories.some((c) => c === undefined)) continue
+    const atk = m.points.atk ?? 0
+    const spa = m.points.spa ?? 0
+    if (atk >= 20 && !categories.includes('physical') && !slugs.some((s) => ATK_USING_SPECIAL_MOVES.has(s))) {
+      return { species: m.speciesZh ?? m.speciesEn, stat: 'atk', points: atk, moves: m.movesZh ?? m.movesEn }
+    }
+    if (spa >= 20 && !categories.includes('special')) {
+      return { species: m.speciesZh ?? m.speciesEn, stat: 'spa', points: spa, moves: m.movesZh ?? m.movesEn }
+    }
+  }
+  return null
+}
+
 // ---------------------------------------------------------------------------
 // 主流程
 // ---------------------------------------------------------------------------
@@ -2257,7 +2317,25 @@ console.log(
     .map(([s, n]) => `${s} ${n}`)
     .join(' / ')}），剩余 ${legalTeams.length} 支`,
 )
-const allTeams = sortTeamsNewestFirst(legalTeams)
+// 攻防硬伤拦截：物攻/特攻点 >=20 却没有对应类别攻击招的成员所在整队剔除。
+const moveCategories = await loadMoveCategories()
+const droppedAtkSpaMismatch = []
+const coherentTeams = legalTeams.filter((t) => {
+  const bad = atkSpaMismatch(t, moveCategories)
+  if (bad) {
+    droppedAtkSpaMismatch.push({ id: t.id, source: t.source, ...bad })
+    return false
+  }
+  return true
+})
+console.log(
+  `[sync-data] 剔除攻防硬伤队伍 ${droppedAtkSpaMismatch.length} 支` +
+    (droppedAtkSpaMismatch.length
+      ? `（${droppedAtkSpaMismatch.map((d) => `${d.id} ${d.species} ${d.stat}${d.points}`).join(' / ')}）`
+      : '') +
+    `，剩余 ${coherentTeams.length} 支`,
+)
+const allTeams = sortTeamsNewestFirst(coherentTeams)
 console.log(`[sync-data] 已按新规则/新赛季在前排好序（M-D 最先）`)
 
 // 汇总未找到中文译名的英文名（去重，供复核）。
@@ -2357,6 +2435,11 @@ const status = {
   droppedIllegal: {
     total: withPoints.length - legalTeams.length,
     bySource: droppedIllegal,
+  },
+  /** 攻防硬伤拦截剔除的队伍（2026-12-31 起：物攻/特攻点 >=20 却无对应类别攻击招），含名单供复核误杀。 */
+  droppedAtkSpaMismatch: {
+    total: droppedAtkSpaMismatch.length,
+    teams: droppedAtkSpaMismatch,
   },
   /** 排序规则：新规则在前（M-D > M-C > M-B > M-A），同规则内按更新时间从新到旧。 */
   ordering: 'regulation desc, updatedAt desc',
